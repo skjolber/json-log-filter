@@ -6,12 +6,30 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.github.skjolber.jsonfilter.test.jackson.JsonCompactor;
 import com.github.skjolber.jsonfilter.test.jackson.JsonComparator;
 import com.github.skjolber.jsonfilter.test.jackson.JsonNormalizer;
 
 public class AbstractJsonFilterSymmetryAssertion {
+
+	private static final Pattern UNICODE_ESCAPE = Pattern.compile("\\\\u[0-9a-fA-F]{4}");
+
+	/**
+	 * The pretty printer writes unicode escapes with upper case hex digits, so for example {@code \\uf234}
+	 * in a document is {@code \\uF234} in the pretty-printed document.
+	 */
+	private static String upperCaseUnicodeEscapes(String value) {
+		Matcher matcher = UNICODE_ESCAPE.matcher(value);
+		StringBuilder builder = new StringBuilder(value.length());
+		while(matcher.find()) {
+			matcher.appendReplacement(builder, Matcher.quoteReplacement("\\u" + matcher.group().substring(2).toUpperCase()));
+		}
+		matcher.appendTail(builder);
+		return builder.toString();
+	}
 
 	protected void assertEquals(Path source, String input, String outputAsString, byte[] outputAsBytes) {
 		if(outputAsString == null && outputAsBytes == null) {
@@ -66,7 +84,7 @@ public class AbstractJsonFilterSymmetryAssertion {
 			fail("Expected symmertic result for " + source + ", but there was no output 1");
 		}
 		
-		if(outputAsString1.equals(outputAsString1)) {
+		if(outputAsString1.equals(outputAsString2)) {
 			return;
 		}
 		
@@ -112,12 +130,12 @@ public class AbstractJsonFilterSymmetryAssertion {
 			fail("Expected symmertic result for " + source + ", but there was no output");
 		}
 		
-		if(outputAsString1.equals(outputAsString1)) {
+		if(outputAsString1.equals(outputAsString2)) {
 			return;
 		}
 		
-		String outputAsStringAsNormalizedString1 = JsonNormalizer.normalize(outputAsString1);
-		String outputAsStringAsNormalizedString2 = JsonNormalizer.normalize(outputAsString2);
+		String outputAsStringAsNormalizedString1 = upperCaseUnicodeEscapes(JsonNormalizer.normalize(outputAsString1));
+		String outputAsStringAsNormalizedString2 = upperCaseUnicodeEscapes(JsonNormalizer.normalize(outputAsString2));
 		
 		if(outputAsStringAsNormalizedString1.equals(outputAsStringAsNormalizedString2)) {
 			return;
@@ -153,12 +171,12 @@ public class AbstractJsonFilterSymmetryAssertion {
 			fail("Expected symmertic result for " + source + ", but there was no output 1");
 		}
 		
-		if(outputAsString1.equals(outputAsString1)) {
+		if(Arrays.equals(outputAsString1, outputAsString2)) {
 			return;
 		}
 		
-		String outputAsStringAsNormalizedString1 = JsonNormalizer.normalize(new String(outputAsString1, StandardCharsets.UTF_8));
-		String outputAsStringAsNormalizedString2 = JsonNormalizer.normalize(new String(outputAsString2, StandardCharsets.UTF_8));
+		String outputAsStringAsNormalizedString1 = upperCaseUnicodeEscapes(JsonNormalizer.normalize(new String(outputAsString1, StandardCharsets.UTF_8)));
+		String outputAsStringAsNormalizedString2 = upperCaseUnicodeEscapes(JsonNormalizer.normalize(new String(outputAsString2, StandardCharsets.UTF_8)));
 		
 		if(outputAsStringAsNormalizedString1.equals(outputAsStringAsNormalizedString2)) {
 			return;
@@ -193,7 +211,7 @@ public class AbstractJsonFilterSymmetryAssertion {
 			fail("Expected symmertic result for " + source + ", but there was no output 1");
 		}
 		
-		if(outputAsString1.equals(outputAsString1)) {
+		if(Arrays.equals(outputAsString1, outputAsString2)) {
 			return;
 		}
 		
