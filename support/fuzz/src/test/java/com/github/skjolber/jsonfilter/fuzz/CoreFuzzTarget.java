@@ -198,6 +198,7 @@ public class CoreFuzzTarget {
 			case "chars-false-wrote": throw new CharsFalseWrote(message);
 			case "valid-rejected": throw new ValidRejected(message);
 			case "invalid-output": throw new InvalidOutput(message);
+			case "encoding": throw new Encoding(message);
 			case "bytes-chars": throw new BytesChars(message);
 			case "general-class": throw new GeneralClass(message);
 			case "max-size": throw new MaxSize(message);
@@ -233,6 +234,10 @@ public class CoreFuzzTarget {
 		try {
 			bytesResult = filter.process(c.chars, c.offset, c.length, bytesOutput);
 		} catch(Throwable e) {
+			if(knownThrow(e, c)) {
+				STATISTICS.tolerated("KNOWN BUG throws: an invalid \\u escape, with max string length, " + filterClass);
+				return null;
+			}
 			return found("bytes-throws", filterClass, String.valueOf(e) + at(e));
 		}
 		STATISTICS.ran("bytes-false-wrote");
@@ -250,6 +255,10 @@ public class CoreFuzzTarget {
 		try {
 			charsResult = filter.process(chars, c.offset, documentString.length(), charsOutput);
 		} catch(Throwable e) {
+			if(knownThrow(e, c)) {
+				STATISTICS.tolerated("KNOWN BUG throws: an invalid \\u escape, with max string length, " + filterClass);
+				return null;
+			}
 			return found("chars-throws", filterClass, String.valueOf(e) + at(e));
 		}
 		STATISTICS.ran("chars-false-wrote");
@@ -272,6 +281,17 @@ public class CoreFuzzTarget {
 			STATISTICS.tolerated("not valid: the byte and char parsers of Jackson disagree");
 			return null;
 		}
+		int first = 0;
+		while(first < document.length && (document[first] & 0xFF) <= 0x20) {
+			first++;
+		}
+		if(c.maxStringLength == 0 && documentTokens.size() == 1 && documentTokens.get(0).startsWith("VALUE_STRING ") && first + 1 < document.length
+				&& isHex(document[first + 1])) {
+			// a known bug (see AGENTS.md): with max string length 0, a cut at the first character of a string, which is a hex digit, reads
+			// before the string, and with a single string, before the range: an exception at offset 0
+			STATISTICS.tolerated("KNOWN BUG max string length 0: a single string which starts with a hex digit");
+			return null;
+		}
 		STATISTICS.valid++;
 
 		STATISTICS.ran("valid-rejected");
@@ -282,6 +302,11 @@ public class CoreFuzzTarget {
 		String charsOut = charsOutput.substring(c.outputOffset);
 		if(!Arrays.equals(bytesOut, document)) {
 			STATISTICS.changed++;
+		}
+		// "A cut never splits an escape sequence, a surrogate pair or a multi-byte UTF-8 character" (README), with or without max size
+		STATISTICS.ran("encoding");
+		if(!isUtf8(bytesOut) || hasUnpairedSurrogate(List.of(charsOut))) {
+			return found("encoding", filterClass, "\nbyte[]: " + new String(bytesOut, StandardCharsets.UTF_8) + "\nchar[]: " + charsOut);
 		}
 		if(c.maxSize == -1) {
 			// with max size, see the max size rules
@@ -336,14 +361,14 @@ public class CoreFuzzTarget {
 				STATISTICS.ran("max-size");
 				List<String> expectedBytes = MaxSizeRules.tokens(unlimitedBytes);
 				String failure = MaxSizeRules.failure(bytesOut, c.maxSize, document, expectedBytes, false);
-				if(failure != null && lastStringUntruncated(MaxSizeRules.tokens(bytesOut), expectedBytes, c)) {
+				if(failure != null && KNOWN_BUG_CLASS.equals(filterClass) && lastStringUntruncated(MaxSizeRules.tokens(bytesOut), expectedBytes, c)) {
 					STATISTICS.tolerated("KNOWN BUG max-size: the last string is not truncated, " + filterClass);
 					failure = null;
 				}
 				if(failure == null) {
 					List<String> expectedChars = MaxSizeRules.tokens(unlimitedChars);
 					failure = MaxSizeRules.failure(charsOut, c.maxSize, documentString, expectedChars, false);
-					if(failure != null && lastStringUntruncated(MaxSizeRules.tokens(charsOut), expectedChars, c)) {
+					if(failure != null && KNOWN_BUG_CLASS.equals(filterClass) && lastStringUntruncated(MaxSizeRules.tokens(charsOut), expectedChars, c)) {
 						STATISTICS.tolerated("KNOWN BUG max-size: the last string is not truncated, " + filterClass);
 						failure = null;
 					}
@@ -394,11 +419,12 @@ public class CoreFuzzTarget {
 			byte[] jacksonOut = jackson.process(document);
 			if(jacksonOut != null) {
 				STATISTICS.ran("jackson");
-				// the core filters count the truncated characters of the input, escapes included, the Jackson filters the decoded characters
-				List<String> coreTokens = maskedTokens(bytesOut, c);
-				List<String> jacksonTokens = maskedTokens(jacksonOut, c);
-				if(!Objects.equals(coreTokens, jacksonTokens) && c.maxStringLength != -1
-						&& (!isAscii(document) || contains(document, (byte)'\\') || !isAscii(c.truncateMessage))
+				// the core filters count the truncated characters of the input, escapes included, the Jackson filters the decoded characters:
+				// the same for an ASCII document without escapes
+				boolean sameUnits = isAscii(document) && !contains(document, (byte)'\\') && isAscii(c.truncateMessage);
+				List<String> coreTokens = sameUnits ? outputTokens : maskedTokens(bytesOut, c);
+				List<String> jacksonTokens = sameUnits ? MaxSizeRules.tokens(jacksonOut) : maskedTokens(jacksonOut, c);
+				if(!Objects.equals(coreTokens, jacksonTokens) && c.maxStringLength != -1 && !sameUnits
 						&& truncationCompatible(coreTokens, jacksonTokens, c.truncateMessage)) {
 					// the core filters count the max string length in the characters (or bytes) of the input, escapes included,
 					// the Jackson filters in decoded characters
@@ -412,6 +438,35 @@ public class CoreFuzzTarget {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * A known bug (see AGENTS.md): with max string length, the cut of a string can be aligned to a \\u escape without its four hex
+	 * digits, before the string, which is not valid JSON: then the filters throw an IndexOutOfBoundsException instead of returning false.
+	 */
+	static boolean knownThrow(Throwable e, Case c) {
+		return e instanceof IndexOutOfBoundsException && c.maxStringLength != -1 && hasInvalidUnicodeEscape(c.document());
+	}
+
+	/** a backslash which is not escaped, followed by u and not by four hex digits */
+	static boolean hasInvalidUnicodeEscape(byte[] document) {
+		for(int i = 0; i < document.length - 1; i++) {
+			if(document[i] == '\\') {
+				if(document[i + 1] == 'u') {
+					for(int k = 2; k < 6; k++) {
+						if(i + k >= document.length || !isHex(document[i + k])) {
+							return true;
+						}
+					}
+				}
+				i++;
+			}
+		}
+		return false;
+	}
+
+	static boolean isHex(byte b) {
+		return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F');
 	}
 
 	static boolean isAscii(byte[] bytes) {
@@ -514,6 +569,8 @@ public class CoreFuzzTarget {
 	 * {@code MaxSizeJsonFilter.markToLimit(..)}. Then the output is a prefix of the output without max size, except that its last value is
 	 * that string, not truncated.
 	 */
+	static final String KNOWN_BUG_CLASS = "PathMaxSizeMaxStringLengthJsonFilter";
+
 	static boolean lastStringUntruncated(List<String> actual, List<String> expected, Case c) {
 		if(actual == null || expected == null || c.maxStringLength == -1) {
 			return false;
@@ -633,8 +690,7 @@ public class CoreFuzzTarget {
 		byte[] document = c.structured ? StructuredDocument.decode(rest).getBytes(StandardCharsets.UTF_8) : rest;
 		int n = document.length;
 
-		// not 0: then a document which is a single string is rejected (or not, depending on the offset), see AGENTS.md
-		c.maxStringLength = h[0] >= 160 ? -1 : h[0] < 128 ? 1 + (h[0] & 31) : h[0] - 127;
+		c.maxStringLength = h[0] >= 160 ? -1 : h[0] < 128 ? h[0] & 31 : h[0] - 128;
 		switch(h[1] >> 6) {
 		case 0:
 		case 1: c.maxSize = -1; break;
@@ -724,6 +780,7 @@ public class CoreFuzzTarget {
 	static class CharsFalseWrote extends AssertionError { CharsFalseWrote(String m) { super(m); } }
 	static class ValidRejected extends AssertionError { ValidRejected(String m) { super(m); } }
 	static class InvalidOutput extends AssertionError { InvalidOutput(String m) { super(m); } }
+	static class Encoding extends AssertionError { Encoding(String m) { super(m); } }
 	static class BytesChars extends AssertionError { BytesChars(String m) { super(m); } }
 	static class GeneralClass extends AssertionError { GeneralClass(String m) { super(m); } }
 	static class MaxSize extends AssertionError { MaxSize(String m) { super(m); } }

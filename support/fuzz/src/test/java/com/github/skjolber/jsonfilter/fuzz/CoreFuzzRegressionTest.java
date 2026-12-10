@@ -2,6 +2,7 @@ package com.github.skjolber.jsonfilter.fuzz;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -50,6 +51,30 @@ public class CoreFuzzRegressionTest {
 		}
 		assertEquals(100000, CoreFuzzTarget.STATISTICS.inputs - before);
 		System.out.println(CoreFuzzTarget.STATISTICS);
+	}
+
+	/**
+	 * A known bug, which {@link CoreFuzzTarget#check} lets pass: with max string length 0, a document which is a single string, which
+	 * starts with a hex digit, is rejected. If this test fails because the bug is fixed, remove that rule (see AGENTS.md).
+	 */
+	/**
+	 * A known bug, which {@link CoreFuzzTarget#knownThrow} lets pass: a \\u escape without its hex digits, which is not valid JSON, makes the
+	 * filters throw. If this test fails because the bug is fixed, remove that rule (see AGENTS.md).
+	 */
+	@Test
+	public void knownBugThrowsOnInvalidUnicodeEscape() {
+		String document = "{\",n\\uD8D\\u\"\\\"00e\"}";
+		JsonFilter filter = DefaultJsonLogFilterBuilder.createInstance().withMaxStringLength(0).build();
+		assertThrows(IndexOutOfBoundsException.class, () -> filter.process(document));
+		assertThrows(IndexOutOfBoundsException.class, () -> filter.process(document.getBytes(StandardCharsets.UTF_8)));
+	}
+
+	@Test
+	public void knownBugMaxStringLengthZero() {
+		JsonFilter filter = DefaultJsonLogFilterBuilder.createInstance().withMaxStringLength(0).build();
+		assertNull(filter.process("\"asd\""));
+		assertNull(filter.process("\"asd\"".getBytes(StandardCharsets.UTF_8)));
+		assertEquals("\"xyz\"", filter.process("\"xyz\""));
 	}
 
 	/**
