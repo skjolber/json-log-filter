@@ -15,8 +15,10 @@ filter) for `byte[]` input, in hand-written x86-64 assembly, called through the 
 ## Behaviour
 
 - The assembly follows the Java code statement by statement, with Java `int` semantics, so the output and metrics are identical.
-- Rare cases return a fallback status and are redone by the Java code: escaped keys which might match a path, nesting deeper than 1024, max path matches
-  running out, and any read outside the input array (where Java throws).
+- Rare cases return a fallback status and are redone by the Java code: escaped keys which might match a path, nesting deeper than 1024, and any read
+  outside the input array (where Java throws).
+- Max path matches running out also falls back. That is not rare: with `maxPathMatches` set, every document which reaches the limit costs a native
+  attempt plus the whole Java pass, so expect such filters to be slower than the Java filter (not measured; the benchmark uses -1).
 - If the output of the first pass does not fit within the max size, the Java filter does the document from the start (as the Java filter would run both
   passes, and report metrics for both).
 - char[] input, whitespace-only and non-structural documents are inherited from the Java filter.
