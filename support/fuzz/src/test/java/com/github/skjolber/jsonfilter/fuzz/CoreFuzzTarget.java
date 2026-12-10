@@ -21,7 +21,6 @@ import com.github.skjolber.jsonfilter.core.pp.Indent;
 import com.github.skjolber.jsonfilter.core.pp.PrettyPrintingJsonFilter;
 import com.github.skjolber.jsonfilter.core.ws.PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter;
 import com.github.skjolber.jsonfilter.jackson.JacksonJsonLogFilterBuilder;
-import com.github.skjolber.jsonfilter.test.jackson.JsonNormalizer;
 
 /**
  * Differential fuzz target for the core filters, for Jazzer (run-fuzz.sh) and for {@link CoreFuzzInputs} (random inputs, without Jazzer).
@@ -36,7 +35,8 @@ import com.github.skjolber.jsonfilter.test.jackson.JsonNormalizer;
  * <li>On valid JSON only (a single value which Jackson reads), the core filter against itself:
  * <ul>
  * <li>{@code valid-rejected}: the filter returns a result.</li>
- * <li>{@code bytes-chars}: byte[] and char[] input give the same output, after {@link #normalize(String, String)} (as in the directory tests).</li>
+ * <li>{@code bytes-chars}: byte[] and char[] input give the same output, if the document and the truncate message are ASCII; otherwise the same
+ * tokens, except that strings may be truncated at other points (byte[] input counts bytes, char[] input chars), see {@link #truncationCompatible}.</li>
  * <li>{@code general-class}: the filter class which the builder picks gives the same output as the most general class for the
  * configuration, byte for byte.</li>
  * <li>{@code max-size}: the output with max size follows the rules of the directory tests ({@link MaxSizeRules}), against the output
@@ -262,6 +262,11 @@ public class CoreFuzzTarget {
 			STATISTICS.invalidUtf8++;
 			return null;
 		}
+		if(!documentTokens.equals(MaxSizeRules.tokens(new String(document, StandardCharsets.UTF_8)))) {
+			// Jackson's byte parser accepts NUL in some places, which its char parser rejects (and JSON does not allow)
+			STATISTICS.tolerated("not valid: the byte and char parsers of Jackson disagree");
+			return null;
+		}
 		STATISTICS.valid++;
 
 		STATISTICS.ran("valid-rejected");
@@ -282,8 +287,9 @@ public class CoreFuzzTarget {
 		}
 
 		String bytesOutString = new String(bytesOut, StandardCharsets.UTF_8);
-		if(!bytesOutString.equals(charsOut) && !normalize(bytesOutString, c.truncateMessage).equals(normalize(charsOut, c.truncateMessage))) {
+		if(!bytesOutString.equals(charsOut)) {
 			if(isAscii(document) && isAscii(c.truncateMessage)) {
+				// then bytes and chars are the same
 				STATISTICS.ran("bytes-chars");
 				return found("bytes-chars", filterClass, "\nbyte[]: " + bytesOutString + "\nchar[]: " + charsOut);
 			}
@@ -292,7 +298,7 @@ public class CoreFuzzTarget {
 				STATISTICS.tolerated("bytes-chars: max size counted in bytes and chars");
 			} else {
 				STATISTICS.ran("bytes-chars");
-				if(!truncationCompatible(normalizedTokens(bytesOut, c), normalizedTokens(charsOut.getBytes(StandardCharsets.UTF_8), c), c.truncateMessage)) {
+				if(!truncationCompatible(maskedTokens(bytesOut, c), maskedTokens(charsOut.getBytes(StandardCharsets.UTF_8), c), c.truncateMessage)) {
 					return found("bytes-chars", filterClass, "\nbyte[]: " + bytesOutString + "\nchar[]: " + charsOut);
 				}
 				STATISTICS.tolerated("bytes-chars: strings truncated in bytes and chars");
@@ -325,8 +331,17 @@ public class CoreFuzzTarget {
 				STATISTICS.ran("max-size");
 				List<String> expectedBytes = MaxSizeRules.tokens(unlimitedBytes);
 				String failure = MaxSizeRules.failure(bytesOut, c.maxSize, document, expectedBytes, false);
+				if(failure != null && lastStringUntruncated(MaxSizeRules.tokens(bytesOut), expectedBytes, c)) {
+					STATISTICS.tolerated("KNOWN BUG max-size: the last string is not truncated, " + filterClass);
+					failure = null;
+				}
 				if(failure == null) {
-					failure = MaxSizeRules.failure(charsOut, c.maxSize, documentString, MaxSizeRules.tokens(unlimitedChars), false);
+					List<String> expectedChars = MaxSizeRules.tokens(unlimitedChars);
+					failure = MaxSizeRules.failure(charsOut, c.maxSize, documentString, expectedChars, false);
+					if(failure != null && lastStringUntruncated(MaxSizeRules.tokens(charsOut), expectedChars, c)) {
+						STATISTICS.tolerated("KNOWN BUG max-size: the last string is not truncated, " + filterClass);
+						failure = null;
+					}
 				}
 				if(failure == null && c.complete) {
 					int size = document.length + unlimitedBytes.length;
@@ -340,12 +355,12 @@ public class CoreFuzzTarget {
 			return null;
 		}
 
-		List<String> outputTokens = normalizedTokens(bytesOut, c);
+		List<String> outputTokens = MaxSizeRules.tokens(bytesOut);
 
 		JsonFilter other = core(c, -1, !c.removeWhitespace);
 		STATISTICS.ran("whitespace");
 		byte[] otherOut = other.process(document);
-		if(!Objects.equals(outputTokens, otherOut == null ? null : normalizedTokens(otherOut, c))) {
+		if(!Objects.equals(outputTokens, otherOut == null ? null : MaxSizeRules.tokens(otherOut))) {
 			return found("whitespace", filterClass, "against " + other.getClass().getSimpleName() + "\n" + bytesOutString + "\n"
 					+ (otherOut == null ? null : new String(otherOut, StandardCharsets.UTF_8)));
 		}
@@ -357,7 +372,7 @@ public class CoreFuzzTarget {
 		}
 		STATISTICS.ran("pretty-printed");
 		byte[] prettyOut = filter.process(pretty);
-		if(!Objects.equals(outputTokens, prettyOut == null ? null : normalizedTokens(prettyOut, c))) {
+		if(!Objects.equals(outputTokens, prettyOut == null ? null : MaxSizeRules.tokens(prettyOut))) {
 			return found("pretty-printed", filterClass, "\ndocument:        " + bytesOutString + "\npretty-printed:  "
 					+ (prettyOut == null ? null : new String(prettyOut, StandardCharsets.UTF_8)));
 		}
@@ -365,20 +380,27 @@ public class CoreFuzzTarget {
 		// 3. the Jackson filter
 		// the Jackson filters ignore max path matches (as documented)
 		JsonFilter jackson = c.maxPathMatches == -1 ? jackson(c) : null;
+		if(jackson != null && hasUnpairedSurrogate(documentTokens)) {
+			// Jackson writes an unpaired surrogate (which an escape can give) as a replacement character
+			STATISTICS.tolerated("jackson: not run, unpaired surrogate");
+			jackson = null;
+		}
 		if(jackson != null) {
 			byte[] jacksonOut = jackson.process(document);
 			if(jacksonOut != null) {
 				STATISTICS.ran("jackson");
-				List<String> jacksonTokens = normalizedTokens(jacksonOut, c);
-				if(!Objects.equals(outputTokens, jacksonTokens) && c.maxStringLength != -1
+				// the core filters count the truncated characters of the input, escapes included, the Jackson filters the decoded characters
+				List<String> coreTokens = maskedTokens(bytesOut, c);
+				List<String> jacksonTokens = maskedTokens(jacksonOut, c);
+				if(!Objects.equals(coreTokens, jacksonTokens) && c.maxStringLength != -1
 						&& (!isAscii(document) || contains(document, (byte)'\\') || !isAscii(c.truncateMessage))
-						&& truncationCompatible(outputTokens, jacksonTokens, c.truncateMessage)) {
+						&& truncationCompatible(coreTokens, jacksonTokens, c.truncateMessage)) {
 					// the core filters count the max string length in the characters (or bytes) of the input, escapes included,
 					// the Jackson filters in decoded characters
 					STATISTICS.tolerated("jackson: strings with escapes or non-ASCII, or a non-ASCII message, truncated differently");
-					jacksonTokens = outputTokens;
+					jacksonTokens = coreTokens;
 				}
-				if(!Objects.equals(outputTokens, jacksonTokens)) {
+				if(!Objects.equals(coreTokens, jacksonTokens)) {
 					return found("jackson", filterClass, "against " + jackson.getClass().getSimpleName() + "\ncore:    " + bytesOutString + "\njackson: "
 							+ new String(jacksonOut, StandardCharsets.UTF_8));
 				}
@@ -461,17 +483,77 @@ public class CoreFuzzTarget {
 		return trace.length == 0 ? "" : " at " + trace[0];
 	}
 
-	private static List<String> normalizedTokens(byte[] json, Case c) {
-		return MaxSizeRules.tokens(normalize(new String(json, StandardCharsets.UTF_8), c.truncateMessage));
+	/**
+	 * The tokens, with the count of a truncated string masked: what follows the truncate message at the end of a string value.
+	 * byte[] and char[] input count characters differently, as does Jackson.
+	 */
+	static List<String> maskedTokens(byte[] json, Case c) {
+		List<String> tokens = MaxSizeRules.tokens(json);
+		if(tokens == null) {
+			return null;
+		}
+		Pattern count = Pattern.compile(Pattern.quote(c.truncateMessage) + "[0-9]+$");
+		List<String> masked = new ArrayList<>(tokens.size());
+		for(String token : tokens) {
+			if(token.startsWith("VALUE_STRING ")) {
+				token = count.matcher(token).replaceFirst(Matcher.quoteReplacement(c.truncateMessage) + "XX");
+			}
+			masked.add(token);
+		}
+		return masked;
 	}
 
 	/**
-	 * As the directory tests: surrogates escaped, and the counts after the truncate message masked (byte[] and char[] input count
-	 * characters differently, as does Jackson).
+	 * A known bug (see AGENTS.md): with max size, a string which is too long, which the filter does not truncate because the truncated
+	 * string followed by whitespace would not fit, but which ends before the max size, is written whole by
+	 * {@code MaxSizeJsonFilter.markToLimit(..)}. Then the output is a prefix of the output without max size, except that its last value is
+	 * that string, not truncated.
 	 */
-	static String normalize(String json, String truncateMessage) {
-		Matcher matcher = Pattern.compile(Pattern.quote(truncateMessage) + "[0-9]+").matcher(json);
-		return JsonNormalizer.normalize(matcher.replaceAll(Matcher.quoteReplacement(truncateMessage) + "XX"));
+	static boolean lastStringUntruncated(List<String> actual, List<String> expected, Case c) {
+		if(actual == null || expected == null || c.maxStringLength == -1) {
+			return false;
+		}
+		int n = 0;
+		while(n < actual.size() && n < expected.size() && actual.get(n).equals(expected.get(n))) {
+			n++;
+		}
+		if(n >= actual.size() || n >= expected.size()) {
+			return false;
+		}
+		String value = actual.get(n);
+		String truncated = expected.get(n);
+		if(!value.startsWith("VALUE_STRING ") || !truncated.startsWith("VALUE_STRING ")) {
+			return false;
+		}
+		for(int i = n + 1; i < actual.size(); i++) {
+			if(!actual.get(i).startsWith("END_")) {
+				return false;
+			}
+		}
+		Matcher matcher = Pattern.compile(Pattern.quote(c.truncateMessage) + "[0-9]+$").matcher(truncated);
+		if(!matcher.find()) {
+			return false;
+		}
+		String kept = truncated.substring(0, matcher.start());
+		return value.length() > kept.length() && value.startsWith(kept);
+	}
+
+	static boolean hasUnpairedSurrogate(List<String> tokens) {
+		for(String token : tokens) {
+			for(int i = 0; i < token.length(); i++) {
+				char ch = token.charAt(i);
+				if(Character.isHighSurrogate(ch)) {
+					if(i + 1 < token.length() && Character.isLowSurrogate(token.charAt(i + 1))) {
+						i++;
+					} else {
+						return true;
+					}
+				} else if(Character.isLowSurrogate(ch)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private static <B extends AbstractJsonLogFilterBuilder<B>> B configure(B builder, Case c, int maxSize, boolean removeWhitespace) {

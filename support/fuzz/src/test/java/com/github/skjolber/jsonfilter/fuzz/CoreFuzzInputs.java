@@ -442,6 +442,41 @@ public class CoreFuzzInputs {
 		thread.start();
 	}
 
+	/** Delete chunks of the bytes after the header for as long as the finding keeps its signature, for at most the given seconds. */
+	private static void minimize(Path input, Path output, long seconds) throws IOException {
+		byte[] data = Files.readAllBytes(input);
+		CoreFuzzTarget.Finding finding = CoreFuzzTarget.check(data);
+		if(finding == null) {
+			System.out.println(input + ": no finding");
+			System.exit(1);
+		}
+		String signature = finding.signature;
+		long deadline = System.currentTimeMillis() + seconds * 1000;
+		int chunk = Math.max(1, (data.length - CoreFuzzTarget.HEADER) / 2);
+		while(chunk >= 1 && System.currentTimeMillis() < deadline) {
+			boolean removed = false;
+			for(int start = CoreFuzzTarget.HEADER; start + chunk <= data.length && System.currentTimeMillis() < deadline; ) {
+				byte[] candidate = new byte[data.length - chunk];
+				System.arraycopy(data, 0, candidate, 0, start);
+				System.arraycopy(data, start + chunk, candidate, start, data.length - start - chunk);
+				CoreFuzzTarget.Finding f = CoreFuzzTarget.check(candidate);
+				if(f != null && f.signature.equals(signature)) {
+					data = candidate;
+					removed = true;
+				} else {
+					start += chunk;
+				}
+			}
+			System.out.println("chunk " + chunk + ": " + (data.length - CoreFuzzTarget.HEADER) + " bytes after the header");
+			if(!removed) {
+				chunk /= 2;
+			}
+		}
+		Files.write(output, data);
+		Files.writeString(output.resolveSibling(output.getFileName() + ".txt"), CoreFuzzTarget.check(data) + "\n\n" + CoreFuzzTarget.decode(data) + "\n");
+		System.out.println(signature + ": " + output + " (" + data.length + " bytes)");
+	}
+
 	public static void main(String[] args) throws Exception {
 		String mode = args.length > 0 ? args[0] : "";
 		switch(mode) {
@@ -454,8 +489,22 @@ public class CoreFuzzInputs {
 					Paths.get(args.length > 3 ? args[3] : "target/fuzz/findings"));
 			System.exit(found == 0 ? 0 : 1);
 			break;
+		case "minimize":
+			minimize(Paths.get(args[1]), Paths.get(args.length > 2 ? args[2] : args[1] + ".min"), args.length > 3 ? Long.parseLong(args[3]) : 120);
+			break;
+		case "replay":
+			int failed = 0;
+			for(int i = 1; i < args.length; i++) {
+				CoreFuzzTarget.Finding finding = CoreFuzzTarget.check(Files.readAllBytes(Paths.get(args[i])));
+				System.out.println(args[i] + ": " + (finding == null ? "ok" : finding.signature));
+				if(finding != null) {
+					failed++;
+				}
+			}
+			System.exit(failed == 0 ? 0 : 1);
+			break;
 		default:
-			System.err.println("Usage: CoreFuzzInputs seeds [directory] | random [seconds] [seed] [findings directory] | baseline [seconds] [seed] [findings directory]");
+			System.err.println("Usage: CoreFuzzInputs seeds [directory] | replay files... | random [seconds] [seed] [findings directory] | baseline [seconds] [seed] [findings directory]");
 			System.exit(2);
 		}
 	}
