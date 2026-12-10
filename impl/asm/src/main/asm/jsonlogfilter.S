@@ -135,6 +135,16 @@
 #define MAXDEPTH   1024
 #define FRAME      (FR_BR + MAXDEPTH)
 
+/* byte classes in the skip loops (.Lskipclass); brackets: opening even, closing = opening + 1 */
+#define SC_QUOTE     1
+#define SC_LBRACKET  2
+#define SC_RBRACKET  3
+#define SC_LBRACE    4
+#define SC_RBRACE    5
+#define SC_TN        6
+#define SC_F         7
+#define SC_WS        8
+
 /* characters */
 #define CH_TAB       0x09
 #define CH_LF        0x0A
@@ -1279,35 +1289,30 @@ jlf_process_max_size:
 	jmp	1b
 2:	ret
 
-/* skipObjectOrArray(chars, esi) */
+/* skipObjectOrArray(chars, esi). The bytes are told apart by .Lskipclass: most do nothing. */
 .Lskip_oa:
 	mov	eax, esi
 	mov	edi, 1
 	mov	edx, dword ptr [FP + FR_N]
+	lea	rsi, [rip + .Lskipclass]
 1:	inc	eax
 	cmp	eax, edx
 	jae	.Lfallback
-	movsx	ecx, byte ptr [BASE + rax]
-	cmp	ecx, CH_QUOTE
+	movzx	ecx, byte ptr [BASE + rax]
+	movzx	ecx, byte ptr [rsi + rcx]
+	test	ecx, ecx
+	jz	1b
+	cmp	ecx, SC_QUOTE
 	je	5f
-	cmp	ecx, CH_LBRACE
-	je	2f
-	cmp	ecx, CH_LBRACKET
-	je	2f
-	cmp	ecx, CH_RBRACE
-	je	3f
-	cmp	ecx, CH_RBRACKET
-	je	3f
-	cmp	ecx, CH_T
+	cmp	ecx, SC_WS
+	je	7f
+	cmp	ecx, SC_TN
 	je	4f
-	cmp	ecx, CH_N
-	je	4f
-	cmp	ecx, CH_F
+	cmp	ecx, SC_F
 	je	6f
-	cmp	ecx, 0x20
-	jle	7f
-	jmp	1b
-2:	inc	edi
+	test	ecx, 1                      /* ']' and '}' are odd */
+	jnz	3f
+	inc	edi
 	jmp	1b
 3:	dec	edi
 	jnz	1b
@@ -1322,8 +1327,10 @@ jlf_process_max_size:
 	call	.Lscanq
 	pop	rdi
 	mov	edx, dword ptr [FP + FR_N]
+	lea	rsi, [rip + .Lskipclass]
 	jmp	1b
 7:	SKIPWS_RUN
+	lea	rsi, [rip + .Lskipclass]
 	jmp	1b
 
 /* PathItem.constrain(level): rsi = item, edx = level */
@@ -2265,34 +2272,36 @@ jlf_process_fits:
 	inc	dword ptr [FP + FR_ANONS]
 	jmp	.Lwrite_mem
 
-/* ByteArrayRangesFilter.skipArray(chars, esi) or skipObject(chars, esi), by the bracket at esi */
+/* ByteArrayRangesFilter.skipArray(chars, esi) or skipObject(chars, esi), by the bracket at esi.
+   The bytes are told apart by .Lskipclass: most do nothing, also the brackets of the other kind. */
 .Lskip_typed:
 	mov	eax, esi
 	movzx	ecx, byte ptr [BASE + rax]  /* in bounds: checked by the caller */
-	mov	byte ptr [FP + FR_SKOPEN], cl
-	add	cl, 2                       /* ']' = '[' + 2, '}' = '{' + 2 */
-	mov	byte ptr [FP + FR_SKCLOSE], cl
+	lea	rsi, [rip + .Lskipclass]
+	movzx	ecx, byte ptr [rsi + rcx]
+	mov	byte ptr [FP + FR_SKOPEN], cl /* SC_LBRACKET or SC_LBRACE; the closing one is + 1 */
 	mov	edi, 1
 	mov	edx, dword ptr [FP + FR_N]
 1:	inc	eax
 	cmp	eax, edx
 	jae	.Lfallback
-	movsx	ecx, byte ptr [BASE + rax]
-	cmp	ecx, CH_QUOTE
+	movzx	ecx, byte ptr [BASE + rax]
+	movzx	ecx, byte ptr [rsi + rcx]
+	test	ecx, ecx
+	jz	1b
+	cmp	ecx, SC_QUOTE
 	je	5f
-	cmp	cl, byte ptr [FP + FR_SKOPEN]
-	je	2f
-	cmp	cl, byte ptr [FP + FR_SKCLOSE]
-	je	3f
-	cmp	ecx, CH_T
+	cmp	ecx, SC_WS
+	je	7f
+	cmp	ecx, SC_TN
 	je	4f
-	cmp	ecx, CH_N
-	je	4f
-	cmp	ecx, CH_F
+	cmp	ecx, SC_F
 	je	6f
-	cmp	ecx, 0x20
-	jle	7f
-	jmp	1b
+	sub	cl, byte ptr [FP + FR_SKOPEN]
+	jz	2f
+	dec	ecx
+	jz	3f
+	jmp	1b                          /* the other kind of bracket */
 2:	inc	edi
 	jmp	1b
 3:	dec	edi
@@ -2308,13 +2317,33 @@ jlf_process_fits:
 	call	.Lscanq
 	pop	rdi
 	mov	edx, dword ptr [FP + FR_N]
+	lea	rsi, [rip + .Lskipclass]
 	jmp	1b
 7:	SKIPWS_RUN
+	lea	rsi, [rip + .Lskipclass]
 	jmp	1b
 
 	.size	jlf_process_fits, .-jlf_process_fits
 
 	.section .rodata
+	.p2align 6
+/* the class of each byte in the skip loops: whitespace for bytes <= 0x20 (signed, as in Java), 0 for no effect */
+.Lskipclass:
+	.fill	33, 1, SC_WS                /* 0x00 - 0x20 */
+	.byte	0, SC_QUOTE                 /* 0x21, 0x22 */
+	.fill	56, 1, 0                    /* 0x23 - 0x5A */
+	.byte	SC_LBRACKET, 0, SC_RBRACKET /* 0x5B - 0x5D */
+	.fill	8, 1, 0                     /* 0x5E - 0x65 */
+	.byte	SC_F                        /* 0x66 f */
+	.fill	7, 1, 0                     /* 0x67 - 0x6D */
+	.byte	SC_TN                       /* 0x6E n */
+	.fill	5, 1, 0                     /* 0x6F - 0x73 */
+	.byte	SC_TN                       /* 0x74 t */
+	.fill	6, 1, 0                     /* 0x75 - 0x7A */
+	.byte	SC_LBRACE, 0, SC_RBRACE     /* 0x7B - 0x7D */
+	.fill	2, 1, 0                     /* 0x7E, 0x7F */
+	.fill	128, 1, SC_WS               /* 0x80 - 0xFF: negative, <= 0x20 */
+.Lskipclass_end:
 	.p2align 6
 /* bit 0: hex digit, bit 1: second hex digit of an escaped high surrogate (8, 9, A, B, a, b) */
 .Lctype:
