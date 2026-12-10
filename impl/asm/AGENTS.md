@@ -43,3 +43,24 @@ core unit test.
 `run-benchmark.sh [JMH options]` runs `AsmFilterBenchmark` (Java against assembly, the CVE documents and settings of the jmh module's
 `CvePathMaxSizeMaxStringLengthFilterBenchmark`, compact and pretty-printed, max size half the document or the whole document), pinned with `taskset`
 (`CPUS`, default `4,5,20,21`), results in `target/jmh/`. Pass `--enable-native-access=ALL-UNNAMED` to any JVM using the filter.
+
+### Results (2026-12-10, AMD Ryzen 9 9950X, OpenJDK 25.0.5, 3 forks, two cores)
+
+Throughput of the assembly relative to the Java filter (JMH errors mostly ±1–2 %, at most ±8 %):
+
+| Size | fits, compact | fits, pretty | half, compact | half, pretty |
+|---|---|---|---|---|
+| 2KB | +16 % | +17 % | +23 % | +10 % |
+| 8KB | +11 % | +21 % | +20 % | +6 % |
+| 14KB | +20 % | +28 % | +27 % | +26 % |
+| 22KB | +10 % | +28 % | +20 % | +36 % |
+| 30KB | +16 % | +26 % | +31 % | +40 % |
+| 50KB | +23 % | +30 % | +32 % | +17 % |
+| 70KB | +29 % | +40 % | +29 % | +21 % |
+| 100KB | +21 % | +37 % | +37 % | +25 % |
+| 200KB | +24 % | +38 % | +32 % | +24 % |
+
+What makes the difference (vectorized scans, no bounds checks, inline copies) has not been measured.
+
+Keep the up-front `ensureCapacity(..)` at the expected output size: asking for 64 bytes more than a document-sized buffer grew it by
+`MIN_INCREMENT` (16 KB) on every call, and made the first pass 40 % slower than Java for 2KB documents.
