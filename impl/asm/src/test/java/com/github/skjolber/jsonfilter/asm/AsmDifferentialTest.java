@@ -30,7 +30,8 @@ import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
  * for every max size (or a sample of them) over the test documents, compact, pretty-printed and truncated,
  * at nonzero input and output offsets.
  * <br>
- * Both filters are forced into the max size pass. Run with -Dasm.sweep=full to try every max size of every document.
+ * Mostly, both filters are forced into the max size pass; the documents are also filtered with max sizes which they fit within,
+ * for the first pass. Run with -Dasm.sweep=full to try every max size of every document.
  */
 
 public class AsmDifferentialTest {
@@ -41,24 +42,32 @@ public class AsmDifferentialTest {
 	private static final boolean FULL = "full".equals(System.getProperty("asm.sweep"));
 
 	public static class JavaFilter extends PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter {
-		public JavaFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage, String truncateMessage) {
+		private final boolean forced;
+
+		public JavaFilter(boolean forced, int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage,
+				String truncateMessage) {
 			super(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
+			this.forced = forced;
 		}
 
 		@Override
 		protected boolean mustConstrainMaxSize(int length) {
-			return true;
+			return forced || super.mustConstrainMaxSize(length);
 		}
 	}
 
 	public static class AsmFilter extends AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter {
-		public AsmFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage, String truncateMessage) {
+		private final boolean forced;
+
+		public AsmFilter(boolean forced, int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage,
+				String truncateMessage) {
 			super(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
+			this.forced = forced;
 		}
 
 		@Override
 		protected boolean mustConstrainMaxSize(int length) {
-			return true;
+			return forced || super.mustConstrainMaxSize(length);
 		}
 	}
 
@@ -86,12 +95,12 @@ public class AsmDifferentialTest {
 			this.truncateMessage = truncateMessage;
 		}
 
-		JavaFilter java(int maxSize) {
-			return new JavaFilter(maxStringLength, maxSize, maxPathMatches, anon, prune, pruneMessage, anonymizeMessage, truncateMessage);
+		JavaFilter java(boolean forced, int maxSize) {
+			return new JavaFilter(forced, maxStringLength, maxSize, maxPathMatches, anon, prune, pruneMessage, anonymizeMessage, truncateMessage);
 		}
 
-		AsmFilter asm(int maxSize) {
-			return new AsmFilter(maxStringLength, maxSize, maxPathMatches, anon, prune, pruneMessage, anonymizeMessage, truncateMessage);
+		AsmFilter asm(boolean forced, int maxSize) {
+			return new AsmFilter(forced, maxStringLength, maxSize, maxPathMatches, anon, prune, pruneMessage, anonymizeMessage, truncateMessage);
 		}
 
 		@Override
@@ -222,7 +231,8 @@ public class AsmDifferentialTest {
 			byte[] compact = Files.readAllBytes(file);
 			byte[] pretty = prettyPrinter.process(compact);
 			for(byte[] document : new byte[][] {compact, pretty}) {
-				for(int maxSize : new int[] {compact.length / 2, compact.length / 7, document.length - 1}) {
+				// the max size pass, and the pass for documents which fit within the max size
+				for(int maxSize : new int[] {compact.length / 2, compact.length / 7, document.length - 1, document.length, -1}) {
 					PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter java = new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(64, maxSize, -1, anon, prune);
 					AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter asm = new AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(64, maxSize, -1, anon, prune);
 					byte[] expected = java.process(document);
@@ -243,7 +253,12 @@ public class AsmDifferentialTest {
 			byte[] document = DOCUMENTS.get(d);
 			for(Config config : CONFIGS) {
 				for(int size : sizes(document.length, random)) {
-					compare(NAMES.get(d), document, config, size, random);
+					compare(NAMES.get(d), document, config, true, size, random);
+					comparisons++;
+				}
+				// the first pass, and the output being too large for it
+				for(int size : new int[] {-1, document.length + 64, document.length + 1, document.length, document.length - 1}) {
+					compare(NAMES.get(d), document, config, false, size, random);
 					comparisons++;
 				}
 			}
@@ -263,21 +278,22 @@ public class AsmDifferentialTest {
 			for(int length = 1; length < document.length; length += step) {
 				byte[] prefix = Arrays.copyOf(document, length);
 				Config config = CONFIGS.get(random.nextInt(CONFIGS.size()));
-				compare(NAMES.get(d) + " cut at " + length, prefix, config, 1 + random.nextInt(length + 8), random);
-				compare(NAMES.get(d) + " cut at " + length, prefix, config, length + 8, random);
-				comparisons += 2;
+				compare(NAMES.get(d) + " cut at " + length, prefix, config, true, 1 + random.nextInt(length + 8), random);
+				compare(NAMES.get(d) + " cut at " + length, prefix, config, true, length + 8, random);
+				compare(NAMES.get(d) + " cut at " + length, prefix, config, false, -1, random);
+				comparisons += 3;
 			}
 		}
 		System.out.println("Compared " + comparisons + " truncated documents");
 	}
 
-	private static void compare(String name, byte[] document, Config config, int maxSize, Random random) {
-		JavaFilter java = config.java(maxSize);
-		AsmFilter asm = config.asm(maxSize);
+	private static void compare(String name, byte[] document, Config config, boolean forced, int maxSize, Random random) {
+		JavaFilter java = config.java(forced, maxSize);
+		AsmFilter asm = config.asm(forced, maxSize);
 		assertTrue(asm.isNative());
 
 		// at the start of the arrays
-		compare(name, document, 0, document.length, config, maxSize, java, asm, 0);
+		compare(name, document, 0, document.length, config, forced, maxSize, java, asm, 0);
 
 		// within a larger array, after some output
 		int before = random.nextInt(4);
@@ -290,10 +306,11 @@ public class AsmDifferentialTest {
 		for(int i = 0; i < after; i++) {
 			embedded[before + document.length + i] = (byte)"}]\" ,".charAt(random.nextInt(5));
 		}
-		compare(name, embedded, before, document.length, config, maxSize, java, asm, 1 + random.nextInt(17));
+		compare(name, embedded, before, document.length, config, forced, maxSize, java, asm, 1 + random.nextInt(17));
 	}
 
-	private static void compare(String name, byte[] chars, int offset, int length, Config config, int maxSize, JavaFilter java, AsmFilter asm, int outputOffset) {
+	private static void compare(String name, byte[] chars, int offset, int length, Config config, boolean forced, int maxSize, JavaFilter java, AsmFilter asm,
+			int outputOffset) {
 		ResizableByteArrayOutputStream javaOutput = new ResizableByteArrayOutputStream(1 + random(outputOffset));
 		ResizableByteArrayOutputStream asmOutput = new ResizableByteArrayOutputStream(1 + random(outputOffset));
 		for(int i = 0; i < outputOffset; i++) {
@@ -306,7 +323,7 @@ public class AsmDifferentialTest {
 		boolean javaResult = java.process(chars, offset, length, javaOutput, javaMetrics);
 		boolean asmResult = asm.process(chars, offset, length, asmOutput, asmMetrics);
 
-		String message = name + " (" + length + " bytes at " + offset + ") with max size " + maxSize + ", " + config + ", output offset " + outputOffset;
+		String message = name + " (" + length + " bytes at " + offset + ") with max size " + maxSize + (forced ? " (forced)" : "") + ", " + config + ", output offset " + outputOffset;
 		assertEquals(javaResult, asmResult, message);
 		if(javaResult) {
 			byte[] expected = javaOutput.toByteArray();

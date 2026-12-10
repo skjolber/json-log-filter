@@ -28,7 +28,7 @@
  *                            int8 *out, int64 outCapacity, int32 *state)
  */
 
-#define ABI_VERSION 1
+#define ABI_VERSION 2
 
 #define STATUS_FALLBACK      -1
 #define STATUS_NEED_CAPACITY -2
@@ -126,6 +126,8 @@
 #define FR_MPCNT   136
 #define FR_MPBS    140
 #define FR_AMCNT   144
+#define FR_SKOPEN  148
+#define FR_SKCLOSE 152
 #define FR_DIG     160
 #define FR_BR      192
 #define MAXDEPTH   1024
@@ -1723,6 +1725,534 @@ jlf_process_max_size:
 	ret
 
 	.size	jlf_process_max_size, .-jlf_process_max_size
+
+/* ================================================================================================ */
+/* The pass for documents which fit within the max size:                                           */
+/* PathMaxStringLengthRemoveWhitespaceJsonFilter.process(byte[], ..), with                         */
+/* ByteArrayWhitespaceFilter.skipObjectMaxStringLength(..) and anonymizeObjectOrArray(..)          */
+/* and ByteArrayRangesFilter.skipArray(..) / skipObject(..).                                        */
+/*                                                                                                  */
+/* int32 jlf_process_fits(const config *cfg, const int8 *chars, int64 charsLength,                 */
+/*                        int8 *out, int64 outCapacity, int32 *state)                              */
+/* state in: ST_OFFSET, ST_R (the limit, after trailing whitespace), ST_PM, ST_OS                  */
+/* Registers as above, except that rL holds the limit and rBL counts levels in the sub-loops.      */
+/* ================================================================================================ */
+	.globl	jlf_process_fits
+	.type	jlf_process_fits, @function
+	.p2align 5
+jlf_process_fits:
+	push	rbx
+	push	rbp
+	push	r12
+	push	r13
+	push	r14
+	push	r15
+	sub	rsp, FRAME
+	mov	eax, r8d
+	mov	FP, rsp
+	mov	dword ptr [FP + FR_CAP], eax
+	mov	qword ptr [FP + FR_STATE], r9
+	mov	qword ptr [FP + FR_CFG], rdi
+	mov	dword ptr [FP + FR_N], edx
+	mov	BASE, rsi
+	mov	OUTB, rcx
+
+	mov	eax, 0x20202020
+	vmovd	xmm15, eax
+	vpbroadcastd ymm15, xmm15
+	mov	eax, 0x22222222
+	vmovd	xmm14, eax
+	vpbroadcastd ymm14, xmm14
+
+	mov	eax, dword ptr [rdi + CFG_MSL2]
+	mov	dword ptr [FP + FR_MSL2], eax
+	mov	eax, dword ptr [rdi + CFG_ANYN]
+	mov	dword ptr [FP + FR_ANYN], eax
+	mov	rax, qword ptr [rdi + CFG_ROOT]
+	mov	qword ptr [FP + FR_P], rax
+
+	mov	rsi, r9
+	mov	rO, dword ptr [rsi + ST_OFFSET]
+	mov	rL, dword ptr [rsi + ST_R]          /* limit */
+	mov	dword ptr [FP + FR_R], rL
+	mov	rF, rO
+	mov	eax, dword ptr [rsi + ST_PM]
+	mov	dword ptr [FP + FR_PM], eax
+	mov	rOS, dword ptr [rsi + ST_OS]
+	xor	eax, eax
+	mov	dword ptr [FP + FR_LV], eax
+	mov	dword ptr [FP + FR_PRUNES], eax
+	mov	dword ptr [FP + FR_ANONS], eax
+	mov	dword ptr [FP + FR_MSLC], eax
+	cmp	rOS, dword ptr [FP + FR_CAP]
+	ja	.Lfallback
+
+	.p2align 4
+.Lf_loop:
+	cmp	rO, rL
+	jge	.Lf_end
+	CHK(rO)
+	movsx	eax, byte ptr [BASE + qO]
+	cmp	eax, 0x20
+	jg	.Lf_disp
+	mov	esi, rF
+	mov	edx, rO
+	sub	edx, rF
+	call	.Lwrite
+	mov	esi, rO
+	call	.Lskipws
+	mov	rO, eax
+	mov	rF, eax
+	movsx	eax, byte ptr [BASE + qO]
+.Lf_disp:
+	cmp	eax, CH_QUOTE
+	je	.Lf_quote
+	cmp	eax, CH_RBRACE
+	je	.Lf_rbrace
+	cmp	eax, CH_LBRACE
+	je	.Lf_lbrace
+	inc	rO
+	jmp	.Lf_loop
+
+.Lf_lbrace:
+	cmp	dword ptr [FP + FR_ANYN], 0
+	jne	1f
+	mov	rax, qword ptr [FP + FR_P]
+	mov	edx, dword ptr [FP + FR_LV]
+	cmp	edx, dword ptr [rax + PN_LEVEL]
+	jle	1f
+	/* deeper than any path: only max string length and whitespace */
+	inc	rO
+	jmp	.Lfs_entry
+1:	inc	dword ptr [FP + FR_LV]
+	inc	rO
+	jmp	.Lf_loop
+
+.Lf_rbrace:
+	mov	rsi, qword ptr [FP + FR_P]
+	mov	edx, dword ptr [FP + FR_LV]
+	call	.Lconstrain
+	mov	qword ptr [FP + FR_P], rax
+	dec	dword ptr [FP + FR_LV]
+	inc	rO
+	jmp	.Lf_loop
+
+.Lf_quote:
+	mov	esi, rO
+	call	.Lscanq
+	mov	dword ptr [FP + FR_E], eax
+	mov	esi, eax
+	call	.Lskipws                    /* the first non-whitespace after the closing quote */
+	mov	dword ptr [FP + FR_N1], eax
+	cmp	byte ptr [BASE + rax], CH_COLON
+	je	.Lf_key
+	/* a value */
+	mov	eax, dword ptr [FP + FR_E]
+	sub	eax, rO
+	cmp	eax, dword ptr [FP + FR_MSL2]
+	jl	1f
+	mov	esi, rO
+	mov	edx, rF
+	mov	ecx, dword ptr [FP + FR_E]
+	call	.Laddmaxlen
+	jmp	2f
+1:	mov	esi, rF
+	mov	edx, dword ptr [FP + FR_E]
+	sub	edx, rF
+	inc	edx
+	call	.Lwrite
+2:	mov	ecx, dword ptr [FP + FR_N1]
+	mov	rO, ecx
+	mov	rF, ecx
+	jmp	.Lf_loop
+
+.Lf_key:
+	mov	esi, rF
+	mov	edx, dword ptr [FP + FR_E]
+	sub	edx, rF
+	inc	edx
+	call	.Lwrite
+	/* pathItem = pathItem.constrain(level).matchPath(level, chars, offset + 1, endQuoteIndex) */
+	mov	rsi, qword ptr [FP + FR_P]
+	mov	edx, dword ptr [FP + FR_LV]
+	call	.Lconstrain
+	mov	rsi, rax
+	mov	edx, dword ptr [FP + FR_LV]
+	lea	ecx, [qO + 1]
+	mov	edi, dword ptr [FP + FR_E]
+	call	.Lmatchpath
+	xor	ecx, ecx
+	cmp	dword ptr [rax + PN_TYPE], T_END
+	jne	1f
+	mov	ecx, dword ptr [rax + PN_FTYPE]
+	mov	dword ptr [FP + FR_FT], ecx
+	mov	rsi, rax
+	mov	edx, dword ptr [FP + FR_LV]
+	call	.Lconstrain
+	mov	ecx, dword ptr [FP + FR_FT]
+1:	mov	qword ptr [FP + FR_P], rax
+	mov	dword ptr [FP + FR_FT], ecx
+	cmp	dword ptr [FP + FR_ANYN], 0
+	je	2f
+	cmp	ecx, FT_PRUNE
+	je	2f
+	lea	ecx, [qO + 1]
+	mov	edi, dword ptr [FP + FR_E]
+	call	.Lanymatch
+	cmp	eax, dword ptr [FP + FR_FT]
+	jle	2f
+	mov	dword ptr [FP + FR_FT], eax
+2:	mov	ecx, dword ptr [FP + FR_N1]  /* the colon */
+	cmp	dword ptr [FP + FR_FT], 0
+	jne	3f
+	/* not filtered: the colon is flushed later */
+	mov	rF, ecx
+	mov	rO, ecx
+	jmp	.Lf_loop
+3:	mov	al, CH_COLON
+	call	.Lwrite_byte
+	mov	esi, dword ptr [FP + FR_N1]
+	call	.Lskipws
+	mov	ecx, eax                    /* the value */
+	mov	dword ptr [FP + FR_N1], ecx
+	movsx	eax, byte ptr [BASE + rcx]
+	cmp	eax, CH_LBRACKET
+	je	.Lf_struct
+	cmp	eax, CH_LBRACE
+	je	.Lf_struct
+	mov	esi, ecx
+	cmp	eax, CH_QUOTE
+	je	4f
+	call	.Lscan_unq
+	jmp	5f
+4:	call	.Lscanq
+	inc	eax
+5:	mov	rO, eax
+	mov	rF, eax
+	call	.Lf_write_message
+	jmp	.Lf_pm_check
+.Lf_struct:
+	cmp	dword ptr [FP + FR_FT], FT_PRUNE
+	jne	6f
+	mov	esi, ecx
+	call	.Lskip_typed                /* skipArray(..) or skipObject(..) */
+	mov	rO, eax
+	mov	rF, eax
+	call	.Lf_write_message
+	jmp	.Lf_pm_check
+6:	mov	rF, ecx
+	lea	rO, [rcx + 1]
+	jmp	.Lfa_entry
+
+/* write the prune or anonymize message for FR_FT, and count it */
+.Lf_write_message:
+	mov	rsi, qword ptr [FP + FR_CFG]
+	cmp	dword ptr [FP + FR_FT], FT_PRUNE
+	jne	1f
+	mov	edx, dword ptr [rsi + CFG_PRUNELEN]
+	mov	rsi, qword ptr [rsi + CFG_PRUNE]
+	inc	dword ptr [FP + FR_PRUNES]
+	jmp	.Lwrite_mem
+1:	mov	edx, dword ptr [rsi + CFG_ANONLEN]
+	mov	rsi, qword ptr [rsi + CFG_ANON]
+	inc	dword ptr [FP + FR_ANONS]
+	jmp	.Lwrite_mem
+
+.Lf_pm_check:
+	mov	eax, dword ptr [FP + FR_PM]
+	cmp	eax, -1
+	je	.Lf_loop
+	dec	eax
+	mov	dword ptr [FP + FR_PM], eax
+	jnz	.Lf_loop
+	jmp	.Lfallback                  /* max path matches reached: left to Java */
+
+.Lf_end:
+	mov	esi, rF
+	mov	edx, rO
+	sub	edx, rF
+	call	.Lwrite
+	xor	eax, eax
+	jmp	.Ldone
+
+/* ------------------------------------------------------------------------------------------------ */
+/* skipObjectMaxStringLength(chars, offset, ..): rO after '{', rF the flush offset                  */
+/* ------------------------------------------------------------------------------------------------ */
+.Lfs_entry:
+	mov	rBL, 1
+.Lfs_loop:
+	CHK(rO)
+	movsx	eax, byte ptr [BASE + qO]
+	cmp	eax, 0x20
+	jg	.Lfs_disp
+	mov	esi, rF
+	mov	edx, rO
+	sub	edx, rF
+	call	.Lwrite
+	mov	esi, rO
+	call	.Lskipws
+	mov	rO, eax
+	mov	rF, eax
+	movsx	eax, byte ptr [BASE + qO]
+.Lfs_disp:
+	cmp	eax, CH_QUOTE
+	je	.Lfs_quote
+	cmp	eax, CH_RBRACE
+	je	.Lfs_close
+	cmp	eax, CH_LBRACE
+	jne	1f
+	inc	rBL
+1:	inc	rO
+	jmp	.Lfs_loop
+.Lfs_close:
+	inc	rO
+	dec	rBL
+	jnz	.Lfs_loop
+	mov	esi, rF
+	mov	edx, rO
+	sub	edx, rF
+	call	.Lwrite
+	mov	rF, rO
+	jmp	.Lf_loop
+.Lfs_quote:
+	mov	esi, rO
+	call	.Lscanq
+	mov	dword ptr [FP + FR_SE], eax
+	lea	ecx, [rax + 1]
+	CHK(ecx)
+	movsx	edx, byte ptr [BASE + rcx]
+	cmp	edx, CH_COLON
+	je	.Lfs_key
+	cmp	edx, 0x20
+	jg	.Lfs_value
+	mov	esi, ecx
+	call	.Lskipws
+	mov	ecx, eax
+	mov	dword ptr [FP + FR_SN1], ecx
+	cmp	byte ptr [BASE + rcx], CH_COLON
+	jne	2f
+	/* whitespace before colon */
+	mov	esi, rF
+	mov	edx, dword ptr [FP + FR_SE]
+	sub	edx, rF
+	inc	edx
+	call	.Lwrite
+	mov	al, CH_COLON
+	call	.Lwrite_byte
+	mov	ecx, dword ptr [FP + FR_SN1]
+	inc	ecx
+	CHK(ecx)
+	cmp	byte ptr [BASE + rcx], 0x20
+	jg	3f
+	mov	esi, ecx
+	call	.Lskipws
+	mov	ecx, eax
+3:	mov	rF, ecx
+	mov	rO, ecx
+	jmp	.Lfs_loop
+2:	mov	eax, dword ptr [FP + FR_SE]
+	sub	eax, rO
+	cmp	eax, dword ptr [FP + FR_MSL2]
+	jge	.Lfs_value
+	/* a value followed by whitespace */
+	mov	esi, rF
+	mov	edx, dword ptr [FP + FR_SE]
+	sub	edx, rF
+	inc	edx
+	call	.Lwrite
+	mov	ecx, dword ptr [FP + FR_SN1]
+	mov	rF, ecx
+	mov	rO, ecx
+	jmp	.Lfs_loop
+.Lfs_value:                             /* ecx = next offset */
+	mov	eax, dword ptr [FP + FR_SE]
+	sub	eax, rO
+	cmp	eax, dword ptr [FP + FR_MSL2]
+	jl	4f
+	mov	dword ptr [FP + FR_SN1], ecx
+	mov	esi, rO
+	mov	edx, rF
+	mov	ecx, dword ptr [FP + FR_SE]
+	call	.Laddmaxlen
+	mov	ecx, dword ptr [FP + FR_SN1]
+	mov	rF, ecx
+4:	mov	rO, ecx
+	jmp	.Lfs_loop
+.Lfs_key:                               /* ecx = the colon */
+	inc	ecx
+	CHK(ecx)
+	cmp	byte ptr [BASE + rcx], 0x20
+	jle	5f
+	mov	rO, ecx
+	jmp	.Lfs_loop
+5:	/* whitespace after colon, but not before */
+	mov	dword ptr [FP + FR_SN1], ecx
+	mov	esi, rF
+	mov	edx, dword ptr [FP + FR_SE]
+	sub	edx, rF
+	inc	edx
+	call	.Lwrite
+	mov	al, CH_COLON
+	call	.Lwrite_byte
+	mov	esi, dword ptr [FP + FR_SN1]
+	call	.Lskipws
+	mov	rF, eax
+	mov	rO, eax
+	jmp	.Lfs_loop
+
+/* ------------------------------------------------------------------------------------------------ */
+/* ByteArrayWhitespaceFilter.anonymizeObjectOrArray(..): rO after the bracket, rF the flush offset  */
+/* ------------------------------------------------------------------------------------------------ */
+.Lfa_entry:
+	mov	rBL, 1
+.Lfa_loop:
+	CHK(rO)
+	movsx	eax, byte ptr [BASE + qO]
+	cmp	eax, 0x20
+	jg	.Lfa_disp
+	mov	esi, rF
+	mov	edx, rO
+	sub	edx, rF
+	call	.Lwrite
+	mov	esi, rO
+	call	.Lskipws
+	mov	rO, eax
+	mov	rF, eax
+	movsx	eax, byte ptr [BASE + qO]
+.Lfa_disp:
+	cmp	eax, CH_QUOTE
+	je	.Lfa_quote
+	cmp	eax, CH_COMMA
+	je	.Lfa_next
+	cmp	eax, CH_RBRACE
+	je	.Lfa_close
+	cmp	eax, CH_RBRACKET
+	je	.Lfa_close
+	cmp	eax, CH_LBRACE
+	je	.Lfa_open
+	cmp	eax, CH_LBRACKET
+	je	.Lfa_open
+	/* scalar value */
+	mov	esi, rF
+	mov	edx, rO
+	sub	edx, rF
+	call	.Lwrite
+	mov	ecx, rO
+1:	inc	ecx
+	CHK(ecx)
+	movzx	eax, byte ptr [BASE + rcx]
+	cmp	eax, CH_COMMA
+	je	2f
+	cmp	eax, CH_RBRACE
+	je	2f
+	cmp	eax, CH_RBRACKET
+	je	2f
+	jmp	1b
+2:	mov	rO, ecx
+	mov	rF, ecx
+	call	.Lfa_write_anon
+	jmp	.Lfa_loop
+.Lfa_open:
+	inc	rBL
+.Lfa_next:
+	inc	rO
+	jmp	.Lfa_loop
+.Lfa_close:
+	inc	rO
+	dec	rBL
+	jnz	.Lfa_loop
+	jmp	.Lf_pm_check                /* the closing bracket is flushed later */
+.Lfa_quote:
+	mov	esi, rO
+	call	.Lscanq
+	inc	eax                         /* postQuoteIndex */
+	mov	dword ptr [FP + FR_SE], eax
+	mov	ecx, eax
+3:	LDBS(edx, ecx, rcx)
+	cmp	edx, 0x20
+	jg	4f
+	inc	ecx
+	jmp	3b
+4:	cmp	edx, CH_COLON
+	jne	5f
+	/* a key */
+	lea	eax, [rcx + 1]
+	cmp	ecx, dword ptr [FP + FR_SE]
+	je	6f
+	mov	dword ptr [FP + FR_SN1], eax
+	mov	esi, rF
+	mov	edx, dword ptr [FP + FR_SE]
+	sub	edx, rF
+	call	.Lwrite
+	mov	al, CH_COLON
+	call	.Lwrite_byte
+	mov	eax, dword ptr [FP + FR_SN1]
+	mov	rF, eax
+6:	mov	rO, eax
+	jmp	.Lfa_loop
+5:	/* a value */
+	mov	dword ptr [FP + FR_SN1], ecx
+	mov	esi, rF
+	mov	edx, rO
+	sub	edx, rF
+	call	.Lwrite
+	mov	ecx, dword ptr [FP + FR_SN1]
+	mov	rO, ecx
+	mov	rF, ecx
+	call	.Lfa_write_anon
+	jmp	.Lfa_loop
+
+.Lfa_write_anon:
+	mov	rsi, qword ptr [FP + FR_CFG]
+	mov	edx, dword ptr [rsi + CFG_ANONLEN]
+	mov	rsi, qword ptr [rsi + CFG_ANON]
+	inc	dword ptr [FP + FR_ANONS]
+	jmp	.Lwrite_mem
+
+/* ByteArrayRangesFilter.skipArray(chars, esi) or skipObject(chars, esi), by the bracket at esi */
+.Lskip_typed:
+	mov	eax, esi
+	movzx	ecx, byte ptr [BASE + rax]  /* in bounds: checked by the caller */
+	mov	byte ptr [FP + FR_SKOPEN], cl
+	add	cl, 2                       /* ']' = '[' + 2, '}' = '{' + 2 */
+	mov	byte ptr [FP + FR_SKCLOSE], cl
+	mov	edi, 1
+	mov	edx, dword ptr [FP + FR_N]
+1:	inc	eax
+	cmp	eax, edx
+	jae	.Lfallback
+	movzx	ecx, byte ptr [BASE + rax]
+	cmp	ecx, CH_QUOTE
+	je	5f
+	cmp	cl, byte ptr [FP + FR_SKOPEN]
+	je	2f
+	cmp	cl, byte ptr [FP + FR_SKCLOSE]
+	je	3f
+	cmp	ecx, CH_T
+	je	4f
+	cmp	ecx, CH_N
+	je	4f
+	cmp	ecx, CH_F
+	je	6f
+	jmp	1b
+2:	inc	edi
+	jmp	1b
+3:	dec	edi
+	jnz	1b
+	inc	eax
+	ret
+4:	add	eax, 3
+	jmp	1b
+6:	add	eax, 4
+	jmp	1b
+5:	push	rdi
+	mov	esi, eax
+	call	.Lscanq
+	pop	rdi
+	mov	edx, dword ptr [FP + FR_N]
+	jmp	1b
+
+	.size	jlf_process_fits, .-jlf_process_fits
 
 	.section .rodata
 	.p2align 6

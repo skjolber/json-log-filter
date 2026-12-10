@@ -10,12 +10,12 @@ import com.github.skjolber.jsonfilter.core.util.ByteArrayWhitespaceSizeFilter;
 import com.github.skjolber.jsonfilter.core.ws.PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter;
 
 /**
- * {@link PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter} with the byte[] max size pass,
- * {@link #processMaxSize(byte[], int, int, int, ResizableByteArrayOutputStream, int, ByteArrayWhitespaceSizeFilter, JsonFilterMetrics)},
- * in x86-64 assembly (src/main/asm/jsonlogfilter.S).
+ * {@link PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter} with both byte[] passes in x86-64 assembly
+ * (src/main/asm/jsonlogfilter.S): the pass for documents which fit within the max size, and the max size pass
+ * {@link #processMaxSize(byte[], int, int, int, ResizableByteArrayOutputStream, int, ByteArrayWhitespaceSizeFilter, JsonFilterMetrics)}.
  * <br>
- * Everything else is inherited: char[] input, documents which fit within the max size, and documents which
- * are not an object or array. The assembly leaves rare cases to the Java code (see {@link #getFallbacks()}).
+ * Everything else is inherited: char[] input, and documents which are not an object or array.
+ * The assembly leaves rare cases to the Java code (see {@link #getFallbacks()}).
  * Without the native library, for example on another platform, this filter is the Java filter.
  */
 
@@ -39,6 +39,7 @@ public class AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends Pat
 	private static final int ST_SIZE = 16;
 
 	private static final int STATUS_OK = 0;
+	private static final int STATUS_FALLBACK = -1;
 	private static final int STATUS_NEED_CAPACITY = -2;
 
 	private static final int MAX_ATTEMPTS = 8;
@@ -75,11 +76,88 @@ public class AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends Pat
 	}
 
 	/**
-	 * @return number of documents for which the assembly code left the max size pass to the Java code, in this JVM
+	 * @return number of times the assembly code left a pass to the Java code, in this JVM
 	 */
 
 	public static long getFallbacks() {
 		return FALLBACKS.get();
+	}
+
+	@Override
+	public boolean process(byte[] chars, int offset, int length, ResizableByteArrayOutputStream output, JsonFilterMetrics metrics) {
+		// documents which fit within the max size: the first pass of the parent, in assembly.
+		// Anything else, including output which does not fit, is done by the parent, from the start.
+		MemorySegment config = this.config;
+		if(config != null && offset >= 0 && length > 0 && length <= chars.length - offset && !mustConstrainMaxSize(length) && !isNonStructural(chars, offset, length)) {
+			// ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(..), but within the document:
+			// whitespace only is left to the Java code, which reads before the offset
+			int limit = offset + length;
+			do {
+				limit--;
+			} while(limit >= offset && chars[limit] <= 0x20);
+			if(limit < offset) {
+				return super.process(chars, offset, length, output, metrics);
+			}
+			limit++;
+
+			int start = output.size();
+
+			int[] state = new int[ST_SIZE];
+			state[ST_OFFSET] = offset;
+			state[ST_R] = limit;
+			state[ST_PM] = maxPathMatches;
+			state[ST_OS] = start;
+
+			output.ensureCapacity(start + length + 64);
+
+			int status = invokeFits(config, chars, output, state);
+			if(status == STATUS_OK) {
+				int written = state[ST_OS] - start;
+				if(!mustConstrainMaxSize(written)) {
+					output.setSize(state[ST_OS]);
+					if(metrics != null) {
+						addMetrics(state, metrics);
+						metrics.onInput(length);
+						metrics.onOutput(written);
+					}
+					return true;
+				}
+			} else {
+				FALLBACKS.incrementAndGet();
+			}
+			output.setSize(start);
+		}
+		return super.process(chars, offset, length, output, metrics);
+	}
+
+	private static int invokeFits(MemorySegment config, byte[] chars, ResizableByteArrayOutputStream output, int[] state) {
+		int attempts = 0;
+		while(true) {
+			byte[] buffer = output.getBuffer();
+			int status;
+			try {
+				status = (int)NativeLibrary.PROCESS_FITS.invokeExact(config, MemorySegment.ofArray(chars), (long)chars.length, MemorySegment.ofArray(buffer), (long)buffer.length,
+						MemorySegment.ofArray(state));
+			} catch(Throwable e) {
+				return STATUS_FALLBACK;
+			}
+			if(status != STATUS_NEED_CAPACITY || ++attempts >= MAX_ATTEMPTS) {
+				return status;
+			}
+			output.ensureCapacity(buffer.length * 2 + 64);
+		}
+	}
+
+	private static void addMetrics(int[] state, JsonFilterMetrics metrics) {
+		if(state[ST_PRUNES] > 0) {
+			metrics.onPrune(state[ST_PRUNES]);
+		}
+		if(state[ST_ANONS] > 0) {
+			metrics.onAnonymize(state[ST_ANONS]);
+		}
+		if(state[ST_MSLC] > 0) {
+			metrics.onMaxStringLength(state[ST_MSLC]);
+		}
 	}
 
 	@Override
@@ -117,15 +195,7 @@ public class AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends Pat
 				if(status == STATUS_OK) {
 					stream.setSize(state[ST_OS]);
 					if(metrics != null) {
-						if(state[ST_PRUNES] > 0) {
-							metrics.onPrune(state[ST_PRUNES]);
-						}
-						if(state[ST_ANONS] > 0) {
-							metrics.onAnonymize(state[ST_ANONS]);
-						}
-						if(state[ST_MSLC] > 0) {
-							metrics.onMaxStringLength(state[ST_MSLC]);
-						}
+						addMetrics(state, metrics);
 					}
 					return state[ST_RESULT];
 				}

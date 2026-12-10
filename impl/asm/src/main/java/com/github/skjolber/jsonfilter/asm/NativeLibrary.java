@@ -29,29 +29,33 @@ public final class NativeLibrary {
 	public static final String DISABLED_PROPERTY = "jsonfilter.asm.disabled";
 
 	/** must match ABI_VERSION in jsonlogfilter.S */
-	private static final int ABI_VERSION = 1;
+	private static final int ABI_VERSION = 2;
 
 	private static final String RESOURCE = "/native/linux-x86-64/libjsonlogfilter.so";
 
+	/** int32 jlf_process_max_size(config, chars, charsLength, out, outCapacity, state) */
 	static final MethodHandle PROCESS_MAX_SIZE;
+	/** int32 jlf_process_fits(config, chars, charsLength, out, outCapacity, state) */
+	static final MethodHandle PROCESS_FITS;
 	private static final Throwable UNAVAILABLE_CAUSE;
 
 	static {
-		MethodHandle processMaxSize = null;
+		MethodHandle[] handles = null;
 		Throwable cause = null;
 		try {
-			processMaxSize = load();
+			handles = load();
 		} catch(Throwable e) {
 			cause = e;
 		}
-		PROCESS_MAX_SIZE = processMaxSize;
+		PROCESS_MAX_SIZE = handles != null ? handles[0] : null;
+		PROCESS_FITS = handles != null ? handles[1] : null;
 		UNAVAILABLE_CAUSE = cause;
 	}
 
 	private NativeLibrary() {
 	}
 
-	private static MethodHandle load() throws Throwable {
+	private static MethodHandle[] load() throws Throwable {
 		if(Boolean.getBoolean(DISABLED_PROPERTY)) {
 			throw new IllegalStateException("Disabled via system property " + DISABLED_PROPERTY);
 		}
@@ -83,9 +87,11 @@ public final class NativeLibrary {
 				throw new IllegalStateException("CPU without AVX2 and BMI1");
 			}
 
-			// int32 jlf_process_max_size(config, chars, charsLength, out, outCapacity, state)
-			return linker.downcallHandle(lookup.find("jlf_process_max_size").orElseThrow(),
-					FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG, ADDRESS), Linker.Option.critical(true));
+			FunctionDescriptor descriptor = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG, ADDRESS);
+			return new MethodHandle[] {
+				linker.downcallHandle(lookup.find("jlf_process_max_size").orElseThrow(), descriptor, Linker.Option.critical(true)),
+				linker.downcallHandle(lookup.find("jlf_process_fits").orElseThrow(), descriptor, Linker.Option.critical(true))
+			};
 		} finally {
 			// the library stays mapped
 			Files.deleteIfExists(file);
