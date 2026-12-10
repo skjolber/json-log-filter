@@ -108,7 +108,10 @@ public class AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends Pat
 			state[ST_PM] = maxPathMatches;
 			state[ST_OS] = start;
 
-			output.ensureCapacity(start + length + 64);
+			// the output is usually smaller than the input. Ask for no more: a buffer the size of the document
+			// would otherwise grow by at least ResizableByteArrayOutputStream.MIN_INCREMENT (16 KB), on every call.
+			// The native code checks the capacity of every write, and asks for more if needed.
+			output.ensureCapacity(start + length);
 
 			int status = invokeFits(config, chars, output, state);
 			if(status == STATUS_OK) {
@@ -179,8 +182,8 @@ public class AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends Pat
 			state[ST_PM] = pathMatches;
 			state[ST_OS] = start;
 
-			// the output is at most about the max size, unless the messages are long
-			stream.ensureCapacity(start + Math.min(Math.max(maxReadLimit - offset, 0), maxSize) + 64);
+			// the output is at most about the max size, unless the messages are long (see above)
+			stream.ensureCapacity(start + Math.min(Math.max(maxReadLimit - offset, 0), maxSize));
 
 			int status;
 			int attempts = 0;
