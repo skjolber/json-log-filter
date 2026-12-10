@@ -12,6 +12,9 @@ jackson-escaped-count.input
 jackson-unpaired-surrogate.input
     The escapes \uDf3D\uDE00, two low surrogates: Jackson writes them as replacement characters, so the Jackson check does
     not run for documents with unpaired surrogates.
+invalid-utf8-at-offset.input
+    A string of 0x9B bytes, continuation bytes without a first byte, at offset 4 with max string length 12: the cut went back
+    to before the range, and byte[] threw (fixed in #348).
 invalid-unicode-escape.input
     {",n\uD8D\u"\"00e"} with max string length 0: the cut of the first string went back to the \u without hex digits
     before it, and the filters threw (fixed in #345).

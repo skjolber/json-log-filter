@@ -61,8 +61,7 @@ A difference which a rule allows is counted, not reported (`tolerated` in the st
   the counts are masked. Not run for a document with an unpaired surrogate escape: Jackson writes a replacement character.
 - Not valid: Jackson's byte parser accepts NUL in some places (`3<NUL>`), which its char parser rejects, and JSON does not allow.
 
-Bugs of the core filters found this way. 1 to 3 are fixed, and their inputs are in `src/test/resources/fuzz`. 4 is fixed in #348,
-which is open: until it is merged, the fuzzing can report it (`bytes-throws`).
+Bugs of the core filters found this way, all fixed (their inputs are in `src/test/resources/fuzz`):
 
 1. **The last string was not truncated** with max size (`PathMaxSizeMaxStringLengthJsonFilter`), #346.
 2. **Max string length 0 rejected a document which is a single string starting with a hex digit**, such as `"asd"`, #345.
