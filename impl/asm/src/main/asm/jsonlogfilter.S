@@ -129,7 +129,7 @@
 #define FR_SKOPEN  148
 #define FR_SKCLOSE 152
 #define FR_DIG     160
-#define FR_QMASK   176   /* the quotes of the 32 bytes from FR_QBASE, for .Lscanq */
+#define FR_QMASK   176   /* the quotes of the 64 bytes from FR_QBASE, for .Lscanq */
 #define FR_QBASE   184
 #define FR_BR      192
 #define MAXDEPTH   1024
@@ -1171,25 +1171,50 @@ jlf_process_max_size:
 4:	ret
 
 /* scanQuotedValue(chars, esi): index of the closing quote.
-   The quotes of the last 32 bytes compared are kept (FR_QMASK, from FR_QBASE): the next string often starts and
+   The quotes of the last 64 bytes compared are kept (FR_QMASK, from FR_QBASE): the next string often starts and
    ends within them, and is then found with a shift, so that the result waits only for the start index, not for
-   a vector load and compare. Otherwise the vector scan, as without. */
+   a vector load and compare. Otherwise the vector scan, as without, but 64 bytes at a time. */
 	.p2align 4
 .Lscanq:
 	lea	eax, [rsi + 1]
 	mov	ecx, eax
 	sub	ecx, dword ptr [FP + FR_QBASE]
-	cmp	ecx, 32
+	cmp	ecx, 64
 	jae	.Lsq_vector                 /* not within them (unsigned: nor before) */
-	mov	edx, dword ptr [FP + FR_QMASK]
-	shr	edx, cl
-	tzcnt	edx, edx
+	mov	rdx, qword ptr [FP + FR_QMASK]
+	shr	rdx, cl
+	tzcnt	rdx, rdx
 	jc	.Lsq_vector                 /* none at or after eax within them */
 	add	eax, edx
 	jmp	.Lsq_check
 .Lsq_vector:
 	mov	edx, dword ptr [FP + FR_N]
-	lea	ecx, [rdx - 32]
+	lea	ecx, [rdx - 64]
+.Lsq_loop64:
+	cmp	eax, ecx
+	jg	.Lsq_32
+	vpcmpeqb ymm0, ymm14, ymmword ptr [BASE + rax]
+	vpcmpeqb ymm1, ymm14, ymmword ptr [BASE + rax + 32]
+	vpmovmskb edi, ymm0
+	vpmovmskb esi, ymm1
+	shl	rsi, 32
+	or	rsi, rdi
+	jnz	.Lsq_hit64
+	add	eax, 64
+	jmp	.Lsq_loop64
+.Lsq_hit64:
+	mov	dword ptr [FP + FR_QBASE], eax
+	mov	qword ptr [FP + FR_QMASK], rsi
+	test	edi, edi                    /* the first 32 bytes on their own: no wait for the others */
+	jz	1f
+	tzcnt	edi, edi
+	add	eax, edi
+	jmp	.Lsq_check
+1:	tzcnt	rsi, rsi
+	add	eax, esi
+	jmp	.Lsq_check
+.Lsq_32:                                /* near the end of the array: 32 bytes at a time, then one at a time */
+	add	ecx, 32
 .Lsq_loop:
 	cmp	eax, ecx
 	jg	.Lsq_tail
@@ -1200,8 +1225,6 @@ jlf_process_max_size:
 	add	eax, 32
 	jmp	.Lsq_loop
 .Lsq_hit:
-	mov	dword ptr [FP + FR_QBASE], eax
-	mov	dword ptr [FP + FR_QMASK], edi
 	tzcnt	edi, edi
 	add	eax, edi
 .Lsq_check:
