@@ -129,6 +129,8 @@
 #define FR_SKOPEN  148
 #define FR_SKCLOSE 152
 #define FR_DIG     160
+#define FR_QMASK   176   /* the quotes of the 32 bytes from FR_QBASE, for .Lscanq */
+#define FR_QBASE   184
 #define FR_BR      192
 #define MAXDEPTH   1024
 #define FRAME      (FR_BR + MAXDEPTH)
@@ -239,6 +241,7 @@ jlf_process_max_size:
 	sub	rsp, FRAME
 	mov	eax, r8d                    /* output capacity */
 	mov	FP, rsp
+	mov	dword ptr [FP + FR_QBASE], 0x80000000  /* no quotes compared yet */
 	mov	dword ptr [FP + FR_CAP], eax
 	mov	qword ptr [FP + FR_STATE], r9
 	mov	qword ptr [FP + FR_CFG], rdi
@@ -1167,10 +1170,24 @@ jlf_process_max_size:
 	jmp	3b
 4:	ret
 
-/* scanQuotedValue(chars, esi): index of the closing quote */
+/* scanQuotedValue(chars, esi): index of the closing quote.
+   The quotes of the last 32 bytes compared are kept (FR_QMASK, from FR_QBASE): the next string often starts and
+   ends within them, and is then found with a shift, so that the result waits only for the start index, not for
+   a vector load and compare. Otherwise the vector scan, as without. */
 	.p2align 4
 .Lscanq:
 	lea	eax, [rsi + 1]
+	mov	ecx, eax
+	sub	ecx, dword ptr [FP + FR_QBASE]
+	cmp	ecx, 32
+	jae	.Lsq_vector                 /* not within them (unsigned: nor before) */
+	mov	edx, dword ptr [FP + FR_QMASK]
+	shr	edx, cl
+	tzcnt	edx, edx
+	jc	.Lsq_vector                 /* none at or after eax within them */
+	add	eax, edx
+	jmp	.Lsq_check
+.Lsq_vector:
 	mov	edx, dword ptr [FP + FR_N]
 	lea	ecx, [rdx - 32]
 .Lsq_loop:
@@ -1183,6 +1200,8 @@ jlf_process_max_size:
 	add	eax, 32
 	jmp	.Lsq_loop
 .Lsq_hit:
+	mov	dword ptr [FP + FR_QBASE], eax
+	mov	dword ptr [FP + FR_QMASK], edi
 	tzcnt	edi, edi
 	add	eax, edi
 .Lsq_check:
@@ -1200,8 +1219,8 @@ jlf_process_max_size:
 	sub	esi, edi
 	test	esi, 1
 	jnz	.Lsq_ret
-	inc	eax
-	jmp	.Lsq_loop
+	mov	esi, eax                    /* an escaped quote: on from the next byte */
+	jmp	.Lscanq
 .Lsq_tail:
 	cmp	eax, edx
 	jae	.Lfallback
@@ -1763,6 +1782,7 @@ jlf_process_fits:
 	sub	rsp, FRAME
 	mov	eax, r8d
 	mov	FP, rsp
+	mov	dword ptr [FP + FR_QBASE], 0x80000000  /* no quotes compared yet */
 	mov	dword ptr [FP + FR_CAP], eax
 	mov	qword ptr [FP + FR_STATE], r9
 	mov	qword ptr [FP + FR_CFG], rdi
