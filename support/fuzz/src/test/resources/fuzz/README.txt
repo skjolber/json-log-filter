@@ -12,8 +12,13 @@ jackson-escaped-count.input
 jackson-unpaired-surrogate.input
     The escapes \uDf3D\uDE00, two low surrogates: Jackson writes them as replacement characters, so the Jackson check does
     not run for documents with unpaired surrogates.
-known-bug-last-string-not-truncated.input
-    A known bug (see AGENTS.md): with max size, the last string which fits is not truncated to the max string length.
+invalid-unicode-escape.input
+    {",n\uD8D\u"\"00e"} with max string length 0: the cut of the first string went back to the \u without hex digits
+    before it, and the filters threw (fixed in #345).
+max-size-last-string-truncated.input
+    With max size, the last string which fits was not truncated to the max string length (fixed in #346).
+max-string-length-zero-hex.input
+    "asd" with max string length 0: a cut at the first character, a hex digit, read before the string (fixed in #345).
 nul-byte-parser.input, nul-in-string.input
     3<NUL> and <NUL>[<NUL>"<NUL>"<NUL>]: Jackson's byte parser reads them, its char parser does not, and JSON does not allow NUL
     outside strings, or unescaped within them. A document is valid only if both parsers read the same tokens.

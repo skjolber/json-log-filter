@@ -61,33 +61,28 @@ A difference which a rule allows is counted, not reported (`tolerated` in the st
   the counts are masked. Not run for a document with an unpaired surrogate escape: Jackson writes a replacement character.
 - Not valid: Jackson's byte parser accepts NUL in some places (`3<NUL>`), which its char parser rejects, and JSON does not allow.
 
-Known bugs of the core filters, each with a narrow rule and a test in `CoreFuzzRegressionTest` which fails once it is fixed (then
-remove the rule):
+Bugs of the core filters found this way. 1 to 3 are fixed, and their inputs are in `src/test/resources/fuzz`. 4 is fixed in #348,
+which is open: until it is merged, the fuzzing can report it (`bytes-throws`).
 
-1. **The last string is not truncated** (`PathMaxSizeMaxStringLengthJsonFilter`, `byte[]` and `char[]`). Max string length 15,
-   anonymize `/a/c`, max size 43: `{"x":{"y":{"k":"abcdefghijklmnopqrstuvw"  ,"n":null}}}` gives
-   `{"x":{"y":{"k":"abcdefghijklmnopqrstuvw"}}}`. In `skipObjectOrArrayMaxSizeMaxStringLength`, the truncated string followed by its
-   whitespace does not fit, so the truncation is removed and the mark stays before the key; then `MaxSizeJsonFilter.markToLimit`
-   finds that the raw string ends within the limit and keeps it. The anonymize branch guards against this ("so that neither the caller
-   nor markToLimit(..) can include the raw value"); the truncation branch does not.
-2. **Max string length 0 rejects a document which is a single string starting with a hex digit**: `"asd"` gives null, `"xyz"` passes.
-   A cut at the first character makes `getStringAlignment` look for a `\u` before the string, outside the range: an exception at
-   offset 0, and with an offset, a result which depends on the bytes before the range (`["asd"]` after `\u` is rejected too).
-3. **An invalid `\u` escape throws** instead of returning false, with max string length: max string length 0 and
-   `{",n\uD8D\u"\"00e"}` throw `IndexOutOfBoundsException` for `byte[]` and `char[]`. The alignment of a cut goes back to a `\u` before
-   the string, which gives overlapping ranges. The document is not valid JSON.
+1. **The last string was not truncated** with max size (`PathMaxSizeMaxStringLengthJsonFilter`), #346.
+2. **Max string length 0 rejected a document which is a single string starting with a hex digit**, such as `"asd"`, #345.
+3. **An invalid `\u` escape threw** with max string length, for example `{",n\uD8D\u"\"00e"}`, #345.
+4. **Invalid UTF-8 or a lone low surrogate moved a cut out of the string**: the opening quote was cut away, and at an offset
+   `process` threw, #348.
 
 ## Results
 
 ### Baseline and clean runs (2026-12-10)
 
 The test documents unchanged, with random configurations, gave many differences at first; all were explained by the rules above, by
-bugs in this harness (now fixed), or by the known bugs. Then, with the rules, four cores:
+bugs in this harness (now fixed), or by the bugs above. Then, with the rules, four cores:
 
 | Run | Inputs | Valid | Findings |
 |---|---|---|---|
-| random, 300 s | 15.8 M | 36.7 % | the known bugs only (counted) |
-| Jazzer, 120 s | 0.7 M | 27.7 % | the known bugs only (counted) |
+| random, 300 s | 15.8 M | 36.7 % | bugs 1 to 3 only, then tolerated by rules |
+| Jazzer, 120 s | 0.7 M | 27.7 % | bugs 1 to 3 only, then tolerated by rules |
+| random 60 s and Jazzer 60 s, with #345 and #346 | 3.1 M and 0.3 M | 36.7 % and 29.0 % | bug 4 (Jazzer) |
+| random 60 s and Jazzer 60 s, with #345, #346 and #348 | 3.1 M and 0.3 M | 36.7 % | none |
 
 ## Not covered
 
@@ -95,6 +90,3 @@ bugs in this harness (now fixed), or by the known bugs. Then, with the rules, fo
 - With escapes or non-ASCII in the document, the Jackson comparison allows a string to be cut anywhere, for the whole document.
 - `complete` (the output with a max size larger than the output) is checked for `byte[]` only.
 - `impl/path`, the metrics, documents over 40 KB (Jazzer, `-max_len`) or 64 KB (random), and messages other than the few in `CoreFuzzTarget`.
-- `AbstractJsonFilterSymmetryAssertion` (support/test) compares an output with itself in four places, so those symmetry checks of the
-  directory tests never fail. Fixed, six core tests fail on one document: the test's pretty printer writes `` as ``.
-  With the hex case of escapes also ignored, the core, Jackson and path tests pass. Not changed here.
