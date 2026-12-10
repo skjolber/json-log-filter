@@ -21,12 +21,14 @@ import java.util.Locale;
  * The filter function is bound as a critical downcall which may access the Java heap directly,
  * so that the input and output arrays are not copied.
  * <br>
- * Set the system property {@value #DISABLED_PROPERTY} to {@code true} to not load it.
+ * Set the system property {@value #DISABLED_PROPERTY} to {@code true} to not load it, or {@value #LIBRARY_PROPERTY}
+ * to the path of a library to load in place of the bundled one (for example to profile it, which needs the file).
  */
 
 public final class NativeLibrary {
 
 	public static final String DISABLED_PROPERTY = "jsonfilter.asm.disabled";
+	public static final String LIBRARY_PROPERTY = "jsonfilter.asm.library";
 
 	/** must match ABI_VERSION in jsonlogfilter.S */
 	private static final int ABI_VERSION = 2;
@@ -65,6 +67,11 @@ public final class NativeLibrary {
 			throw new IllegalStateException("Unsupported platform " + os + "/" + arch);
 		}
 
+		String library = System.getProperty(LIBRARY_PROPERTY);
+		if(library != null) {
+			return bind(SymbolLookup.libraryLookup(Path.of(library), Arena.global()));
+		}
+
 		Path file = Files.createTempFile("jsonlogfilter", ".so");
 		try {
 			try (InputStream in = NativeLibrary.class.getResourceAsStream(RESOURCE)) {
@@ -73,29 +80,31 @@ public final class NativeLibrary {
 				}
 				Files.copy(in, file, StandardCopyOption.REPLACE_EXISTING);
 			}
-			SymbolLookup lookup = SymbolLookup.libraryLookup(file, Arena.global());
-
-			Linker linker = Linker.nativeLinker();
-
-			MethodHandle abiVersion = linker.downcallHandle(lookup.find("jlf_abi_version").orElseThrow(), FunctionDescriptor.of(JAVA_INT));
-			int version = (int)abiVersion.invokeExact();
-			if(version != ABI_VERSION) {
-				throw new IllegalStateException("Expected ABI version " + ABI_VERSION + ", got " + version);
-			}
-			MethodHandle cpuSupported = linker.downcallHandle(lookup.find("jlf_cpu_supported").orElseThrow(), FunctionDescriptor.of(JAVA_INT));
-			if((int)cpuSupported.invokeExact() != 1) {
-				throw new IllegalStateException("CPU without AVX2 and BMI1");
-			}
-
-			FunctionDescriptor descriptor = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG, ADDRESS);
-			return new MethodHandle[] {
-				linker.downcallHandle(lookup.find("jlf_process_max_size").orElseThrow(), descriptor, Linker.Option.critical(true)),
-				linker.downcallHandle(lookup.find("jlf_process_fits").orElseThrow(), descriptor, Linker.Option.critical(true))
-			};
+			return bind(SymbolLookup.libraryLookup(file, Arena.global()));
 		} finally {
 			// the library stays mapped
 			Files.deleteIfExists(file);
 		}
+	}
+
+	private static MethodHandle[] bind(SymbolLookup lookup) throws Throwable {
+		Linker linker = Linker.nativeLinker();
+
+		MethodHandle abiVersion = linker.downcallHandle(lookup.find("jlf_abi_version").orElseThrow(), FunctionDescriptor.of(JAVA_INT));
+		int version = (int)abiVersion.invokeExact();
+		if(version != ABI_VERSION) {
+			throw new IllegalStateException("Expected ABI version " + ABI_VERSION + ", got " + version);
+		}
+		MethodHandle cpuSupported = linker.downcallHandle(lookup.find("jlf_cpu_supported").orElseThrow(), FunctionDescriptor.of(JAVA_INT));
+		if((int)cpuSupported.invokeExact() != 1) {
+			throw new IllegalStateException("CPU without AVX2 and BMI1");
+		}
+
+		FunctionDescriptor descriptor = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG, ADDRESS);
+		return new MethodHandle[] {
+			linker.downcallHandle(lookup.find("jlf_process_max_size").orElseThrow(), descriptor, Linker.Option.critical(true)),
+			linker.downcallHandle(lookup.find("jlf_process_fits").orElseThrow(), descriptor, Linker.Option.critical(true))
+		};
 	}
 
 	public static boolean isAvailable() {
