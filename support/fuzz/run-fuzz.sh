@@ -9,6 +9,7 @@
 #   SEED=n                   the seed of the random inputs
 #   CORPUS=dir               where Jazzer keeps the inputs it finds interesting (default target/fuzz/corpus)
 #   KEEP_GOING=n             how many findings Jazzer goes on to (default 10); the random inputs go on to the end
+#   FINDINGS=dir             where findings go (default target/fuzz/findings)
 #
 # Findings go to support/fuzz/target/fuzz/findings/: inputs, which are a 24 byte header with the filter configuration followed
 # by the document (see CoreFuzzTarget.decode), and for the random inputs a .txt which describes them. See AGENTS.md for what
@@ -29,7 +30,8 @@ taskset -c "$CPUS" mvn -q -o test-compile dependency:build-classpath -pl support
 cd support/fuzz
 F=target/fuzz
 CORPUS=${CORPUS:-$F/corpus}
-mkdir -p "$F/findings" "$CORPUS"
+FINDINGS=${FINDINGS:-$F/findings}
+mkdir -p "$FINDINGS" "$CORPUS"
 if [ "$MODE" = jazzer ] || [ "$MODE" = both ]; then
 	for artifact in jazzer jazzer-api; do
 		if [ ! -f "$F/$artifact-$JAZZER_VERSION.jar" ]; then
@@ -54,7 +56,7 @@ if [ "$MODE" = random ] || [ "$MODE" = baseline ] || [ "$MODE" = both ]; then
 	echo "== $RANDOM_MODE inputs for $DURATION s"
 	# the watchdog in CoreFuzzInputs saves an input which hangs, and stops the JVM
 	timeout -s KILL $((DURATION + 180)) taskset -c "$CPUS" java "${JVM[@]}" -cp "$CP" com.github.skjolber.jsonfilter.fuzz.CoreFuzzInputs "$RANDOM_MODE" \
-		"$DURATION" "${SEED:-$RANDOM}" "$F/findings" || status=$?
+		"$DURATION" "${SEED:-$RANDOM}" "$FINDINGS" || status=$?
 fi
 if [ "$MODE" = jazzer ] || [ "$MODE" = both ]; then
 	echo "== Jazzer for $DURATION s"
@@ -63,8 +65,8 @@ if [ "$MODE" = jazzer ] || [ "$MODE" = both ]; then
 		--target_class=com.github.skjolber.jsonfilter.fuzz.CoreFuzzTarget \
 		--instrumentation_includes='com.github.skjolber.jsonfilter.**' \
 		--instrumentation_excludes='com.github.skjolber.jsonfilter.fuzz.**:com.github.skjolber.jsonfilter.test.**' \
-		--reproducer_path="$F/findings" --keep_going="${KEEP_GOING:-10}" \
-		-artifact_prefix="$F/findings/" -dict=tools/fuzz.dict -max_len=40000 -max_total_time="$DURATION" -timeout=30 -rss_limit_mb=4096 \
+		--reproducer_path="$FINDINGS" --keep_going="${KEEP_GOING:-10}" \
+		-artifact_prefix="$FINDINGS/" -dict=tools/fuzz.dict -max_len=40000 -max_total_time="$DURATION" -timeout=30 -rss_limit_mb=4096 \
 		-print_final_stats=1 "$@" "$CORPUS" "$F/seeds" || status=$?
 fi
 if [ $status -eq 137 ]; then
