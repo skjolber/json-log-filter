@@ -643,34 +643,22 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 			// check for unicode encoding. That means the peek char must be a hex
 			// not directly after a slash; b and f are hex, but \b and \f are single char escapes
 			if(isHex(chars[start]) && chars[start - 1] != '\\') {
-				int index = start - 1; // index of last character which is included
-				
-				// absolute minimum is length 8:
-				// ["\ uABCD"] (without the space) so
-				// ["\ u (without the space) is the minimum
-				// so must at least be 2 characters
-				
-				int offset;
-				if(chars[index--] == 'u' && chars[index] == '\\') { // index minimum at 1
-					offset = 2;
-				} else if(chars[index--] == 'u' && chars[index] == '\\') { // index minimum at 0
-					offset = 3;
-				} else if(index > 0 && chars[index--] == 'u' && chars[index] == '\\') {
-					offset = 4;
-				} else if(index > 0 && chars[index--] == 'u' && chars[index] == '\\') {
-					offset = 5;
-				} else {
-					// not unicode encoded
-					offset = 0;
+				// look back for the \ u over at most three hex digits. The look-back stops at anything else, such as
+				// the opening quote of the string: also for a cut at its first character, and for a \ u without its
+				// hex digits, which is not valid JSON
+				int index = start - 1;
+				int minIndex = start > 4 ? start - 4 : 0;
+				while(index > minIndex && isHex(chars[index])) {
+					index--;
 				}
-				if(offset > 0) {
+				if(chars[index] == 'u' && index > 0 && chars[index - 1] == '\\') {
 					int slashCount = 1;
 					// is the unicode encoded with an odd number of slashes?
-					while(chars[index - slashCount] == '\\') {
+					while(index - 1 - slashCount >= 0 && chars[index - 1 - slashCount] == '\\') {
 						slashCount++;
 					}
 					if(slashCount % 2 == 1) {
-						start -= offset;
+						start = index - 1;
 					}
 				}
 			} else {

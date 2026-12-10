@@ -371,6 +371,17 @@ public class ByteArrayRangesFilterTest {
 	}
 
 	@Test
+	public void testStringAlignmentStopsAtOpeningQuote() {
+		// a cut at the first character of a string, which is a hex digit: nothing before the string is read
+		assertEquals(1, ByteArrayRangesFilter.getStringAlignment("\"asd\"".getBytes(StandardCharsets.UTF_8), 1));
+		// what is before the string does not move the cut, also when it looks like the \ u of an escape
+		assertEquals(4, ByteArrayRangesFilter.getStringAlignment("x\\u\"asd\"".getBytes(StandardCharsets.UTF_8), 4));
+		assertEquals(5, ByteArrayRangesFilter.getStringAlignment("x\\uD\"0abc\"".getBytes(StandardCharsets.UTF_8), 5));
+		// a \ u without its hex digits (not valid JSON), followed by another string
+		assertEquals(5, ByteArrayRangesFilter.getStringAlignment("\"\\u\"\"00e\"".getBytes(StandardCharsets.UTF_8), 5));
+	}
+
+	@Test
 	public void testStringAlignmentForEscapedSurrogatePair() {
 		// quote, two chars, then the pair at index 3 to 14: a cut within the pair moves to its start
 		byte[] bytes = "\"ab\\uD83D\\uDE00cd\"".getBytes(StandardCharsets.UTF_8);
