@@ -382,6 +382,30 @@ public class ByteArrayRangesFilterTest {
 	}
 
 	@Test
+	public void testStringAlignmentForInvalidUtf8StaysWithinString() {
+		// continuation bytes without a first byte, which is not valid UTF-8: a cut stays where it is, also after
+		// more than three of them, rather than move to the opening quote
+		byte[] bytes = new byte[17];
+		bytes[0] = '[';
+		bytes[1] = '"';
+		for(int i = 2; i < 15; i++) {
+			bytes[i] = (byte)0x9B;
+		}
+		bytes[15] = '"';
+		bytes[16] = ']';
+		for(int start = 2; start < 16; start++) {
+			assertEquals(start, ByteArrayRangesFilter.getStringAlignment(bytes, start), Integer.toString(start));
+		}
+
+		// a valid four byte character at 3 to 6: a cut within it moves to its start, a cut after it stays
+		byte[] valid = "\"ab\uD83D\uDE00cd\"".getBytes(StandardCharsets.UTF_8);
+		for(int start = 4; start < 7; start++) {
+			assertEquals(3, ByteArrayRangesFilter.getStringAlignment(valid, start), Integer.toString(start));
+		}
+		assertEquals(7, ByteArrayRangesFilter.getStringAlignment(valid, 7));
+	}
+
+	@Test
 	public void testStringAlignmentForEscapedSurrogatePair() {
 		// quote, two chars, then the pair at index 3 to 14: a cut within the pair moves to its start
 		byte[] bytes = "\"ab\\uD83D\\uDE00cd\"".getBytes(StandardCharsets.UTF_8);

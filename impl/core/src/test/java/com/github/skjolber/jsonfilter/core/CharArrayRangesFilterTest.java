@@ -387,6 +387,17 @@ public class CharArrayRangesFilterTest {
 	}
 
 	@Test
+	public void testStringAlignmentForLoneLowSurrogateStaysWithinString() {
+		// a low surrogate without a high surrogate before it, which is not valid: a cut at it stays where it is,
+		// rather than move to the opening quote or the character before
+		assertEquals(2, CharArrayRangesFilter.getStringAlignment("[\"\uDC00abc\"]".toCharArray(), 2));
+		assertEquals(3, CharArrayRangesFilter.getStringAlignment("[\"a\uDC00bc\"]".toCharArray(), 3));
+
+		// a cut within a surrogate pair moves to its start
+		assertEquals(2, CharArrayRangesFilter.getStringAlignment("[\"\uD83D\uDE00bc\"]".toCharArray(), 3));
+	}
+
+	@Test
 	public void testStringAlignmentForEscapedSurrogatePair() {
 		// quote, two chars, then the pair at index 3 to 14: a cut within the pair moves to its start
 		char[] chars = "\"ab\\uD83D\\uDE00cd\"".toCharArray();

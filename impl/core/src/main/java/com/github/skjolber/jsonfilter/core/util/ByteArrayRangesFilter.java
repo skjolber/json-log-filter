@@ -360,31 +360,33 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 			// bytes 2, 3 and 4 all start with bits 10xx xxxx
 			// so and'ing with filter 1100 0000 should always result in 
 			// bits 1000 0000
+			// a character has at most three continuation bytes
 			int index = start - 1;
-			while( (chars[index] & 0xC0) == 0x80) { 
+			int minIndex = start > 4 ? start - 4 : 0;
+			while(index > minIndex && (chars[index] & 0xC0) == 0x80) {
 				index--;
 			}
 
+			// the first byte of a character starts with bits 11xx xxxx:
 			//	  8421
 			// 2: 110x xxxx
 			// 3: 1110 xxxx
 			// 4: 1111 0xxx
-			
-			int utfLength;
-			if((chars[index] & 0xF0) == 0xF0) { // 4
-				utfLength = 4;
-			} else if((chars[index] & 0xE0) == 0xE0) { // 3
-				utfLength = 3;
-			} else { // 2
-				utfLength = 2;
-			}
-			
-			if(index + utfLength == start) {
-				// keep it
-			} else {
-				// remove it
-				int difference = start - index;
-				start -= difference;
+			// if there is none, the string is not valid UTF-8: keep the cut, so that it stays within the string
+			if((chars[index] & 0xC0) == 0xC0) {
+				int utfLength;
+				if((chars[index] & 0xF0) == 0xF0) { // 4
+					utfLength = 4;
+				} else if((chars[index] & 0xE0) == 0xE0) { // 3
+					utfLength = 3;
+				} else { // 2
+					utfLength = 2;
+				}
+
+				if(index + utfLength != start) {
+					// not the whole character: remove it
+					start = index;
+				}
 			}
 		}
 		

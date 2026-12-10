@@ -631,7 +631,10 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 		
 		// A high surrogate precedes a low surrogate. Together they make up a codepoint.
 		if(Character.isLowSurrogate(chars[start])) {
-			start--;
+			// without a high surrogate, the string is not valid: keep the cut, so that it stays within the string
+			if(Character.isHighSurrogate(chars[start - 1])) {
+				start--;
+			}
 		} else {
 			// \ u
 			// \ uX
