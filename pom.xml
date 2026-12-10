@@ -444,6 +444,24 @@
 			</modules>
 		</profile>
 
+		<profile>
+			<!--
+			  Adds the experimental x86-64 assembly filter (impl/asm) to the reactor.
+			  Needs Java 22 or later (foreign function API) and gcc, on linux x86-64.
+			-->
+			<id>asm</id>
+			<activation>
+				<jdk>[22,)</jdk>
+				<os>
+					<family>unix</family>
+					<arch>amd64</arch>
+				</os>
+			</activation>
+			<modules>
+				<module>impl/asm</module>
+			</modules>
+		</profile>
+
 	</profiles>
 
 	<distributionManagement>
