@@ -181,6 +181,11 @@ public class CoreFuzzTarget {
 		}
 	};
 
+	/** Called by Jazzer once, before the inputs. */
+	public static void fuzzerInitialize() {
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("Fuzz target: " + STATISTICS)));
+	}
+
 	/** Called by Jazzer for each input: throws on the first difference, from a method per check, so that Jazzer tells them apart. */
 	public static void fuzzerTestOneInput(byte[] data) {
 		Finding finding = check(data);

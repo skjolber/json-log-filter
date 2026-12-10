@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.Random;
 import java.util.stream.Stream;
 
@@ -495,8 +496,15 @@ public class CoreFuzzInputs {
 		case "replay":
 			int failed = 0;
 			for(int i = 1; i < args.length; i++) {
+				Map<String, Long> before = new TreeMap<>(CoreFuzzTarget.STATISTICS.tolerated);
 				CoreFuzzTarget.Finding finding = CoreFuzzTarget.check(Files.readAllBytes(Paths.get(args[i])));
-				System.out.println(args[i] + ": " + (finding == null ? "ok" : finding.signature));
+				List<String> rules = new ArrayList<>();
+				CoreFuzzTarget.STATISTICS.tolerated.forEach((rule, count) -> {
+					if(!count.equals(before.get(rule))) {
+						rules.add(rule);
+					}
+				});
+				System.out.println(args[i] + ": " + (finding == null ? "ok" : finding.signature) + (rules.isEmpty() ? "" : ", tolerated " + rules));
 				if(finding != null) {
 					failed++;
 				}
