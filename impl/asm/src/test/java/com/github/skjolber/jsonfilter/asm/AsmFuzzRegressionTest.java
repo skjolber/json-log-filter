@@ -43,11 +43,11 @@ public class AsmFuzzRegressionTest {
 		AsmFuzzInputs inputs = new AsmFuzzInputs(AsmFuzzInputs.corpus(16 * 1024));
 		Random random = new Random(7);
 		long before = AsmFuzzTarget.STATISTICS.inputs;
-		for(int i = 0; i < 5000; i++) {
+		for(int i = 0; i < 50000; i++) {
 			byte[] data = AsmFuzzInputs.input(AsmFuzzInputs.header(random), inputs.document(random));
 			assertNull(AsmFuzzTarget.check(data), () -> "Input " + AsmFuzzTarget.decode(data));
 		}
-		assertEquals(5000, AsmFuzzTarget.STATISTICS.inputs - before);
+		assertEquals(50000, AsmFuzzTarget.STATISTICS.inputs - before);
 		System.out.println(AsmFuzzTarget.STATISTICS);
 	}
 }

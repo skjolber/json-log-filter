@@ -1,8 +1,9 @@
 #!/bin/bash
-# Differential fuzzing of the assembly against the original Java filter (AsmFuzzTarget), with Jazzer (coverage guided, by the
-# Java code) or with random JSON-aware inputs (AsmFuzzInputs, no coverage guidance). Stops at the first finding.
+# Differential fuzzing of the assembly against the original Java filter (AsmFuzzTarget), with random JSON-aware inputs
+# (AsmFuzzInputs, no coverage guidance) and with Jazzer (coverage guided, by the Java code only). Stops at the first finding.
+# Both by default, half the time each: the random inputs found bugs planted in the assembly which Jazzer did not (see AGENTS.md).
 #
-# Usage: impl/asm/run-fuzz.sh [seconds] [jazzer | random] [more Jazzer or libFuzzer options]
+# Usage: impl/asm/run-fuzz.sh [seconds] [both | random | jazzer] [more Jazzer or libFuzzer options]
 #   LIBRARY=/path/to/lib.so  fuzz another build of the library (for example one with a planted bug)
 #   CPUS=0-3                 the cores to pin to
 #   SEED=n                   the seed of the random inputs
@@ -14,10 +15,11 @@
 # which was being run, which this script reports at the end. Add fixed findings to src/test/resources/asm-fuzz/ to replay them.
 set -uo pipefail
 
+case "${2:-both}" in both|random|jazzer) ;; *) echo "Unknown mode $2"; exit 2 ;; esac
 cd "$(dirname "$0")/../.."
 CPUS=${CPUS:-0-3}
 DURATION=${1:-600}
-MODE=${2:-jazzer}
+MODE=${2:-both}
 shift $(( $# > 2 ? 2 : $# ))
 JAZZER_VERSION=0.30.0
 
@@ -27,7 +29,6 @@ taskset -c "$CPUS" mvn -q -o test-compile dependency:build-classpath -pl impl/as
 cd impl/asm
 F=target/fuzz
 CORPUS=${CORPUS:-$F/corpus}
-KILL_AFTER=${KILL_AFTER:-$((DURATION + 180))}
 mkdir -p "$F/findings" "$CORPUS"
 for artifact in jazzer jazzer-api; do
 	if [ ! -f "$F/$artifact-$JAZZER_VERSION.jar" ]; then
@@ -46,7 +47,17 @@ fi
 
 # a critical downcall which does not return holds off safepoints, and the JVM cannot even exit: only SIGKILL ends it
 status=0
-if [ "$MODE" = jazzer ]; then
+if [ "$MODE" = both ]; then
+	DURATION=$((DURATION / 2))
+fi
+KILL_AFTER=${KILL_AFTER:-$((DURATION + 180))}
+if [ "$MODE" = random ] || [ "$MODE" = both ]; then
+	echo "== random inputs for $DURATION s"
+	timeout -s KILL "$KILL_AFTER" taskset -c "$CPUS" java "${JVM[@]}" -cp "$CP" com.github.skjolber.jsonfilter.asm.AsmFuzzInputs random "$DURATION" \
+		"${SEED:-$RANDOM}" "$F/findings" || status=$?
+fi
+if [ $status -eq 0 ] && { [ "$MODE" = jazzer ] || [ "$MODE" = both ]; }; then
+	echo "== Jazzer for $DURATION s"
 	timeout -s KILL "$KILL_AFTER" taskset -c "$CPUS" java "${JVM[@]}" -cp "$F/jazzer-$JAZZER_VERSION.jar:$F/jazzer-api-$JAZZER_VERSION.jar:$CP" \
 		com.code_intelligence.jazzer.Jazzer \
 		--target_class=com.github.skjolber.jsonfilter.asm.AsmFuzzTarget \
@@ -55,12 +66,6 @@ if [ "$MODE" = jazzer ]; then
 		--reproducer_path="$F/findings" \
 		-artifact_prefix="$F/findings/" -dict=tools/fuzz.dict -max_len=40000 -max_total_time="$DURATION" -timeout=30 -rss_limit_mb=4096 \
 		-print_final_stats=1 "$@" "$CORPUS" "$F/seeds" || status=$?
-elif [ "$MODE" = random ]; then
-	timeout -s KILL "$KILL_AFTER" taskset -c "$CPUS" java "${JVM[@]}" -cp "$CP" com.github.skjolber.jsonfilter.asm.AsmFuzzInputs random "$DURATION" \
-		"${SEED:-$RANDOM}" "$F/findings" || status=$?
-else
-	echo "Unknown mode $MODE"
-	exit 2
 fi
 
 python3 - "$F/inflight" "$F/findings" <<'EOF'
