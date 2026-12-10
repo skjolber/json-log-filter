@@ -31,7 +31,9 @@ import com.github.skjolber.jsonfilter.core.ws.PathMaxStringLengthMaxSizeRemoveWh
  * The settings of CvePathMaxSizeMaxStringLengthFilterBenchmark (core_remove_whitespace_bytes in benchmark/jmh):
  * the Java filter against the assembly filter, on the same documents, compact as in that benchmark, and also pretty-printed.
  * <br>
- * The max size is half the compact document in both cases, so both formats give the same output.
+ * With max size {@code half}, as in that benchmark, the max size is half the compact document, so the documents are filtered
+ * by the max size pass, and both formats give the same output. With {@code fits}, the max size is the document length,
+ * so the documents are filtered by the first pass, as most log statements would be.
  */
 
 @State(Scope.Benchmark)
@@ -53,6 +55,9 @@ public class AsmFilterBenchmark {
 	@Param(value = {"compact", "pretty"})
 	private String format;
 
+	@Param(value = {"half", "fits"})
+	private String maxSize;
+
 	private byte[] document;
 
 	private PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter java;
@@ -70,13 +75,13 @@ public class AsmFilterBenchmark {
 			throw new IllegalStateException("Expected one file in " + fileName + ", got " + files);
 		}
 		byte[] compact = Files.readAllBytes(files.get(0));
-		int maxSize = compact.length / 2;
 
 		if(format.equals("pretty")) {
 			document = new PrettyPrintingJsonFilter(Indent.newBuilder().build()).process(compact);
 		} else {
 			document = compact;
 		}
+		int maxSize = this.maxSize.equals("half") ? compact.length / 2 : document.length;
 
 		java = new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(64, maxSize, -1, ANON, PRUNE);
 		asm = new AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(64, maxSize, -1, ANON, PRUNE);
@@ -87,6 +92,10 @@ public class AsmFilterBenchmark {
 		byte[] actual = asm.process(document);
 		if(!Arrays.equals(expected, actual)) {
 			throw new IllegalStateException("Different output");
+		}
+		if(this.maxSize.equals("fits") && expected.length >= document.length) {
+			// then the filters would also run the max size pass
+			throw new IllegalStateException("Output does not fit");
 		}
 		fallbacks = AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter.getFallbacks();
 	}
