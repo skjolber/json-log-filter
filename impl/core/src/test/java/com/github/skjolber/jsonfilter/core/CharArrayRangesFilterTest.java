@@ -376,6 +376,17 @@ public class CharArrayRangesFilterTest {
 	}
 
 	@Test
+	public void testStringAlignmentStopsAtOpeningQuote() {
+		// a cut at the first character of a string, which is a hex digit: nothing before the string is read
+		assertEquals(1, CharArrayRangesFilter.getStringAlignment("\"asd\"".toCharArray(), 1));
+		// what is before the string does not move the cut, also when it looks like the \ u of an escape
+		assertEquals(4, CharArrayRangesFilter.getStringAlignment("x\\u\"asd\"".toCharArray(), 4));
+		assertEquals(5, CharArrayRangesFilter.getStringAlignment("x\\uD\"0abc\"".toCharArray(), 5));
+		// a \ u without its hex digits (not valid JSON), followed by another string
+		assertEquals(5, CharArrayRangesFilter.getStringAlignment("\"\\u\"\"00e\"".toCharArray(), 5));
+	}
+
+	@Test
 	public void testStringAlignmentForEscapedSurrogatePair() {
 		// quote, two chars, then the pair at index 3 to 14: a cut within the pair moves to its start
 		char[] chars = "\"ab\\uD83D\\uDE00cd\"".toCharArray();
