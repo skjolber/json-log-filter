@@ -128,10 +128,18 @@ public class CoreFuzzTarget {
 		long inputs;
 		long invalidConfiguration;
 		long valid;
+		/** a single JSON value for Jackson, but not valid UTF-8 */
+		long invalidUtf8;
 		/** valid documents which the filter changed */
 		long changed;
 		final Map<String, long[]> checks = new TreeMap<>();
 		final Map<String, Long> filterClasses = new TreeMap<>();
+		/** differences which a rule tolerates */
+		final Map<String, Long> tolerated = new TreeMap<>();
+
+		void tolerated(String rule) {
+			tolerated.merge(rule, 1L, Long::sum);
+		}
 
 		void ran(String check) {
 			checks.computeIfAbsent(check, k -> new long[2])[0]++;
@@ -144,10 +152,14 @@ public class CoreFuzzTarget {
 		@Override
 		public String toString() {
 			StringBuilder builder = new StringBuilder();
-			builder.append(inputs).append(" inputs, ").append(valid).append(" valid JSON (").append(pct(valid)).append("), ").append(changed)
+			builder.append(inputs).append(" inputs, ").append(valid).append(" valid JSON (").append(pct(valid)).append("), ").append(invalidUtf8)
+					.append(" not valid UTF-8, ").append(changed)
 					.append(" of them changed by the filter, ").append(invalidConfiguration).append(" invalid configurations\n");
 			for(Map.Entry<String, long[]> entry : checks.entrySet()) {
 				builder.append(String.format("  %-20s %10d ran %8d differed%n", entry.getKey(), entry.getValue()[0], entry.getValue()[1]));
+			}
+			for(Map.Entry<String, Long> entry : tolerated.entrySet()) {
+				builder.append(String.format("  tolerated %8d: %s%n", entry.getValue(), entry.getKey()));
 			}
 			builder.append("  filter classes: ").append(filterClasses);
 			return builder.toString();
@@ -180,6 +192,7 @@ public class CoreFuzzTarget {
 			case "bytes-false-wrote": throw new BytesFalseWrote(message);
 			case "chars-false-wrote": throw new CharsFalseWrote(message);
 			case "valid-rejected": throw new ValidRejected(message);
+			case "invalid-output": throw new InvalidOutput(message);
 			case "bytes-chars": throw new BytesChars(message);
 			case "general-class": throw new GeneralClass(message);
 			case "max-size": throw new MaxSize(message);
@@ -239,10 +252,14 @@ public class CoreFuzzTarget {
 			return found("chars-false-wrote", filterClass, "returned false, output " + charsOutput.length() + " chars instead of " + c.outputOffset);
 		}
 
-		// 2. valid JSON
+		// 2. valid JSON: a single value which Jackson reads, in valid UTF-8 (which JSON requires, and Jackson does not check within strings)
 		byte[] document = c.document();
 		List<String> documentTokens = MaxSizeRules.tokens(document);
 		if(documentTokens == null) {
+			return null;
+		}
+		if(!isUtf8(document)) {
+			STATISTICS.invalidUtf8++;
 			return null;
 		}
 		STATISTICS.valid++;
@@ -256,14 +273,36 @@ public class CoreFuzzTarget {
 		if(!Arrays.equals(bytesOut, document)) {
 			STATISTICS.changed++;
 		}
-
-		STATISTICS.ran("bytes-chars");
-		String bytesOutString = new String(bytesOut, StandardCharsets.UTF_8);
-		if(!bytesOutString.equals(charsOut) && !normalize(bytesOutString, c.truncateMessage).equals(normalize(charsOut, c.truncateMessage))) {
-			return found("bytes-chars", filterClass, "\nbyte[]: " + bytesOutString + "\nchar[]: " + charsOut);
+		if(c.maxSize == -1) {
+			// with max size, see the max size rules
+			STATISTICS.ran("invalid-output");
+			if(MaxSizeRules.tokens(bytesOut) == null || MaxSizeRules.tokens(charsOut) == null) {
+				return found("invalid-output", filterClass, "\nbyte[]: " + new String(bytesOut, StandardCharsets.UTF_8) + "\nchar[]: " + charsOut);
+			}
 		}
 
-		JsonFilter general = general(c);
+		String bytesOutString = new String(bytesOut, StandardCharsets.UTF_8);
+		if(!bytesOutString.equals(charsOut) && !normalize(bytesOutString, c.truncateMessage).equals(normalize(charsOut, c.truncateMessage))) {
+			if(isAscii(document) && isAscii(c.truncateMessage)) {
+				STATISTICS.ran("bytes-chars");
+				return found("bytes-chars", filterClass, "\nbyte[]: " + bytesOutString + "\nchar[]: " + charsOut);
+			}
+			// byte[] input counts the max string length and max size in bytes, char[] input in chars
+			if(c.maxSize != -1) {
+				STATISTICS.tolerated("bytes-chars: max size counted in bytes and chars");
+			} else {
+				STATISTICS.ran("bytes-chars");
+				if(!truncationCompatible(normalizedTokens(bytesOut, c), normalizedTokens(charsOut.getBytes(StandardCharsets.UTF_8), c), c.truncateMessage)) {
+					return found("bytes-chars", filterClass, "\nbyte[]: " + bytesOutString + "\nchar[]: " + charsOut);
+				}
+				STATISTICS.tolerated("bytes-chars: strings truncated in bytes and chars");
+			}
+		} else {
+			STATISTICS.ran("bytes-chars");
+		}
+
+		// with max size, classes may leave out different values at the end (max size is not exact), see the max size rules
+		JsonFilter general = c.maxSize == -1 ? general(c) : null;
 		if(general != null && general.getClass() != filter.getClass()) {
 			STATISTICS.ran("general-class");
 			byte[] generalOut = general.process(document);
@@ -278,6 +317,11 @@ public class CoreFuzzTarget {
 			byte[] unlimitedBytes = unlimited.process(document);
 			String unlimitedChars = unlimited.process(documentString);
 			if(unlimitedBytes != null && unlimitedChars != null) {
+				STATISTICS.ran("invalid-output");
+				if(MaxSizeRules.tokens(unlimitedBytes) == null || MaxSizeRules.tokens(unlimitedChars) == null) {
+					return found("invalid-output", unlimited.getClass().getSimpleName(), "without max size\nbyte[]: " + new String(unlimitedBytes, StandardCharsets.UTF_8)
+							+ "\nchar[]: " + unlimitedChars);
+				}
 				STATISTICS.ran("max-size");
 				List<String> expectedBytes = MaxSizeRules.tokens(unlimitedBytes);
 				String failure = MaxSizeRules.failure(bytesOut, c.maxSize, document, expectedBytes, false);
@@ -319,18 +363,92 @@ public class CoreFuzzTarget {
 		}
 
 		// 3. the Jackson filter
-		JsonFilter jackson = jackson(c);
+		// the Jackson filters ignore max path matches (as documented)
+		JsonFilter jackson = c.maxPathMatches == -1 ? jackson(c) : null;
 		if(jackson != null) {
 			byte[] jacksonOut = jackson.process(document);
 			if(jacksonOut != null) {
 				STATISTICS.ran("jackson");
-				if(!Objects.equals(outputTokens, normalizedTokens(jacksonOut, c))) {
+				List<String> jacksonTokens = normalizedTokens(jacksonOut, c);
+				if(!Objects.equals(outputTokens, jacksonTokens) && c.maxStringLength != -1
+						&& (!isAscii(document) || contains(document, (byte)'\\') || !isAscii(c.truncateMessage))
+						&& truncationCompatible(outputTokens, jacksonTokens, c.truncateMessage)) {
+					// the core filters count the max string length in the characters (or bytes) of the input, escapes included,
+					// the Jackson filters in decoded characters
+					STATISTICS.tolerated("jackson: strings with escapes or non-ASCII, or a non-ASCII message, truncated differently");
+					jacksonTokens = outputTokens;
+				}
+				if(!Objects.equals(outputTokens, jacksonTokens)) {
 					return found("jackson", filterClass, "against " + jackson.getClass().getSimpleName() + "\ncore:    " + bytesOutString + "\njackson: "
 							+ new String(jacksonOut, StandardCharsets.UTF_8));
 				}
 			}
 		}
 		return null;
+	}
+
+	static boolean isAscii(byte[] bytes) {
+		for(byte b : bytes) {
+			if(b < 0) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	static boolean isAscii(String string) {
+		return isAscii(string.getBytes(StandardCharsets.UTF_8));
+	}
+
+	static boolean contains(byte[] bytes, byte value) {
+		for(byte b : bytes) {
+			if(b == value) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The same tokens, except that a string may be truncated in one and not the other, or at another point: then the part
+	 * which is kept of one must start the other.
+	 */
+	static boolean truncationCompatible(List<String> a, List<String> b, String truncateMessage) {
+		if(a == null || b == null || a.size() != b.size()) {
+			return false;
+		}
+		String suffix = truncateMessage + "XX";
+		for(int i = 0; i < a.size(); i++) {
+			String x = a.get(i);
+			String y = b.get(i);
+			if(x.equals(y)) {
+				continue;
+			}
+			if(!x.startsWith("VALUE_STRING ") || !y.startsWith("VALUE_STRING ")) {
+				return false;
+			}
+			boolean xTruncated = x.endsWith(suffix);
+			boolean yTruncated = y.endsWith(suffix);
+			if(!xTruncated && !yTruncated) {
+				return false;
+			}
+			String xKept = xTruncated ? x.substring(0, x.length() - suffix.length()) : x;
+			String yKept = yTruncated ? y.substring(0, y.length() - suffix.length()) : y;
+			if(!xKept.startsWith(yKept) && !yKept.startsWith(xKept)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	static boolean isUtf8(byte[] bytes) {
+		try {
+			StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+					.onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(bytes));
+			return true;
+		} catch(java.nio.charset.CharacterCodingException e) {
+			return false;
+		}
 	}
 
 	private static Finding found(String check, String filterClass, String description) {
@@ -428,7 +546,8 @@ public class CoreFuzzTarget {
 		byte[] document = c.structured ? StructuredDocument.decode(rest).getBytes(StandardCharsets.UTF_8) : rest;
 		int n = document.length;
 
-		c.maxStringLength = h[0] >= 160 ? -1 : h[0] < 128 ? h[0] & 31 : h[0] - 128;
+		// not 0: then a document which is a single string is rejected (or not, depending on the offset), see AGENTS.md
+		c.maxStringLength = h[0] >= 160 ? -1 : h[0] < 128 ? 1 + (h[0] & 31) : h[0] - 127;
 		switch(h[1] >> 6) {
 		case 0:
 		case 1: c.maxSize = -1; break;
@@ -517,6 +636,7 @@ public class CoreFuzzTarget {
 	static class BytesFalseWrote extends AssertionError { BytesFalseWrote(String m) { super(m); } }
 	static class CharsFalseWrote extends AssertionError { CharsFalseWrote(String m) { super(m); } }
 	static class ValidRejected extends AssertionError { ValidRejected(String m) { super(m); } }
+	static class InvalidOutput extends AssertionError { InvalidOutput(String m) { super(m); } }
 	static class BytesChars extends AssertionError { BytesChars(String m) { super(m); } }
 	static class GeneralClass extends AssertionError { GeneralClass(String m) { super(m); } }
 	static class MaxSize extends AssertionError { MaxSize(String m) { super(m); } }
