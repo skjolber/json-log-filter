@@ -1,7 +1,7 @@
 #!/bin/bash
 # Differential fuzzing of the assembly against the original Java filter (AsmFuzzTarget), with random JSON-aware inputs
 # (AsmFuzzInputs, no coverage guidance) and with Jazzer (coverage guided, by the Java code only). Stops at the first finding.
-# Both by default, half the time each: the random inputs found bugs planted in the assembly which Jazzer did not (see AGENTS.md).
+# Both by default, half the time each: the random inputs found two planted bugs (of one kind) which Jazzer did not, in 240 s (see AGENTS.md).
 #
 # Usage: impl/asm/run-fuzz.sh [seconds] [both | random | jazzer] [more Jazzer or libFuzzer options]
 #   LIBRARY=/path/to/lib.so  fuzz another build of the library (for example one with a planted bug)
@@ -37,7 +37,7 @@ for artifact in jazzer jazzer-api; do
 done
 
 CP="target/test-classes:target/classes:$(cat target/test.classpath)"
-JVM=(-Xmx768m --enable-native-access=ALL-UNNAMED "-XX:ErrorFile=$PWD/$F/hs_err_%p.log" "-Dasm.fuzz.inflight=$PWD/$F/inflight")
+JVM=(-Xmx768m --enable-native-access=ALL-UNNAMED -XX:-CreateCoredumpOnCrash "-XX:ErrorFile=$PWD/$F/hs_err_%p.log" "-Dasm.fuzz.inflight=$PWD/$F/inflight")
 if [ -n "${LIBRARY:-}" ]; then
 	JVM+=("-Djsonfilter.asm.library=$LIBRARY")
 fi

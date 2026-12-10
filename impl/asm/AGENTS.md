@@ -58,7 +58,8 @@ impl/asm/run-fuzz.sh 600 jazzer        # or random; LIBRARY=/path/to/lib.so to f
   a configuration (max string length, max size relative to the document, max path matches, paths from a list or keys of the document,
   messages, first pass or max size pass), followed by the document.
 - It also calls the assembly directly, with the document just before an inaccessible page and just after one, and the output just before
-  one (`GuardedMemory`): a read or write outside the arrays crashes, where on the Java heap it would go unnoticed.
+  one (`GuardedMemory`): a read or write outside the arrays crashes, where on the Java heap it would go unnoticed. Reads were tested
+  with planted bugs; writes are covered by construction only.
 - Before each input it writes it to a memory-mapped file (target/fuzz/inflight). When the JVM dies within an input (a crash, or a hang
   which the script kills), the script saves the input to the findings.
 - `random`: `AsmFuzzInputs`, JSON-aware mutations of the test documents and generated ones (whitespace runs, long strings across 32/64 byte
@@ -68,11 +69,14 @@ impl/asm/run-fuzz.sh 600 jazzer        # or random; LIBRARY=/path/to/lib.so to f
   the assembly is not instrumented. Its `-timeout` (30 s) works within a critical downcall; the random mode depends on the script's kill.
 - Findings: target/fuzz/findings/ (`crash-*`, `timeout-*`, `inflight-*` and `random-*` are inputs: `AsmFuzzTarget.decode` shows them).
   `AsmFuzzRegressionTest`, part of `mvn test`, replays the inputs in src/test/resources/asm-fuzz and runs 50,000 random inputs.
+- The script turns off core dumps (`-XX:-CreateCoredumpOnCrash`): a crash in the native code is a finding, and the dumps are large.
+  The first run fetches Jazzer from Maven Central.
+- Not covered: documents over 40 KB (Jazzer, `-max_len`) or 64 KB (random), filters other than this one, and coverage of the assembly itself.
 
 ### Results (2026-12-10)
 
-Bugs planted in the assembly (`tools/plant-bug.py`), one or two instructions each, run with `LIBRARY`, at most 240 s per mode, Jazzer from the seeds alone. Time to the
-first finding:
+Bugs planted in the assembly (`tools/plant-bug.py`), one or two instructions each, run with `LIBRARY`, at most 240 s per mode, Jazzer
+from the seeds alone. Time to the first finding:
 
 | Planted bug | Tests before fuzzing | Jazzer | Random |
 |---|---|---|---|
@@ -85,10 +89,12 @@ first finding:
 | `enc_any`: the escape check of keys against any-path names skips the first byte | missed | none (2.06 M inputs) | 0.4 s (8,392 inputs) |
 | `mp_enc`: the same for path names | missed | none (2.09 M inputs) | 0.6 s (15,898 inputs) |
 
-Each crash and hang left its input in the findings. Jazzer likely missed the last two because the difference is in the assembly, which it
-does not see, and the Java coverage it follows is the same with or without the bug; it also drifted to inputs where the assembly falls back
-early (47 % of them, against 27 % of the random ones). The random mode writes keys from the paths with an escape anywhere, which is what
-these two need. Their inputs are now in src/test/resources/asm-fuzz.
+Each crash and hang left its input in the findings, and a Jazzer crash file replayed through `AsmFuzzRegressionTest` fails as it should.
+The last two are one kind of bug (a key whose first character is escaped): the random inputs found them and Jazzer did not, in 240 s.
+The random mutations write keys which the paths name with an escape at any position, and the dictionary has one such key, escaped at the
+second position. So what the mutations can write matters here; why Jazzer missed them is not shown. Its coverage comes from the Java
+code only, which may not tell these inputs apart, and it spent more of its inputs on documents which fall back to Java early (47 %,
+against 27 % of the random inputs). Their inputs are now in src/test/resources/asm-fuzz.
 
 On the real library, `run-fuzz.sh 1800` (pinned to four cores) found nothing: no difference from the Java filter, no crash and no hang.
 
