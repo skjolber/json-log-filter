@@ -51,6 +51,37 @@ public class ByteArrayRangesSizeFilterTest {
 		}
 	}
 
+	// --- skipObjectOrArrayMaxSizeMaxStringLength ---
+
+	@Test
+	public void testSkipKeepsTruncatedStringWhenWhitespaceAfterItDoesNotFit() {
+		// the string at 5 to 29 is truncated; with a max size limit of 25 or 26, the truncated string fits,
+		// but not the whitespace after it: keep the truncation and mark the end of the string, so that the
+		// caller cannot include the whole string instead
+		String json = "{\"k\":\"abcdefghijklmnopqrstuvw\"  ,\"n\":null}";
+		byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+		for(int maxSizeLimit = 25; maxSizeLimit <= 26; maxSizeLimit++) {
+			ByteArrayRangesSizeFilter filter = newFilter(json.length());
+			filter.setLevel(1);
+			filter.setMark(1);
+			assertEquals(32, filter.skipObjectOrArrayMaxSizeMaxStringLength(bytes, 1, maxSizeLimit, bytes.length, 15));
+			assertEquals(30, filter.getMark());
+
+			filter.addDelete(filter.getMark(), bytes.length);
+			ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(64);
+			filter.filter(bytes, 0, bytes.length, output);
+			assertEquals("{\"k\":\"abcdefghijklm...10\"}", output.toString(StandardCharsets.UTF_8));
+		}
+
+		// with 24, the truncated string does not fit either
+		ByteArrayRangesSizeFilter filter = newFilter(json.length());
+		filter.setLevel(1);
+		filter.setMark(1);
+		assertEquals(32, filter.skipObjectOrArrayMaxSizeMaxStringLength(bytes, 1, 24, bytes.length, 15));
+		assertEquals(1, filter.getMark());
+		assertEquals(24, filter.getMaxSizeLimit());
+	}
+
 	// --- addMaxLengthMaxSize ---
 
 	@Test
