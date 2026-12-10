@@ -228,6 +228,15 @@ public class CharArrayRangesSizeFilter extends CharArrayRangesFilter {
 							}
 							
 							if(nextOffset > maxSizeLimit) {
+								if(end < maxSizeLimit) {
+									// the truncated string fits, but not the whitespace after it:
+									// keep the truncated string, and cut the document after it
+									mark = end + 1;
+									offset = nextOffset;
+
+									break loop;
+								}
+								// even with the truncation, the string does not fit
 								maxSizeLimit -= getRemovedLength() - removedLength;
 										
 								removeLastFilter();
