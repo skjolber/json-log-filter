@@ -69,6 +69,11 @@ public class AsmDifferentialTest {
 		protected boolean mustConstrainMaxSize(int length) {
 			return forced || super.mustConstrainMaxSize(length);
 		}
+
+		/** the documents which the filter leaves to the Java code without calling the assembly */
+		static boolean nonStructural(byte[] chars, int offset, int length) {
+			return isNonStructural(chars, offset, length);
+		}
 	}
 
 	/** A filter configuration, without the max size. */
@@ -183,7 +188,7 @@ public class AsmDifferentialTest {
 		System.out.println("Loaded " + DOCUMENTS.size() + " documents from " + files.size() + " files");
 	}
 
-	private static String pruned(Random random) {
+	static String pruned(Random random) {
 		StringBuilder builder = new StringBuilder();
 		builder.append("{\"key2\":");
 		subtree(builder, random, 0);
