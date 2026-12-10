@@ -45,6 +45,61 @@ mvn test -pl impl/asm -am -Dtest=AsmDifferentialTest -Dasm.sweep=full -Dsurefire
 compact, pretty-printed and truncated, at nonzero input and output offsets. `AsmPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilterTest` is a copy of the
 core unit test.
 
+## Fuzzing
+
+```bash
+# from repo root: random inputs, then Jazzer, half the time each; stops at the first finding
+impl/asm/run-fuzz.sh 600
+impl/asm/run-fuzz.sh 600 jazzer        # or random; LIBRARY=/path/to/lib.so to fuzz another build of the library
+```
+
+- `AsmFuzzTarget` compares the assembly with the original Java filter (the impl/core class itself; inputs which force the max size pass
+  use the subclasses of `AsmDifferentialTest`): result, output bytes and metrics. An input is a 24 byte header, which any bytes decode to
+  a configuration (max string length, max size relative to the document, max path matches, paths from a list or keys of the document,
+  messages, first pass or max size pass), followed by the document.
+- It also calls the assembly directly, with the document just before an inaccessible page and just after one, and the output just before
+  one (`GuardedMemory`): a read or write outside the arrays crashes, where on the Java heap it would go unnoticed.
+- Before each input it writes it to a memory-mapped file (target/fuzz/inflight). When the JVM dies within an input (a crash, or a hang
+  which the script kills), the script saves the input to the findings.
+- `random`: `AsmFuzzInputs`, JSON-aware mutations of the test documents and generated ones (whitespace runs, long strings across 32/64 byte
+  boundaries, keys which the paths name, sometimes escaped, splices, truncation), without coverage guidance.
+- `jazzer`: Jazzer 0.30.0 standalone (`jazzer-junit` needs JUnit 5; Maven fetches the jars into target/fuzz), seeded with the test documents
+  up to 32 KB, compact and pretty-printed, and generated ones, with `tools/fuzz.dict`. Its coverage guidance comes from the Java code only:
+  the assembly is not instrumented. Its `-timeout` (30 s) works within a critical downcall; the random mode depends on the script's kill.
+- Findings: target/fuzz/findings/ (`crash-*`, `timeout-*`, `inflight-*` and `random-*` are inputs: `AsmFuzzTarget.decode` shows them).
+  `AsmFuzzRegressionTest`, part of `mvn test`, replays the inputs in src/test/resources/asm-fuzz and runs 50,000 random inputs.
+
+### Results (2026-12-10)
+
+Bugs planted in the assembly (`tools/plant-bug.py`), one or two instructions each, run with `LIBRARY`, at most 240 s per mode, Jazzer from the seeds alone. Time to the
+first finding:
+
+| Planted bug | Tests before fuzzing | Jazzer | Random |
+|---|---|---|---|
+| `q_cache`: a quote found in the cached mask skips the backslash check | caught | 0.6 s | 0.0 s |
+| `class_parity`: opening and closing brackets swapped in the max size skip loop | caught | 0.7 s | 0.1 s |
+| `ws_run`: off by one after a whitespace run in the skip loops | caught | 0.5 s | 0.0 s |
+| `oob_vector`: the 32-byte quote loop reads up to 16 bytes past the end | not run | crash, 0.4 s | crash, 0.0 s |
+| `oob_tail`: the byte-wise whitespace loop without its bounds check | not run | crash, 0.3 s | crash, 0.0 s |
+| `hang`: the whitespace vector loop does not advance | not run | timeout, 32 s | killed, 300 s |
+| `enc_any`: the escape check of keys against any-path names skips the first byte | missed | none (2.06 M inputs) | 0.4 s (8,392 inputs) |
+| `mp_enc`: the same for path names | missed | none (2.09 M inputs) | 0.6 s (15,898 inputs) |
+
+Each crash and hang left its input in the findings. Jazzer likely missed the last two because the difference is in the assembly, which it
+does not see, and the Java coverage it follows is the same with or without the bug; it also drifted to inputs where the assembly falls back
+early (47 % of them, against 27 % of the random ones). The random mode writes keys from the paths with an escape anywhere, which is what
+these two need. Their inputs are now in src/test/resources/asm-fuzz.
+
+On the real library, `run-fuzz.sh 1800` (pinned to four cores) found nothing: no difference from the Java filter, no crash and no hang.
+
+| Mode, 15 minutes each | Inputs | Per second | Filtered by the assembly | Fell back to Java | Also in guarded memory |
+|---|---|---|---|---|---|
+| random | 76.5 M | 85,000 | 72.6 % | 26.9 % | 69.7 M |
+| Jazzer (11,296 new coverage units) | 7.5 M | 8,400 | 46.2 % | 51.5 % | 5.3 M |
+
+The rest were rejected by both filters (0.5 % and 1.9 %) or had configurations which neither accepts. The random inputs are smaller on average
+(mostly test documents up to 4 KB) and not instrumented, hence the rate.
+
 ## Benchmark
 
 `run-benchmark.sh [JMH options]` runs `AsmFilterBenchmark` (Java against assembly, the CVE documents and settings of the jmh module's
