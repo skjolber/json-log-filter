@@ -48,21 +48,45 @@ core unit test.
 
 ### Results (2026-12-10, AMD Ryzen 9 9950X, OpenJDK 25.0.5, 3 forks, two cores)
 
-Throughput of the assembly relative to the Java filter (JMH errors mostly ±1–2 %, at most ±8 %):
+Throughput of the assembly relative to the Java filter, at commit f6e10f86 (JMH errors mostly ±1–3 %, up to ±10 %; for 22KB compact the Java
+runs were 7–8 % slower than in earlier runs, which inflates those two cells):
 
 | Size | fits, compact | fits, pretty | half, compact | half, pretty |
 |---|---|---|---|---|
-| 2KB | +16 % | +17 % | +23 % | +10 % |
-| 8KB | +11 % | +21 % | +20 % | +6 % |
-| 14KB | +20 % | +28 % | +27 % | +26 % |
-| 22KB | +10 % | +28 % | +20 % | +36 % |
-| 30KB | +16 % | +26 % | +31 % | +40 % |
-| 50KB | +23 % | +30 % | +32 % | +17 % |
-| 70KB | +29 % | +40 % | +29 % | +21 % |
-| 100KB | +21 % | +37 % | +37 % | +25 % |
-| 200KB | +24 % | +38 % | +32 % | +24 % |
+| 2KB | +40 % | +67 % | +51 % | +86 % |
+| 8KB | +36 % | +71 % | +43 % | +69 % |
+| 14KB | +44 % | +79 % | +31 % | +103 % |
+| 22KB | +47 % | +75 % | +55 % | +105 % |
+| 30KB | +29 % | +65 % | +52 % | +77 % |
+| 50KB | +31 % | +64 % | +47 % | +50 % |
+| 70KB | +44 % | +79 % | +40 % | +70 % |
+| 100KB | +39 % | +78 % | +49 % | +76 % |
+| 200KB | +43 % | +78 % | +48 % | +76 % |
 
-What makes the difference (vectorized scans, no bounds checks, inline copies) has not been measured.
+Before the optimizations below (commit 51a12152) the assembly was +10 to +29 % (fits, compact), +17 to +40 % (fits, pretty), +19 to +37 %
+(half, compact) and +6 to +40 % (half, pretty) faster than Java.
 
 Keep the up-front `ensureCapacity(..)` at the expected output size: asking for 64 bytes more than a document-sized buffer grew it by
 `MIN_INCREMENT` (16 KB) on every call, and made the first pass 40 % slower than Java for 2KB documents.
+
+### Optimizations
+
+Profiled with `perf record -e cycles:u` on the benchmark, with `-Djsonfilter.asm.library=<path>` pointing at a copy of the library built
+with a `.type x, @function` symbol at each subroutine label (`.L` labels are not symbols, so perf sees one function otherwise). The work
+is a serial walk over tokens; at about 3 instructions per cycle and few branch misses, the time per string is mostly the latency of
+finding its closing quote.
+
+Kept (each measured against the previous step, 2 forks):
+
+- Skip loops (pruned subtrees): runs of bytes <= 0x20 with the vector whitespace scan (pretty-printed +24 to +49 %), and a 256-byte
+  class table instead of a chain of compares (+1 to +7 %).
+- `scanq`: the quote mask of the last 64 bytes compared is kept, so that the closing quote of the next string is often found with a
+  shift instead of a vector load and compare (compact +10 to +22 %).
+- `skipws`: the next byte is checked before the vector compare (+0 to +4 %).
+
+Tried and dropped:
+
+- A fully vectorized skip loop (64-byte masks of quotes, brackets and t/n/f): pretty-printed +50 to +96 %, but compact −8 to −18 %,
+  since interesting bytes are close together there.
+- Caching the aligned 64-byte block of quotes, filled on a miss: compact +13 to +18 %, but pretty-printed 200KB −5 %.
+- The same mask cache for whitespace in `skipws`, and a vector backslash check in the path matching: no gain.
