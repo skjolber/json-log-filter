@@ -178,6 +178,9 @@
 #define CHK(idx) cmp idx, dword ptr [FP + FR_N]; jae .Lfallback
 /* checked load of a signed byte */
 #define LDBS(dst, idx, idxq) cmp idx, dword ptr [FP + FR_N]; jae .Lfallback; movsx dst, byte ptr [BASE + idxq]
+/* in the skip loops (edi = level, edx = length): a run of bytes <= 0x20 from eax, which the Java loops step over
+   one at a time, with the vector scan; eax is left before the next byte */
+#define SKIPWS_RUN push rdi; mov esi, eax; call .Lskipws; pop rdi; mov edx, dword ptr [FP + FR_N]; dec eax
 /* if(flushOffset <= mark) streamMark = stream.size() + mark - flushOffset; */
 #define SMUPD cmp rF, rM; jg 9f; lea rSM, [qOS + qM]; sub rSM, rF; 9:
 /* squareBrackets[bracketLevel++] = val */
@@ -1137,6 +1140,12 @@ jlf_process_max_size:
 .Lskipws:
 	lea	eax, [rsi + 1]
 	mov	edx, dword ptr [FP + FR_N]
+	/* the next byte first: in compact JSON it is rarely whitespace, and a predicted branch
+	   gives the result without waiting for a vector compare */
+	cmp	eax, edx
+	jae	.Lfallback
+	cmp	byte ptr [BASE + rax], 0x20
+	jg	4f
 	lea	ecx, [rdx - 32]
 1:	cmp	eax, ecx
 	jg	3f
@@ -1236,7 +1245,7 @@ jlf_process_max_size:
 1:	inc	eax
 	cmp	eax, edx
 	jae	.Lfallback
-	movzx	ecx, byte ptr [BASE + rax]
+	movsx	ecx, byte ptr [BASE + rax]
 	cmp	ecx, CH_QUOTE
 	je	5f
 	cmp	ecx, CH_LBRACE
@@ -1253,6 +1262,8 @@ jlf_process_max_size:
 	je	4f
 	cmp	ecx, CH_F
 	je	6f
+	cmp	ecx, 0x20
+	jle	7f
 	jmp	1b
 2:	inc	edi
 	jmp	1b
@@ -1269,6 +1280,8 @@ jlf_process_max_size:
 	call	.Lscanq
 	pop	rdi
 	mov	edx, dword ptr [FP + FR_N]
+	jmp	1b
+7:	SKIPWS_RUN
 	jmp	1b
 
 /* PathItem.constrain(level): rsi = item, edx = level */
@@ -2221,7 +2234,7 @@ jlf_process_fits:
 1:	inc	eax
 	cmp	eax, edx
 	jae	.Lfallback
-	movzx	ecx, byte ptr [BASE + rax]
+	movsx	ecx, byte ptr [BASE + rax]
 	cmp	ecx, CH_QUOTE
 	je	5f
 	cmp	cl, byte ptr [FP + FR_SKOPEN]
@@ -2234,6 +2247,8 @@ jlf_process_fits:
 	je	4f
 	cmp	ecx, CH_F
 	je	6f
+	cmp	ecx, 0x20
+	jle	7f
 	jmp	1b
 2:	inc	edi
 	jmp	1b
@@ -2250,6 +2265,8 @@ jlf_process_fits:
 	call	.Lscanq
 	pop	rdi
 	mov	edx, dword ptr [FP + FR_N]
+	jmp	1b
+7:	SKIPWS_RUN
 	jmp	1b
 
 	.size	jlf_process_fits, .-jlf_process_fits

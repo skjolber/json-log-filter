@@ -175,7 +175,86 @@ public class AsmDifferentialTest {
 		add("synthetic escapes", "{\"k\\\"ey\":\"va\\\\\\\"lue\\u00e5\\ud83d\\ude00\",\"key\":\"\\\\\\\\\",\"\\u006bey\":[\"\\\\\",\"\\uD83D\\uDE00abc\"],\"key3\":\"æøå€😀𝄞\"}".getBytes(StandardCharsets.UTF_8));
 		add("synthetic deep", deep(300).getBytes(StandardCharsets.UTF_8));
 		add("synthetic deeper than native", deep(2000).getBytes(StandardCharsets.UTF_8));
+		// pruned subtrees (key2, key3) of many 64-byte chunks, for the vectorized skip
+		Random random = new Random(3);
+		for(int i = 0; i < 60; i++) {
+			add("synthetic pruned subtrees " + i, pruned(random).getBytes(StandardCharsets.UTF_8));
+		}
 		System.out.println("Loaded " + DOCUMENTS.size() + " documents from " + files.size() + " files");
+	}
+
+	private static String pruned(Random random) {
+		StringBuilder builder = new StringBuilder();
+		builder.append("{\"key2\":");
+		subtree(builder, random, 0);
+		builder.append(",\"key3\":");
+		filler(builder, random, 70);
+		subtree(builder, random, 0);
+		builder.append(",\"a\":\"b\"}");
+		filler(builder, random, 40);
+		return builder.toString();
+	}
+
+	private static void subtree(StringBuilder builder, Random random, int depth) {
+		boolean array = random.nextBoolean();
+		builder.append(array ? '[' : '{');
+		int count = random.nextInt(7);
+		for(int i = 0; i < count; i++) {
+			if(i > 0) {
+				builder.append(',');
+			}
+			filler(builder, random, 70);
+			if(!array) {
+				builder.append("\"k").append(i).append("\":");
+				filler(builder, random, 10);
+			}
+			switch(random.nextInt(depth < 4 ? 9 : 7)) {
+			case 0: builder.append("true"); break;
+			case 1: builder.append("false"); break;
+			case 2: builder.append("null"); break;
+			case 3: builder.append(random.nextInt(100000) - 500); break;
+			case 4:
+			case 5: {
+				// brackets, t, n and f within strings, escaped quotes and backslashes
+				builder.append('"');
+				int length = random.nextInt(90);
+				for(int k = 0; k < length; k++) {
+					switch(random.nextInt(12)) {
+					case 0: builder.append("\\\""); break;
+					case 1: builder.append("\\\\"); break;
+					default: builder.append("ab[]{}tnf ,:".charAt(random.nextInt(12)));
+					}
+				}
+				builder.append('"');
+				break;
+			}
+			case 6: {
+				if(random.nextInt(4) == 0) {
+					// a literal followed within four bytes by a quote or bracket, which Java skips over
+					builder.append("tnf".charAt(random.nextInt(3)));
+					int length = random.nextInt(4);
+					for(int k = 0; k < length; k++) {
+						builder.append("\"[]{}a".charAt(random.nextInt(6)));
+					}
+				} else {
+					builder.append("\"\"");
+				}
+				break;
+			}
+			default: subtree(builder, random, depth + 1);
+			}
+			filler(builder, random, 70);
+		}
+		builder.append(array ? ']' : '}');
+	}
+
+	private static void filler(StringBuilder builder, Random random, int max) {
+		if(random.nextBoolean()) {
+			int length = random.nextInt(max + 1);
+			for(int i = 0; i < length; i++) {
+				builder.append(" \t\r\n".charAt(random.nextInt(4)));
+			}
+		}
 	}
 
 	private static String deep(int levels) {
