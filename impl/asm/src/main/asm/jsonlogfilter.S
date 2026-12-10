@@ -12,7 +12,11 @@
  *  - MaxSizeJsonFilter.markToLimit(..), closeStructure(..), hasContent(..)
  *  - PathItem.constrain(..) / matchPath(..) and AnyPathFilters.matchPath(..) over tables built in Java
  *
- * The code follows the Java control flow statement by statement, so that the output is identical.
+ * The code follows the Java control flow statement by statement, so that the output is identical, except for
+ * shortcuts which give the same results:
+ *  - scanQuotedValue (.Lscanq) keeps the quotes of the last 64 bytes compared, and finds the next quote in them;
+ *  - the skip loops step over a run of bytes <= 0x20 at once (those bytes do nothing there), and tell the bytes
+ *    apart with a table.
  * All index arithmetic is done on 32-bit registers with signed comparisons, like Java ints.
  *
  * Contract: either the output is exactly what the Java code produces, or the function returns

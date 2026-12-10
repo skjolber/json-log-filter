@@ -14,7 +14,9 @@ filter) for `byte[]` input, in hand-written x86-64 assembly, called through the 
 
 ## Behaviour
 
-- The assembly follows the Java code statement by statement, with Java `int` semantics, so the output and metrics are identical.
+- The assembly follows the Java code statement by statement, with Java `int` semantics, so the output and metrics are identical. The
+  exceptions are shortcuts which give the same results (see Optimizations): the quotes of the last 64 bytes compared are kept in `scanq`,
+  and the skip loops step over runs of bytes <= 0x20 at once and tell bytes apart with a table.
 - Rare cases return a fallback status and are redone by the Java code: escaped keys which might match a path, nesting deeper than 1024, and any read
   outside the input array (where Java throws).
 - Max path matches running out also falls back. That is not rare: with `maxPathMatches` set, every document which reaches the limit costs a native
@@ -23,6 +25,9 @@ filter) for `byte[]` input, in hand-written x86-64 assembly, called through the 
   passes, and report metrics for both).
 - char[] input, whitespace-only and non-structural documents are inherited from the Java filter.
 - Without the library (other platform, no AVX2, or `-Djsonfilter.asm.disabled=true`), the filter is the Java filter.
+  `-Djsonfilter.asm.library=<path>` loads a library from a file instead of the bundled one (for profiling and comparing builds).
+- A loop which does not end in the assembly hangs the calling thread for good: a critical downcall holds off safepoints, so the JVM can
+  not even exit on SIGTERM (SIGKILL works). This happened with a deliberately broken skip loop during mutation testing.
 
 ## Build & test
 
@@ -48,8 +53,10 @@ core unit test.
 
 ### Results (2026-12-10, AMD Ryzen 9 9950X, OpenJDK 25.0.5, 3 forks, two cores)
 
-Throughput of the assembly relative to the Java filter, at commit f6e10f86 (JMH errors mostly ±1–3 %, up to ±10 %; for 22KB compact the Java
-runs were 7–8 % slower than in earlier runs, which inflates those two cells):
+Throughput of the assembly relative to the Java filter, at commit f6e10f86 (JMH errors mostly ±1–3 %, up to ±10 %). The Java scores of some
+cells moved more than 5 % against earlier runs: 22KB compact (−7 to −8 %) and 14KB pretty half (−6 %), which inflates those cells, and 30KB
+pretty half (+7 %), which deflates it. The optimizations were chosen on these documents and this filter configuration; other document
+shapes have not been measured.
 
 | Size | fits, compact | fits, pretty | half, compact | half, pretty |
 |---|---|---|---|---|
@@ -71,12 +78,13 @@ Keep the up-front `ensureCapacity(..)` at the expected output size: asking for 6
 
 ### Optimizations
 
-Profiled with `perf record -e cycles:u` on the benchmark, with `-Djsonfilter.asm.library=<path>` pointing at a copy of the library built
-with a `.type x, @function` symbol at each subroutine label (`.L` labels are not symbols, so perf sees one function otherwise). The work
+Profiled with `tools/profile.sh` (`perf record -e cycles:u` on the benchmark, with `-Djsonfilter.asm.library=<path>` pointing at a copy of
+the library with a function symbol at each subroutine label, since `.L` labels are not symbols), and compared with
+`tools/compare-libraries.sh` (the same benchmark with two builds of the library). The work
 is a serial walk over tokens; at about 3 instructions per cycle and few branch misses, the time per string is mostly the latency of
 finding its closing quote.
 
-Kept (each measured against the previous step, 2 forks):
+Kept (each measured against the previous step, with 2 forks: the smaller figures are near the noise, only the total above is solid):
 
 - Skip loops (pruned subtrees): runs of bytes <= 0x20 with the vector whitespace scan (pretty-printed +24 to +49 %), and a 256-byte
   class table instead of a chain of compares (+1 to +7 %).
