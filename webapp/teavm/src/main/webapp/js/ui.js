@@ -312,6 +312,9 @@ function updateFilterImpl() {
 /* ── Builder code export ─────────────────────────────────── */
 function buildFilterCode(settings, backend, language) {
 	var jackson = backend === 'jackson';
+	if (jackson && settings.maxPathMatches > 0) {
+		throw new Error('Jackson does not support Max path matches. Choose Core or clear the limit to export.');
+	}
 	var kotlin = language === 'kotlin';
 	var builder = jackson ? 'JacksonJsonLogFilterBuilder' : 'DefaultJsonLogFilterBuilder';
 	var packageName = jackson ? 'jackson' : 'core';
@@ -920,8 +923,7 @@ function jsonPathAtOffset(text, offset) {
 			parent.key = parent.object;
 		} else if (token !== ':') {
 			if (parent && parent.key) {
-				/* Keep escaped keys unsupported: the engine compares raw JSON keys. */
-				path = parent.path.concat(token.slice(1, -1));
+				path = parent.path.concat(JSON.parse(token));
 				parent.key = false;
 			}
 			if (offset >= match.index && offset < tokens.lastIndex) {
@@ -971,7 +973,7 @@ function jsonTokenAtPoint(editor, x, y) {
 }
 
 function isSupportedPathKey(key) {
-	return key.length > 0 && key === key.trim() && !/[.\/\[\]*\\,"\u0000-\u001f]/.test(key);
+	return key.length > 0 && key === key.trim() && !/[.\/\[\]*\\,\u0000-\u001f]/.test(key);
 }
 
 function addFilterRule(field, rule) {

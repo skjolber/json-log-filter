@@ -7,11 +7,11 @@ const path = require('node:path');
 // Load the pure UI helpers without starting the browser application.
 const source = readFileSync(path.join(__dirname, '../../main/webapp/js/ui.js'), 'utf8');
 const context = vm.createContext({});
-for (const name of ['jsonPathAtOffset', 'isSupportedPathKey', 'highlightJSON']) {
+for (const name of ['jsonPathAtOffset', 'isSupportedPathKey', 'highlightJSON', 'buildFilterCode']) {
 	const start = source.indexOf('function ' + name + '(');
 	vm.runInContext(source.slice(start, source.indexOf('\n}', start) + 2), context);
 }
-const { jsonPathAtOffset, highlightJSON } = context;
+const { jsonPathAtOffset, highlightJSON, buildFilterCode } = context;
 
 test('field names and scalar values resolve to their full path, even when repeated', () => {
 	const json = '{"email":"same","user":{"email":"same","enabled":true,"count":-1.2e+3,"empty":null}}';
@@ -59,13 +59,32 @@ test('formatting, HTML characters and escaped string values do not change paths'
 	assert.ok(html.includes('data-json-offset="' + json.indexOf('false') + '">false</span>'));
 });
 
+test('escaped keys resolve to the decoded full path and field name', () => {
+	for (const [json, key] of [['{"\\u0061":42}', 'a'], ['{"a\\"b":42}', 'a"b']]) {
+		for (const offset of [1, json.indexOf('42')]) {
+			const target = jsonPathAtOffset(json, offset);
+			assert.equal(target.path, '$.' + key);
+			assert.equal(target.key, key);
+		}
+	}
+});
+
 test('unrepresentable field names never become broader or invalid filter rules', () => {
-	for (const key of ['', '*', 'a.b', 'a/b', 'a[b]', 'a,b', ' leading', 'trailing ', 'a\\b', 'a"b', 'a\nb']) {
+	for (const key of ['', '*', 'a.b', 'a/b', 'a[b]', 'a,b', ' leading', 'trailing ', 'a\\b', 'a\nb']) {
 		const json = JSON.stringify({ [key]: { child: 42 } });
 		assert.equal(jsonPathAtOffset(json, json.indexOf('42')).path, null, key);
 	}
-	const escapedKey = '{"\\u0061":42}';
+	const escapedKey = '{"a\\u002eb":42}';
 	assert.equal(jsonPathAtOffset(escapedKey, escapedKey.indexOf('42')).path, null);
+});
+
+test('a configured match limit can only be exported with the Core builder', () => {
+	const settings = { anonymizeKeys: 'email', pruneKeys: '', anonymizePaths: '', prunePaths: '', maxPathMatches: 1 };
+	for (const language of ['java', 'kotlin']) {
+		assert.match(buildFilterCode(settings, 'core', language), /\.withMaxPathMatches\(1\)/);
+		assert.throws(() => buildFilterCode(settings, 'jackson', language), /Jackson does not support Max path matches/);
+		assert.doesNotMatch(buildFilterCode({ ...settings, maxPathMatches: -1 }, 'jackson', language), /withMaxPathMatches/);
+	}
 });
 
 test('punctuation, whitespace, errors and invalid output do not offer path actions', () => {
