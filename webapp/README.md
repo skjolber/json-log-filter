@@ -83,6 +83,11 @@ before any page script can shadow the global name:
 | Options   | Remove insignificant whitespace, live filtering toggle |
 | Counts    | Input / output character counts and size reduction % |
 
+Right-click a field name or scalar value in **Input JSON** or **Filtered JSON** to add an anonymize
+or prune filter, either for its full path or for its field name at any depth.
+Arrays are transparent: `$.items.email` matches the `email` fields across array
+entries. Existing rules are preserved and duplicate rules are not added.
+
 **Live filtering** (on by default) runs the filter on every keystroke.
 Uncheck the "Live filtering" checkbox to show an explicit Apply button instead.
 
@@ -98,6 +103,12 @@ Uncheck the "Live filtering" checkbox to show an explicit Apply button instead.
 ---
 
 ## Building locally
+
+Run the JavaScript UI helper tests with Node.js:
+
+```bash
+node webapp/teavm/src/test/js/ui.test.cjs
+```
 
 ```bash
 # Build the library first, then the webapp

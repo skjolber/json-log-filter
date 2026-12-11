@@ -251,20 +251,22 @@ function loadSettings() {
 
 /* ── Syntax highlighting ──────────────────────────────────── */
 function highlightJSON(text) {
-	var s = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-	return s.replace(
+	function escapeHtml(s) {
+		return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+	}
+	var end = 0, html = '';
+	text.replace(
 		/("(?:\\.|[^"\\])*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([{}\[\],:])/g,
-		function(m, str, colon, num, kw, punct) {
-			if (str !== undefined)
-				return colon
-					? '<span class="j-key">' + str + '</span>' + colon
-					: '<span class="j-str">' + str + '</span>';
-			if (num   !== undefined) return '<span class="j-num">'   + num   + '</span>';
-			if (kw    !== undefined) return '<span class="j-kw">'    + kw    + '</span>';
-			if (punct !== undefined) return '<span class="j-punct">' + punct + '</span>';
-			return m;
+		function(m, str, colon, num, kw, punct, offset) {
+			var cls = str !== undefined ? (colon ? 'j-key' : 'j-str') :
+				(num !== undefined ? 'j-num' : (kw !== undefined ? 'j-kw' : 'j-punct'));
+			html += escapeHtml(text.slice(end, offset)) + '<span class="' + cls + '"' +
+				(punct ? '' : ' data-json-offset="' + offset + '"') + '>' +
+				escapeHtml(str === undefined ? m : str) + '</span>' + (colon || '');
+			end = offset + m.length;
 		}
 	);
+	return html + escapeHtml(text.slice(end));
 }
 
 function updateInputHighlight() {
@@ -305,6 +307,102 @@ function updateFilterImpl() {
 		);
 		el.textContent = name || '—';
 	} catch(e) { el.textContent = '—'; }
+}
+
+/* ── Builder code export ─────────────────────────────────── */
+function buildFilterCode(settings, backend, language) {
+	var jackson = backend === 'jackson';
+	var kotlin = language === 'kotlin';
+	var builder = jackson ? 'JacksonJsonLogFilterBuilder' : 'DefaultJsonLogFilterBuilder';
+	var packageName = jackson ? 'jackson' : 'core';
+	var terminator = kotlin ? '' : ';';
+	var declaration = kotlin ? 'val filter: JsonFilter' : 'JsonFilter filter';
+	var code = [
+		'import com.github.skjolber.jsonfilter.JsonFilter' + terminator,
+		'import com.github.skjolber.jsonfilter.' + packageName + '.' + builder + terminator,
+		'',
+		declaration + ' = ' + builder + '.newBuilder()'
+	];
+
+	function addCall(method, args) {
+		code.push('    .' + method + '(' + args.join(', ') + ')');
+	}
+
+	function stringLiteral(value) {
+		var literal = JSON.stringify(value);
+		if (!kotlin) return literal;
+		// Keep escaped backslashes intact, spell out form feed, and escape Kotlin templates.
+		return literal.replace(/\\\\|\\f|\$/g, function(token) {
+			if (token === '\\f') return '\\u000c';
+			return token === '$' ? '\\$' : token;
+		});
+	}
+
+	// Match JsonFilterApp.buildFilter, including the order of keys and paths.
+	['AnonymizeKeys', 'PruneKeys', 'AnonymizePaths', 'PrunePaths'].forEach(function(name) {
+		var field = name[0].toLowerCase() + name.slice(1);
+		var rules = settings[field].split(/[,\r\n]/).map(function(rule) {
+			// Java String.trim() removes code units up to U+0020.
+			return rule.replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '');
+		}).filter(Boolean);
+		if (rules.length) addCall('with' + name, rules.map(stringLiteral));
+	});
+
+	function addLimit(method, value) {
+		if (value > 2147483647) throw new Error('Filter limits must fit in a Java int.');
+		if (value > 0) addCall(method, [value]);
+	}
+	addLimit('withMaxStringLength', settings.maxStringLength);
+	addLimit('withMaxSize', settings.maxSize);
+	if (settings.removeWhitespace) addCall('withRemoveWhitespace', ['true']);
+	addLimit('withMaxPathMatches', settings.maxPathMatches);
+
+	[['anonymizeMessage', 'withAnonymizeMessage'], ['pruneMessage', 'withPruneMessage'],
+		['truncateMessage', 'withTruncateMessage']].forEach(function(option) {
+		var value = settings[option[0]];
+		if (value) addCall(option[1], [stringLiteral(value)]);
+	});
+
+	code.push('    .build()' + terminator);
+	return code.join('\n');
+}
+
+function setupCodeDialog() {
+	var dialog = document.getElementById('codeDialog');
+	var code = document.getElementById('filterCode');
+	var status = document.getElementById('codeStatus');
+	var copy = document.getElementById('copyCodeBtn');
+
+	function render() {
+		try {
+			var builder = dialog.querySelector('[name="codeBuilder"]:checked').value;
+			var language = dialog.querySelector('[name="codeLanguage"]:checked').value;
+			code.value = buildFilterCode(_collectArgs(), builder, language);
+			copy.disabled = false;
+			status.textContent = document.getElementById('filterImpl').textContent === '—' ?
+				'Check your filter settings before using this code.' : '';
+		} catch (e) {
+			code.value = '';
+			copy.disabled = true;
+			status.textContent = e.message;
+		}
+	}
+
+	document.getElementById('getCodeBtn').addEventListener('click', function() {
+		render();
+		dialog.showModal();
+	});
+	dialog.querySelector('.code-options').addEventListener('change', render);
+	copy.addEventListener('click', async function() {
+		try {
+			await navigator.clipboard.writeText(code.value);
+			status.textContent = 'Copied to clipboard.';
+		} catch (e) {
+			code.focus();
+			code.select();
+			status.textContent = 'Code selected. Use your keyboard shortcut to copy it.';
+		}
+	});
 }
 
 /* ── Apply filter (dispatches to worker) ─────────────────── */
@@ -587,8 +685,8 @@ function hideAllContextMenus() {
 
 /* ── Input context menu (right-click) ─────────────────────── */
 function setupInputContextMenu() {
-	var inputCard   = document.getElementById('inputJson').closest('.card');
 	var ctxMenu     = document.getElementById('inputCtxMenu');
+	var setTarget   = setupFilterMenuActions('ctxInput');
 	var fileInput   = document.getElementById('fileInput');
 	var urlDialog   = document.getElementById('urlDialog');
 	var urlInput    = document.getElementById('urlDialogInput');
@@ -611,17 +709,11 @@ function setupInputContextMenu() {
 	document.addEventListener('contextmenu', function(e) {
 		/* skip if the click is inside the output card */
 		var outputCard = document.getElementById('outputJson').closest('.card');
-		if (outputCard && outputCard.contains(e.target)) return;
+		if ((outputCard && outputCard.contains(e.target)) || e.target.closest('[role="menu"]')) return;
 		e.preventDefault();
 		hideAllContextMenus();
-		var x = e.clientX, y = e.clientY;
-		ctxMenu.style.left = x + 'px';
-		ctxMenu.style.top  = y + 'px';
-		ctxMenu.classList.add('visible');
-		/* Keep menu on screen */
-		var r = ctxMenu.getBoundingClientRect();
-		if (r.right  > window.innerWidth)  ctxMenu.style.left = (x - r.width)  + 'px';
-		if (r.bottom > window.innerHeight) ctxMenu.style.top  = (y - r.height) + 'px';
+		setTarget(jsonTokenAtPoint('input', e.clientX, e.clientY), val('inputJson'));
+		showContextMenu(ctxMenu, e.clientX, e.clientY);
 	});
 
 	document.addEventListener('click', hideCtxMenu);
@@ -810,10 +902,139 @@ function setupInputContextMenu() {
 	});
 }
 
-/* ── Output context menu (right-click) ───────────────────── */
+/* ── JSON field filter context-menu actions ──────────────── */
+/* Resolve a token in the displayed JSON. Arrays are transparent to the filter.
+ * Scan tokens rather than searching field names: keys and values can repeat. */
+function jsonPathAtOffset(text, offset) {
+	try { JSON.parse(text); } catch (e) { return null; }
+	var tokens = /"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[{}\[\],:]/g;
+	var stack = [], path = [], match;
+	while ((match = tokens.exec(text))) {
+		var token = match[0], parent = stack[stack.length - 1];
+		if (token === '{' || token === '[') {
+			stack.push({ path: path, object: token === '{', key: token === '{' });
+		} else if (token === '}' || token === ']') {
+			path = stack.pop().path;
+		} else if (token === ',') {
+			path = parent.path;
+			parent.key = parent.object;
+		} else if (token !== ':') {
+			if (parent && parent.key) {
+				/* Keep escaped keys unsupported: the engine compares raw JSON keys. */
+				path = parent.path.concat(token.slice(1, -1));
+				parent.key = false;
+			}
+			if (offset >= match.index && offset < tokens.lastIndex) {
+				var supported = path.length > 0 && path.every(isSupportedPathKey);
+				var key = path.length ? path[path.length - 1] : '';
+				return {
+					path: supported ? '$.' + path.join('.') : null,
+					key: isSupportedPathKey(key) && key.indexOf('|') === -1 ? key : null,
+					reason: path.length ? 'This field name cannot be represented by an exact filter path.' :
+						'Root values do not have a field path.'
+				};
+			}
+		}
+		if (match.index > offset) return null;
+	}
+	return null;
+}
+
+/* Use rendered token rectangles rather than elementFromPoint: the textarea
+ * and other overlays can cover the text. Work with highlighting on or off,
+ * and preserve the editor's selection and scroll position. */
+function jsonTokenAtPoint(editor, x, y) {
+	var ta = document.getElementById(editor + 'Json');
+	var pre = document.getElementById(editor + 'Highlight');
+	var bounds = ta.getBoundingClientRect();
+	if (ta.classList.contains('error') || x < bounds.left || x >= bounds.left + ta.clientWidth ||
+		y < bounds.top || y >= bounds.top + ta.clientHeight) return null;
+	var display = pre.style.display;
+	try {
+		pre.style.display = 'block';
+		pre.scrollLeft = ta.scrollLeft;
+		pre.scrollTop = ta.scrollTop;
+		var tokens = pre.querySelectorAll('[data-json-offset]');
+		for (var i = 0; i < tokens.length; i++) {
+			var rects = tokens[i].getClientRects();
+			for (var j = 0; j < rects.length; j++) {
+				var r = rects[j];
+				if (r.top <= y && y < r.bottom && r.left <= x && x < r.right) {
+					return jsonPathAtOffset(ta.value, Number(tokens[i].getAttribute('data-json-offset')));
+				}
+			}
+		}
+		return null;
+	} finally {
+		pre.style.display = display;
+	}
+}
+
+function isSupportedPathKey(key) {
+	return key.length > 0 && key === key.trim() && !/[.\/\[\]*\\,"\u0000-\u001f]/.test(key);
+}
+
+function addFilterRule(field, rule) {
+	var rules = field.value.split(/[,\r\n]/).map(function(p) { return p.trim(); });
+	if (rules.indexOf(rule) !== -1) return false;
+	field.value = field.value.trimEnd() + (field.value.trim() ? '\n' : '') + rule;
+	field.dispatchEvent(new Event('input', { bubbles: true }));
+	return true;
+}
+
+function setupFilterMenuActions(prefix) {
+	var pathActions = document.getElementById(prefix + 'PathActions');
+	var filterStatus = document.getElementById(prefix + 'FilterStatus');
+	var pathLabel = document.getElementById(prefix + 'Path');
+	var keyLabel = document.getElementById(prefix + 'Key');
+	var selectedTarget = null;
+	var actions = [
+		['Anonymize', 'anonymizePaths', 'path'],
+		['Prune', 'prunePaths', 'path'],
+		['AnonymizeKey', 'anonymizeKeys', 'key'],
+		['PruneKey', 'pruneKeys', 'key']
+	];
+	actions.forEach(function(action) {
+		document.getElementById(prefix + action[0]).addEventListener('click', function() {
+			var rule = selectedTarget && selectedTarget[action[2]];
+			if (!rule) return;
+			var field = document.getElementById(action[1]);
+			addFilterRule(field, rule);
+			hideAllContextMenus();
+			field.focus();
+		});
+	});
+	return function(target, text) {
+		/* Capture the clicked path so a pending live result cannot change it. */
+		selectedTarget = target;
+		filterStatus.hidden = true;
+		if (!target && text.trim()) {
+			try { JSON.parse(text); } catch (e) { filterStatus.hidden = false; }
+		}
+		pathActions.hidden = !target;
+		pathLabel.textContent = target ? (target.path || target.reason) : '';
+		pathLabel.title = pathLabel.textContent;
+		keyLabel.textContent = target ? (target.key ? 'Field name: ' + target.key :
+			'No supported field name for an any-depth filter.') : '';
+		actions.forEach(function(action) {
+			document.getElementById(prefix + action[0]).disabled = !target || !target[action[2]];
+		});
+	};
+}
+
+function showContextMenu(menu, x, y) {
+	menu.style.left = x + 'px';
+	menu.style.top = y + 'px';
+	menu.classList.add('visible');
+	var r = menu.getBoundingClientRect();
+	menu.style.left = Math.max(0, Math.min(x, window.innerWidth - r.width)) + 'px';
+	menu.style.top = Math.max(0, Math.min(y, window.innerHeight - r.height)) + 'px';
+}
+
 function setupOutputContextMenu() {
 	var outputCard = document.getElementById('outputJson').closest('.card');
-	var ctxMenu    = document.getElementById('outputCtxMenu');
+	var ctxMenu = document.getElementById('outputCtxMenu');
+	var setTarget = setupFilterMenuActions('ctxOutput');
 
 	function hideCtxMenu() { hideAllContextMenus(); }
 
@@ -821,17 +1042,18 @@ function setupOutputContextMenu() {
 		e.preventDefault();
 		e.stopPropagation();
 		hideAllContextMenus();
-		var x = e.clientX, y = e.clientY;
-		ctxMenu.style.left = x + 'px';
-		ctxMenu.style.top  = y + 'px';
-		ctxMenu.classList.add('visible');
-		var r = ctxMenu.getBoundingClientRect();
-		if (r.right  > window.innerWidth)  ctxMenu.style.left = (x - r.width)  + 'px';
-		if (r.bottom > window.innerHeight) ctxMenu.style.top  = (y - r.height) + 'px';
+		setTarget(jsonTokenAtPoint('output', e.clientX, e.clientY), val('outputJson'));
+		showContextMenu(ctxMenu, e.clientX, e.clientY);
 	});
 
-	document.addEventListener('click',       hideCtxMenu);
-	document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hideCtxMenu(); });
+	/* Dismiss on user scrolling, not delayed scroll events from laying out
+	 * hidden highlights or focusing an editor while opening its menu. */
+	['wheel', 'touchmove'].forEach(function(type) {
+		document.addEventListener(type, function(e) {
+			if (!e.target.closest('[role="menu"]')) hideCtxMenu();
+		}, { passive: true });
+	});
+	window.addEventListener('resize', hideCtxMenu);
 
 	document.getElementById('ctxOutputDownload').addEventListener('click', function() {
 		hideCtxMenu();
@@ -886,19 +1108,22 @@ function setupJsonPathTooltip() {
 
 /* ── Path helper ──────────────────────────────────────────── */
 function collectJsonPaths(root) {
-	var set = {};
-	(function walk(node, path) {
+	var paths = new Map();
+	(function walk(node, path, supported) {
 		if (Array.isArray(node)) {
-			node.forEach(function(child) { walk(child, path); });
+			node.forEach(function(child) { walk(child, path, supported); });
 		} else if (node !== null && typeof node === 'object') {
 			Object.keys(node).forEach(function(k) {
 				var p = path + '.' + k;
-				set[p] = true;
-				walk(node[k], p);
+				var supportedPath = supported && isSupportedPathKey(k);
+				paths.set(p, supportedPath || paths.get(p) === true);
+				walk(node[k], p, supportedPath);
 			});
 		}
-	})(root, '$');
-	return Object.keys(set).sort(function(a, b) { return a < b ? -1 : a > b ? 1 : 0; });
+	})(root, '$', true);
+	return Array.from(paths.keys()).sort().map(function(path) {
+		return { path: path, supported: paths.get(path) };
+	});
 }
 
 function setupPathHelper() {
@@ -911,21 +1136,31 @@ function setupPathHelper() {
 
 	function render() {
 		var q = search.value.toLowerCase();
-		var hits = q ? paths.filter(function(p) { return p.toLowerCase().indexOf(q) !== -1; }) : paths;
+		var hits = q ? paths.filter(function(entry) { return entry.path.toLowerCase().includes(q); }) : paths;
 		var shown = hits.slice(0, MAX_SHOWN);
 		list.textContent = '';
 		var frag = document.createDocumentFragment();
-		shown.forEach(function(p) {
+		shown.forEach(function(entry) {
 			var li = document.createElement('li');
 			var span = document.createElement('span');
 			span.className = 'path-text';
-			span.textContent = p;
-			var btn = document.createElement('button');
-			btn.type = 'button';
-			btn.className = 'header-btn';
-			btn.textContent = 'Copy';
+			span.textContent = entry.path;
+			var actions = document.createElement('div');
+			actions.className = 'path-actions';
+			[['Copy', ''], ['Anonymize', 'anonymizePaths'], ['Prune', 'prunePaths']].forEach(function(action) {
+				var btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = 'header-btn';
+				btn.textContent = action[0];
+				btn.dataset.filterField = action[1];
+				if (action[1] && !entry.supported) {
+					btn.disabled = true;
+					btn.title = 'This path contains a field name the filter cannot match exactly.';
+				}
+				actions.appendChild(btn);
+			});
 			li.appendChild(span);
-			li.appendChild(btn);
+			li.appendChild(actions);
 			frag.appendChild(li);
 		});
 		list.appendChild(frag);
@@ -958,21 +1193,35 @@ function setupPathHelper() {
 	list.addEventListener('click', function(e) {
 		var btn = e.target.closest('button');
 		if (!btn) return;
-		var path = btn.parentNode.querySelector('.path-text').textContent;
+		var path = btn.closest('li').querySelector('.path-text').textContent;
+		var fieldId = btn.dataset.filterField;
+		if (fieldId) {
+			var field = document.getElementById(fieldId);
+			var added = addFilterRule(field, path);
+			var action = fieldId === 'anonymizePaths' ? 'anonymize' : 'prune';
+			status.textContent = added ? 'Added ' + path + ' to ' + action + ' paths.' :
+				path + ' is already in ' + action + ' paths.';
+			return;
+		}
 		var done = function() {
 			btn.textContent = 'Copied';
 			setTimeout(function() { btn.textContent = 'Copy'; }, 1200);
 		};
-		if (navigator.clipboard && navigator.clipboard.writeText) {
-			navigator.clipboard.writeText(path).then(done);
-		} else {
+		function copyFallback() {
 			var ta = document.createElement('textarea');
 			ta.value = path;
 			document.body.appendChild(ta);
 			ta.select();
-			document.execCommand('copy');
+			var copied = document.execCommand('copy');
 			document.body.removeChild(ta);
-			done();
+			btn.focus();
+			if (copied) done();
+			else status.textContent = 'Could not copy the path to the clipboard.';
+		}
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(path).then(done, copyFallback);
+		} else {
+			copyFallback();
 		}
 	});
 	document.getElementById('pathCloseBtn').addEventListener('click', close);
@@ -997,6 +1246,7 @@ function setupPathHelper() {
 		setupOutputContextMenu();
 		setupJsonPathTooltip();
 		setupPathHelper();
+		setupCodeDialog();
 		document.addEventListener('input',  saveSettings);
 		document.addEventListener('change', saveSettings);
 	} else {
