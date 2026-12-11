@@ -413,8 +413,8 @@ See the opt-in [path](impl/path) module for per-path filter selection in request
 ## [Jackson] module
 
 For **untrusted or externally produced JSON**, use `JacksonJsonLogFilterBuilder` instead. It validates document structure during filtering at the cost of some throughput.
-With a max size, the document is validated only up to the max size: the rest is not read, so a document which is invalid after that point is accepted (the
-output is still valid JSON).
+With a max size, filtering stops once the output is full, that is when the next value does not fit within the max size: the rest of the document is
+not read, so not validated, and a document which is invalid only there is accepted (the output is still valid JSON).
 
 ```java
 JsonFilter filter = JacksonJsonLogFilterBuilder.newBuilder()
