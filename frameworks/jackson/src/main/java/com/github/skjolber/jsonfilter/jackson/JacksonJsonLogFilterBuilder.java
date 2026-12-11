@@ -12,6 +12,10 @@ import com.github.skjolber.jsonfilter.base.AbstractJsonLogFilterBuilder;
  * suitable for untrusted (remotely produced) JSON. For locally produced JSON,
  * prefer {@code DefaultJsonLogFilterBuilder} for higher throughput.
  *
+ * <p>With a max size, the document is validated only up to the max size: the rest is
+ * not read, so a document which is invalid after that point is accepted (the output
+ * is still valid JSON).
+ *
  * <p>All filters produced by this builder are thread-safe and can be reused freely.
  *
  * <p>Quick one-liner factory methods for the most common cases:
