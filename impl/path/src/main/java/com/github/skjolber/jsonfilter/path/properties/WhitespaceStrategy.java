@@ -11,7 +11,10 @@ public enum WhitespaceStrategy {
 	NEVER,
 	/** Always remove whitespace. **/
 	ALWAYS,
-	/** Remove whitespace if max size is exceeded or if the payload contains a newline character */
+	/**
+	 * Remove whitespace only from a document over the max size, so that more of it fits. A document within the max size keeps its
+	 * whitespace, linebreaks included; without a max size, the same as {@link #NEVER}.
+	 */
 	ON_DEMAND
 	;
 	
