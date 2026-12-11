@@ -23,7 +23,7 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 		int keepLength = getTruncatedLength(textCharacters, textOffset, textLength, maxStringLength, truncateStringValue);
 		if(keepLength != -1) {
 			builder.append('"');
-			quoteAsString(textCharacters, textOffset, textOffset + keepLength, builder);
+			quoteKept(textCharacters, textOffset, textOffset + keepLength, builder);
 			builder.append(truncateStringValue);
 			builder.append(textLength - keepLength);
 			builder.append('"');
@@ -33,6 +33,34 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 		} else {
 			generator.writeString(textCharacters, textOffset, textLength);
 		}
+	}
+
+	/**
+	 * Quote the characters which a truncated value keeps, for a raw value. An unpaired surrogate (which an escape in the input
+	 * can give) is escaped, like the generator does for a string: as it is, the UTF-8 generator rejects it in a raw value, and the
+	 * character generator would write it unescaped. A surrogate pair is kept as it is.
+	 *
+	 * @param chars characters
+	 * @param offset start offset
+	 * @param limit end offset
+	 * @param builder output
+	 */
+
+	static void quoteKept(char[] chars, int offset, int limit, StringBuilder builder) {
+		int start = offset;
+		for(int i = offset; i < limit; i++) {
+			char c = chars[i];
+			if(Character.isSurrogate(c)) {
+				if(Character.isHighSurrogate(c) && i + 1 < limit && Character.isLowSurrogate(chars[i + 1])) {
+					i++;
+					continue;
+				}
+				quoteAsString(chars, start, i, builder);
+				builder.append('\\').append('u').append(HC[c >> 12]).append(HC[(c >> 8) & 0xF]).append(HC[(c >> 4) & 0xF]).append(HC[c & 0xF]);
+				start = i + 1;
+			}
+		}
+		quoteAsString(chars, start, limit, builder);
 	}
 
 	/**
