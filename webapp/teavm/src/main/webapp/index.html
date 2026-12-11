@@ -169,6 +169,7 @@
 			font-size: .75rem;
 		}
 		.impl-label {
+			display: flex; align-items: center; justify-content: space-between; gap: .5rem;
 			text-transform: uppercase; letter-spacing: .05em;
 			font-size: .65rem; color: var(--text-dim); margin-bottom: .2rem;
 		}
@@ -362,6 +363,7 @@
 
 		/* When highlighting is OFF */
 		.no-highlight .code-highlight { display: none; }
+		.no-highlight .j-key { font-weight: normal; }
 		.no-highlight .code-input {
 			-webkit-text-fill-color: var(--text);
 			color: var(--text);
@@ -414,6 +416,42 @@
 			max-height: 80vh; display: flex; flex-direction: column; gap: .7rem;
 		}
 		.path-dialog-box h3 { font-size: .9rem; font-weight: 600; color: var(--text); margin: 0; }
+		#codeDialog {
+			inset: 0; margin: auto;
+			border: 1px solid var(--border); border-radius: 10px;
+			padding: 1.25rem 1.5rem; width: min(640px, calc(100% - 2rem));
+			max-height: 80vh; overflow: auto; background: var(--surface); color: var(--text);
+		}
+		#codeDialog[open] { display: flex; flex-direction: column; gap: .7rem; }
+		#codeDialog::backdrop { background: rgba(0,0,0,.45); }
+		#codeDialog h3 { font-size: .9rem; margin: 0; }
+		#codeDialog button, #codeDialog .code-segments label {
+			-webkit-user-select: none; user-select: none;
+		}
+		.code-options { display: flex; flex-wrap: wrap; gap: .75rem; }
+		.code-choice { min-width: 0; border: 0; }
+		.code-choice legend { margin-bottom: .25rem; font-size: .75rem; color: var(--text-label); }
+		.code-segments {
+			display: flex; gap: 2px; padding: 2px;
+			background: var(--surface-alt); border: 1px solid var(--border); border-radius: 7px;
+		}
+		.code-segments input {
+			position: absolute; width: 1px; height: 1px;
+			clip-path: inset(50%); overflow: hidden;
+		}
+		.code-segments label {
+			margin: 0; padding: .3rem .65rem; border-radius: 4px;
+			color: var(--text-muted); cursor: pointer; font-weight: 600;
+		}
+		.code-segments input:checked + label {
+			background: var(--surface); color: var(--text);
+			box-shadow: 0 0 0 1px var(--border);
+		}
+		.code-segments input:focus-visible + label {
+			outline: 2px solid #3b82f6; outline-offset: 1px;
+		}
+		#filterCode { min-height: 6rem; height: 40vh; resize: none; }
+		#codeStatus { font-size: .75rem; color: var(--text-muted); }
 		#pathSearch {
 			width: 100%; border: 1.5px solid var(--border); border-radius: 6px;
 			padding: .4rem .55rem; font-size: .8rem; color: var(--text); background: var(--surface-in);
@@ -431,7 +469,11 @@
 			font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 		}
 		#pathList li .path-text { word-break: break-all; }
+		#pathList .path-actions {
+			display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem;
+		}
 		#pathList li .header-btn { flex-shrink: 0; }
+		#pathList li .header-btn:disabled { opacity: .55; cursor: default; }
 		#pathList li:hover { background: var(--surface-alt); }
 		.char-count.reduced { color: #16a34a; }
 		.char-count.grown   { color: #d97706; }
@@ -476,6 +518,9 @@
 			box-shadow: 0 4px 16px var(--shadow-sm), 0 1px 4px var(--shadow-lg);
 			padding: .25rem 0;
 			min-width: 190px;
+			max-width: 100vw;
+			max-height: 100vh;
+			overflow-y: auto;
 			display: none;
 		}
 		#inputCtxMenu.visible, #outputCtxMenu.visible { display: block; }
@@ -488,6 +533,17 @@
 			text-align: left; font-family: inherit;
 		}
 		.ctx-item:hover { background: var(--surface-alt); }
+		.ctx-item:disabled { color: var(--text-muted); cursor: default; opacity: .6; }
+		.ctx-item:disabled:hover { background: none; }
+		.ctx-path {
+			padding: .4rem .85rem;
+			max-width: min(360px, 90vw);
+			font: .75rem "SFMono-Regular", Consolas, monospace;
+			color: var(--text-muted);
+			overflow-wrap: anywhere;
+			max-height: 6rem;
+			overflow: auto;
+		}
 		.ctx-item svg { flex-shrink: 0; color: var(--text-muted); }
 		.ctx-item.danger     { color: #ef4444; }
 		.ctx-item.danger svg { color: #ef4444; }
@@ -757,7 +813,10 @@
 		</div>
 
 		<div class="impl-info">
-			<div class="impl-label">Implementation</div>
+			<div class="impl-label">
+				<span>Implementation</span>
+				<button type="button" id="getCodeBtn" class="header-btn" aria-haspopup="dialog">Get code</button>
+			</div>
 			<div id="filterImpl" class="impl-name">—</div>
 		</div>
 
@@ -818,7 +877,7 @@
 					<div class="code-sizer" id="outputSizer" aria-hidden="true"></div>
 					<pre id="outputHighlight" class="code-highlight" aria-hidden="true"></pre>
 					<textarea id="outputJson" class="code-input" readonly spellcheck="false"
-						placeholder='Output appears here…'></textarea>
+						placeholder='Output appears here… Right-click a field or value to add a path filter.'></textarea>
 				</div>
 			</div>
 			<div id="status" class="status-footer"></div>
@@ -832,6 +891,17 @@
 
 <!-- Right-click context menu for the input panel -->
 <div id="inputCtxMenu" role="menu" aria-label="Input options">
+	<div id="ctxInputFilterStatus" class="ctx-path" hidden>Fix invalid JSON to add field filters.</div>
+	<div id="ctxInputPathActions" hidden>
+		<div id="ctxInputPath" class="ctx-path"></div>
+		<button class="ctx-item" id="ctxInputAnonymize" role="menuitem">Anonymize full path</button>
+		<button class="ctx-item" id="ctxInputPrune" role="menuitem">Prune full path</button>
+		<div class="ctx-divider" role="separator"></div>
+		<div id="ctxInputKey" class="ctx-path"></div>
+		<button class="ctx-item" id="ctxInputAnonymizeKey" role="menuitem">Anonymize field name (any depth)</button>
+		<button class="ctx-item" id="ctxInputPruneKey" role="menuitem">Prune field name (any depth)</button>
+		<div class="ctx-divider" role="separator"></div>
+	</div>
 	<button class="ctx-item" id="ctxLoadFile" role="menuitem">
 		<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
 			<path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
@@ -859,6 +929,17 @@
 
 <!-- Right-click context menu for the output panel -->
 <div id="outputCtxMenu" role="menu" aria-label="Output options">
+	<div id="ctxOutputFilterStatus" class="ctx-path" hidden>Fix invalid JSON to add field filters.</div>
+	<div id="ctxOutputPathActions" hidden>
+		<div id="ctxOutputPath" class="ctx-path"></div>
+		<button class="ctx-item" id="ctxOutputAnonymize" role="menuitem">Anonymize full path</button>
+		<button class="ctx-item" id="ctxOutputPrune" role="menuitem">Prune full path</button>
+		<div class="ctx-divider" role="separator"></div>
+		<div id="ctxOutputKey" class="ctx-path"></div>
+		<button class="ctx-item" id="ctxOutputAnonymizeKey" role="menuitem">Anonymize field name (any depth)</button>
+		<button class="ctx-item" id="ctxOutputPruneKey" role="menuitem">Prune field name (any depth)</button>
+		<div class="ctx-divider" role="separator"></div>
+	</div>
 	<button class="ctx-item" id="ctxOutputCopy" role="menuitem">
 		<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
 			<path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/>
@@ -907,6 +988,36 @@
 		</div>
 	</div>
 </div>
+
+<dialog id="codeDialog" aria-labelledby="codeDialogTitle">
+	<h3 id="codeDialogTitle">Filter builder code</h3>
+	<div class="code-options">
+		<fieldset class="code-choice">
+			<legend>Language</legend>
+			<div class="code-segments">
+				<input type="radio" name="codeLanguage" id="codeJava" value="java" checked autofocus>
+				<label for="codeJava">Java</label>
+				<input type="radio" name="codeLanguage" id="codeKotlin" value="kotlin">
+				<label for="codeKotlin">Kotlin</label>
+			</div>
+		</fieldset>
+		<fieldset class="code-choice">
+			<legend>Builder</legend>
+			<div class="code-segments">
+				<input type="radio" name="codeBuilder" id="codeCore" value="core" checked>
+				<label for="codeCore">Core</label>
+				<input type="radio" name="codeBuilder" id="codeJackson" value="jackson">
+				<label for="codeJackson">Jackson</label>
+			</div>
+		</fieldset>
+	</div>
+	<textarea id="filterCode" aria-label="Generated filter code" readonly wrap="off" spellcheck="false"></textarea>
+	<div id="codeStatus" role="status"></div>
+	<form method="dialog" class="url-dialog-actions">
+		<button class="btn-secondary">Close</button>
+		<button type="button" class="btn-primary" id="copyCodeBtn">Copy code</button>
+	</form>
+</dialog>
 
 <!-- JSONPath syntax tooltip (global, positioned by JS) -->
 <div id="jsonpathTooltip" role="tooltip" aria-hidden="true">
