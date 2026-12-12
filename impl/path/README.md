@@ -49,9 +49,13 @@ JsonFilter responseFilter = requestResponseJsonFilter.getResponseFilter(path, fa
 where `false` asks for a non-validating (core) filter, for a body which is known to be valid JSON, such as one the service wrote itself.
 
 ## Whitespace
-The whitespace strategy (`WhitespaceStrategy`) of the requests or the responses:
+The whitespace strategy (`WhitespaceStrategy`) of the requests or the responses says when to remove whitespace:
 
- * `NEVER`: keep the whitespace (the default for responses).
- * `ALWAYS`: remove the whitespace.
- * `ON_DEMAND`: remove the whitespace only from a body over the max size, so that more of it fits (the default for requests). A body
-   within the max size keeps its whitespace, linebreaks included; without a max size, the same as `NEVER`.
+ * `NEVER`: do not remove whitespace (the default for responses).
+ * `ALWAYS`: remove whitespace.
+ * `ON_DEMAND`: remove whitespace only from a body over the max size, so that more of it fits (the default for requests); without a
+   max size, the same as `NEVER`.
+
+When whitespace is not to be removed, the non-validating (core) filters keep it, and so do the validating (Jackson) filters which only
+validate: no anonymize, prune or max string length, and a body within the max size. The other validating filters write the body with
+Jackson's generator, which removes whitespace whatever the strategy.
