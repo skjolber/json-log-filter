@@ -1,0 +1,29 @@
+The inputs in CoreFuzzTestInputs/check (a 24 byte header with the configuration, then the document, see CoreFuzzTarget.decode),
+which CoreFuzzTest runs in the build: each must pass. This file is not in that directory, as Jazzer runs every file there. Print what
+an input is, and which rules it passes by, with (from the repository root)
+
+  support/fuzz/run-fuzz.sh replay <file>
+
+Jazzer writes a finding there; keep it once it is fixed or explained, minimized (run-fuzz.sh minimize <file>), under a name which
+says what it is, and describe it here.
+
+jackson-escaped-count.input
+    The string " + 1": the count of a truncated string is masked only after the truncate message at the end of a string
+    token, not wherever " + " and digits follow each other (as JsonNormalizer does), which Jackson's output had and the core
+    output, with the escape, had not.
+jackson-unpaired-surrogate.input
+    The escapes \uDf3D\uDE00, two low surrogates: Jackson writes them as replacement characters, so the Jackson check does
+    not run for documents with unpaired surrogates.
+invalid-utf8-at-offset.input
+    A string of 0x9B bytes, continuation bytes without a first byte, at offset 4 with max string length 12: the cut went back
+    to before the range, and byte[] threw (fixed in #348).
+invalid-unicode-escape.input
+    {",n\uD8D\u"\"00e"} with max string length 0: the cut of the first string went back to the \u without hex digits
+    before it, and the filters threw (fixed in #345).
+max-size-last-string-truncated.input
+    With max size, the last string which fits was not truncated to the max string length (fixed in #346).
+max-string-length-zero-hex.input
+    "asd" with max string length 0: a cut at the first character, a hex digit, read before the string (fixed in #345).
+nul-byte-parser.input, nul-in-string.input
+    3<NUL> and <NUL>[<NUL>"<NUL>"<NUL>]: Jackson's byte parser reads them, its char parser does not, and JSON does not allow NUL
+    outside strings, or unescaped within them. A document is valid only if both parsers read the same tokens.

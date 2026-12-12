@@ -401,6 +401,7 @@
 		<module>impl/core</module>
 		<module>frameworks/jackson</module>
 		<module>impl/path</module>
+		<module>support/fuzz</module>
 		<module>benchmark/jmh</module>
 	</modules>
 

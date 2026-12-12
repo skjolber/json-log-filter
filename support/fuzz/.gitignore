@@ -1,0 +1,2 @@
+# Jazzer keeps the inputs it finds interesting here, between runs (CoreFuzzTest)
+.cifuzz-corpus/

@@ -1,0 +1,36 @@
+The inputs in PathFuzzTestInputs/check (the same format as for CoreFuzzTarget: a 24 byte header, then the document;
+PathFuzzTarget.decode reads the path configuration from the header bytes which CoreFuzzTarget.decode does not), which PathFuzzTest runs
+in the build: each must pass. This file is not in that directory, as Jazzer runs every file there. Print what an input is, and which
+rules it passes by, with (from the repository root)
+
+  TARGET=path support/fuzz/run-fuzz.sh replay <file>
+
+Jazzer writes a finding there; keep it once it is fixed or explained, minimized (TARGET=path run-fuzz.sh minimize <file>), under a
+name which says what it is, and describe it here.
+
+The validating filters are the Jackson filters. Fixed findings:
+
+jackson-truncated-unpaired-surrogate.input
+    [{"":null,"":null,"":"\uDE00\"[\\a"},false] with max string length 1 and the truncate message …+: the kept part of the
+    truncated string is an unpaired surrogate, which the Jackson filters wrote as a raw value, and the UTF-8 generator rejected
+    (fixed in #350).
+
+These inputs show what the rules tolerate:
+
+validated-empty-document.input
+    An empty document: accepted, with an empty output (an empty body).
+validated-max-size-invalid-tail.input
+    [1,2,3,4,5,6,7,8,9,x with max size 6: accepted, as a validating filter with max size reads the document only up to the max size.
+validated-nul.input
+    <NUL>[<NUL>"<NUL>"<NUL>]: Jackson's byte parser accepts it (its char parser does not, and JSON does not allow NUL there), and
+    the filter passes the document through as it is.
+validated-overlong-utf8.input, validated-invalid-utf8-kept.input
+    ["<C0 AF>"], an overlong encoding of /: Jackson's byte parser accepts it. With max string length the filter writes the string
+    with a generator, in valid UTF-8; without, it passes the document through as it is: not valid UTF-8.
+
+And one for the non-validating (core) filters:
+
+core-reads-beyond-document.input
+    {"a":"b"x"} followed by a quote, with remove whitespace: the third quote starts a string, which the core filter reads to the
+    quote after the document, and copies into the output; whether that fails depends on the size of the output buffer. The core
+    filters are for trusted (valid) JSON, so the configuration check gives both filters the same output buffer.

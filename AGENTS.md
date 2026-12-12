@@ -14,6 +14,7 @@ frameworks/
   jackson/            Jackson-based filters (untrusted / externally sourced JSON)
 support/
   test/               Shared test utilities used by all modules
+  fuzz/               Differential fuzzing of the core filters and the path module (random inputs and Jazzer)
 benchmark/
   jmh/                JMH micro-benchmarks
 ```
@@ -45,6 +46,7 @@ api  →  base  →  core  ─┐
                 jackson  ├→  path
                          └→  jmh
 support/test  (test-scoped by core, jackson, path)
+support/fuzz  (tests only: core and jackson against each other, and path)
 ```
 
 ## Key entry points
