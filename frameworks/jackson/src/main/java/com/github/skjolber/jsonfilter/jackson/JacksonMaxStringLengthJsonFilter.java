@@ -23,7 +23,7 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 		int keepLength = getTruncatedLength(textCharacters, textOffset, textLength, maxStringLength, truncateStringValue);
 		if(keepLength != -1) {
 			builder.append('"');
-			quoteAsString(textCharacters, textOffset, textOffset + keepLength, builder);
+			quoteKept(textCharacters, textOffset, textOffset + keepLength, builder, JacksonOutputSize.isUtf8(generator));
 			builder.append(truncateStringValue);
 			builder.append(textLength - keepLength);
 			builder.append('"');
@@ -33,6 +33,41 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 		} else {
 			generator.writeString(textCharacters, textOffset, textLength);
 		}
+	}
+
+	/**
+	 * Quote the characters which a truncated value keeps, for a raw value, as the generator writes a string. For UTF-8 output, an
+	 * unpaired surrogate (which an escape in the input can give) is escaped, as the UTF-8 generator rejects it in a raw value; a
+	 * surrogate pair is kept as it is. For characters, an unpaired surrogate is kept as it is, as the character generator does: so the
+	 * output is never longer than the input, which the max size filters rely on (an unpaired surrogate can be a single character in
+	 * a char[] input, but not in a byte[] input, which the UTF-8 output is for).
+	 *
+	 * @param chars characters
+	 * @param offset start offset
+	 * @param limit end offset
+	 * @param builder output
+	 * @param utf8 true if the output is UTF-8 bytes, false if characters
+	 */
+
+	static void quoteKept(char[] chars, int offset, int limit, StringBuilder builder, boolean utf8) {
+		if(!utf8) {
+			quoteAsString(chars, offset, limit, builder);
+			return;
+		}
+		int start = offset;
+		for(int i = offset; i < limit; i++) {
+			char c = chars[i];
+			if(Character.isSurrogate(c)) {
+				if(Character.isHighSurrogate(c) && i + 1 < limit && Character.isLowSurrogate(chars[i + 1])) {
+					i++;
+					continue;
+				}
+				quoteAsString(chars, start, i, builder);
+				builder.append('\\').append('u').append(HC[c >> 12]).append(HC[(c >> 8) & 0xF]).append(HC[(c >> 4) & 0xF]).append(HC[c & 0xF]);
+				start = i + 1;
+			}
+		}
+		quoteAsString(chars, start, limit, builder);
 	}
 
 	/**
