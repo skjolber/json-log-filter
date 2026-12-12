@@ -10,7 +10,7 @@
 	<artifactId>fuzz</artifactId>
 	<packaging>jar</packaging>
 	<name>fuzz</name>
-	<description>Differential fuzzing of the core filters, with random inputs and Jazzer (test code only, not published)</description>
+	<description>Differential fuzzing of the core filters and the path module, with random inputs and Jazzer (test code only, not published)</description>
 
 	<properties>
 		<jazzer.version>0.30.0</jazzer.version>
@@ -49,6 +49,11 @@
 		<dependency>
 			<groupId>com.github.skjolber.json-log-filter</groupId>
 			<artifactId>jackson</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.github.skjolber.json-log-filter</groupId>
+			<artifactId>path</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>

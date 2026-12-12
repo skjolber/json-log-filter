@@ -477,7 +477,7 @@ public class CoreFuzzTarget {
 		return new Finding(check, filterClass, description);
 	}
 
-	private static String at(Throwable e) {
+	static String at(Throwable e) {
 		StackTraceElement[] trace = e.getStackTrace();
 		return trace.length == 0 ? "" : " at " + trace[0];
 	}
@@ -487,15 +487,20 @@ public class CoreFuzzTarget {
 	 * byte[] and char[] input count characters differently, as does Jackson.
 	 */
 	static List<String> maskedTokens(byte[] json, Case c) {
+		return maskedTokens(json, c.truncateMessage);
+	}
+
+	/** @param truncateMessage the truncate message as it is in the tokens: decoded */
+	static List<String> maskedTokens(byte[] json, String truncateMessage) {
 		List<String> tokens = MaxSizeRules.tokens(json);
 		if(tokens == null) {
 			return null;
 		}
-		Pattern count = Pattern.compile(Pattern.quote(c.truncateMessage) + "[0-9]+$");
+		Pattern count = Pattern.compile(Pattern.quote(truncateMessage) + "[0-9]+$");
 		List<String> masked = new ArrayList<>(tokens.size());
 		for(String token : tokens) {
 			if(token.startsWith("VALUE_STRING ")) {
-				token = count.matcher(token).replaceFirst(Matcher.quoteReplacement(c.truncateMessage) + "XX");
+				token = count.matcher(token).replaceFirst(Matcher.quoteReplacement(truncateMessage) + "XX");
 			}
 			masked.add(token);
 		}

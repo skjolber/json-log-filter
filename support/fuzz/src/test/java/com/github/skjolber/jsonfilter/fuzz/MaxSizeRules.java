@@ -24,6 +24,11 @@ public class MaxSizeRules extends MaxSizeJsonFilterAssertion {
 		return getMaxSizeFailure(output, maxSize, getLeadingWhitespace(input) + 2, expected, complete);
 	}
 
+	/** @return the size below which the output with max size may be empty: the leading whitespace and the smallest value */
+	public static int minimumSize(byte[] input) {
+		return getLeadingWhitespace(input) + 2;
+	}
+
 	/** @return the tokens (type and text), or null if not a single JSON value */
 	public static List<String> tokens(byte[] json) {
 		return getTokens(json);

@@ -18,12 +18,66 @@ import com.github.skjolber.jsonfilter.core.pp.Indent;
 import com.github.skjolber.jsonfilter.core.pp.PrettyPrintingJsonFilter;
 
 /**
- * Inputs for {@link CoreFuzzTarget}: the seed corpus for Jazzer ({@link CoreFuzzTest}), and a fuzzer without Jazzer, which mutates the test
- * documents at random with JSON-aware mutations (no coverage guidance, {@link CoreFuzzRandomTest}). Findings are grouped by signature (check
- * and filter class), and the run goes on after them. Also replay and minimize of findings ({@link CoreFuzzTriageTest}).
+ * Inputs for {@link CoreFuzzTarget} and {@link PathFuzzTarget}, which read the same inputs: the seed corpus for Jazzer ({@link CoreFuzzTest},
+ * {@link PathFuzzTest}), and a fuzzer without Jazzer, which mutates the test documents at random with JSON-aware mutations (no coverage
+ * guidance, {@link CoreFuzzRandomTest}, {@link PathFuzzRandomTest}). Findings are grouped by signature (check and filter class), and the run
+ * goes on after them. Also replay and minimize of findings ({@link FuzzTriageTest}).
  */
 
 public class CoreFuzzInputs {
+
+	/** A fuzz target: its checks, a description of an input, and its statistics. */
+	public interface Target {
+		CoreFuzzTarget.Finding check(byte[] data);
+
+		Object decode(byte[] data);
+
+		CoreFuzzTarget.Statistics statistics();
+	}
+
+	public static final Target CORE = new Target() {
+		@Override
+		public CoreFuzzTarget.Finding check(byte[] data) {
+			return CoreFuzzTarget.check(data);
+		}
+
+		@Override
+		public Object decode(byte[] data) {
+			return CoreFuzzTarget.decode(data);
+		}
+
+		@Override
+		public CoreFuzzTarget.Statistics statistics() {
+			return CoreFuzzTarget.STATISTICS;
+		}
+
+		@Override
+		public String toString() {
+			return "core";
+		}
+	};
+
+	public static final Target PATH = new Target() {
+		@Override
+		public CoreFuzzTarget.Finding check(byte[] data) {
+			return PathFuzzTarget.check(data);
+		}
+
+		@Override
+		public Object decode(byte[] data) {
+			return PathFuzzTarget.decode(data);
+		}
+
+		@Override
+		public CoreFuzzTarget.Statistics statistics() {
+			return PathFuzzTarget.STATISTICS;
+		}
+
+		@Override
+		public String toString() {
+			return "path";
+		}
+	};
 
 	private static final Path SUPPORT_JSON = Paths.get("../test/src/main/resources");
 	private static final Path BENCHMARK_JSON = Paths.get("../../benchmark/jmh/src/test/resources/benchmark");
@@ -323,6 +377,28 @@ public class CoreFuzzInputs {
 		}
 	}
 
+	/**
+	 * When fuzzing with Jazzer (JAZZER_FUZZ set) and the corpus of a fuzz test is empty, seed it with {@link #seeds(Path)}: libFuzzer starts
+	 * from their coverage, and makes inputs up to the length of the longest.
+	 *
+	 * @param fuzzTest the class of the fuzz test, whose method is named check
+	 */
+	static void seedCorpus(Class<?> fuzzTest) throws IOException {
+		String fuzz = System.getenv("JAZZER_FUZZ");
+		if(fuzz == null || fuzz.isEmpty()) {
+			return;
+		}
+		Path corpus = Paths.get(".cifuzz-corpus", fuzzTest.getName(), "check");
+		if(Files.isDirectory(corpus)) {
+			try (Stream<Path> files = Files.list(corpus)) {
+				if(files.findAny().isPresent()) {
+					return;
+				}
+			}
+		}
+		seeds(corpus);
+	}
+
 	/** The test documents up to 32 KB (also pretty-printed), generated and structured documents, each with a random header. */
 	static void seeds(Path directory) throws IOException {
 		Files.createDirectories(directory);
@@ -357,14 +433,14 @@ public class CoreFuzzInputs {
 	 * @param mutate true for mutated inputs, false for the test documents as they are, with random configurations (the baseline)
 	 * @return the number of signatures found
 	 */
-	static int run(boolean mutate, long seconds, long seed, Path findings) throws IOException {
+	static int run(Target target, boolean mutate, long seconds, long seed, Path findings) throws IOException {
 		List<byte[]> corpus = corpus(64 * 1024);
 		CoreFuzzInputs inputs = new CoreFuzzInputs(corpus);
 		Random r = new Random(seed);
-		System.out.println((mutate ? "Random inputs" : "Baseline: the test documents with random configurations") + " for " + seconds + " s with seed " + seed + ", "
-				+ corpus.size() + " documents");
+		System.out.println("Target " + target + ": " + (mutate ? "random inputs" : "baseline, the test documents with random configurations") + " for " + seconds
+				+ " s with seed " + seed + ", " + corpus.size() + " documents");
 		Files.createDirectories(findings);
-		watchdog(findings);
+		watchdog(target, findings);
 
 		Map<String, Integer> signatures = new LinkedHashMap<>();
 		long start = System.currentTimeMillis();
@@ -376,7 +452,7 @@ public class CoreFuzzInputs {
 			String signature;
 			String description;
 			try {
-				CoreFuzzTarget.Finding finding = CoreFuzzTarget.check(data);
+				CoreFuzzTarget.Finding finding = target.check(data);
 				signature = finding == null ? null : finding.signature;
 				description = finding == null ? null : finding.toString();
 			} catch(Throwable e) {
@@ -389,20 +465,21 @@ public class CoreFuzzInputs {
 				if(count <= SAVED_PER_SIGNATURE) {
 					Path file = findings.resolve(signature.replaceAll("[^A-Za-z0-9-]+", "_") + "-" + count);
 					Files.write(file, data);
-					Files.writeString(findings.resolve(file.getFileName() + ".txt"), description + "\n\n" + CoreFuzzTarget.decode(data) + "\n");
+					// an input can have an unpaired surrogate, which writeString does not take
+					Files.write(findings.resolve(file.getFileName() + ".txt"), (description + "\n\n" + target.decode(data) + "\n").getBytes(StandardCharsets.UTF_8));
 					if(count == 1) {
-						System.out.println("FINDING " + signature + " after " + (System.currentTimeMillis() - start) + " ms, " + CoreFuzzTarget.STATISTICS.inputs
+						System.out.println("FINDING " + signature + " after " + (System.currentTimeMillis() - start) + " ms, " + target.statistics().inputs
 								+ " inputs: " + file + "\n  " + description.lines().limit(6).reduce((a, b) -> a + "\n  " + b).orElse(""));
 					}
 				}
 			}
 			if(System.currentTimeMillis() >= nextReport) {
-				System.out.println(((System.currentTimeMillis() - start) / 1000) + " s: " + CoreFuzzTarget.STATISTICS.inputs + " inputs, findings " + signatures);
+				System.out.println(((System.currentTimeMillis() - start) / 1000) + " s: " + target.statistics().inputs + " inputs, findings " + signatures);
 				nextReport += 60_000;
 			}
 		}
 		current = null;
-		System.out.println("Done: " + CoreFuzzTarget.STATISTICS);
+		System.out.println("Done: " + target.statistics());
 		System.out.println("Findings by signature: " + (signatures.isEmpty() ? "none" : ""));
 		signatures.forEach((k, v) -> System.out.println("  " + v + "  " + k));
 		return signatures.size();
@@ -412,7 +489,7 @@ public class CoreFuzzInputs {
 	 * A Java loop which does not end still reaches safepoints, so a thread can save the input and stop the JVM (the forked JVM of the
 	 * test, which fails the build).
 	 */
-	private static void watchdog(Path findings) {
+	private static void watchdog(Target target, Path findings) {
 		Thread thread = new Thread(() -> {
 			long last = -1;
 			long lastChange = System.currentTimeMillis();
@@ -430,7 +507,7 @@ public class CoreFuzzInputs {
 					try {
 						Path file = findings.resolve("hang-" + now);
 						Files.write(file, current);
-						System.out.println("FINDING hang: no input finished for 60 s, saved to " + file + "\n" + CoreFuzzTarget.decode(current));
+						System.out.println("FINDING hang: no input finished for 60 s, saved to " + file + "\n" + target.decode(current));
 					} catch(IOException e) {
 						e.printStackTrace();
 					}
@@ -447,9 +524,9 @@ public class CoreFuzzInputs {
 	 *
 	 * @return false if the input has no finding to keep
 	 */
-	static boolean minimize(Path input, Path output, long seconds) throws IOException {
+	static boolean minimize(Target target, Path input, Path output, long seconds) throws IOException {
 		byte[] data = Files.readAllBytes(input);
-		CoreFuzzTarget.Finding finding = CoreFuzzTarget.check(data);
+		CoreFuzzTarget.Finding finding = target.check(data);
 		if(finding == null) {
 			System.out.println(input + ": no finding");
 			return false;
@@ -463,7 +540,7 @@ public class CoreFuzzInputs {
 				byte[] candidate = new byte[data.length - chunk];
 				System.arraycopy(data, 0, candidate, 0, start);
 				System.arraycopy(data, start + chunk, candidate, start, data.length - start - chunk);
-				CoreFuzzTarget.Finding f = CoreFuzzTarget.check(candidate);
+				CoreFuzzTarget.Finding f = target.check(candidate);
 				if(f != null && f.signature.equals(signature)) {
 					data = candidate;
 					removed = true;
@@ -477,7 +554,7 @@ public class CoreFuzzInputs {
 			}
 		}
 		Files.write(output, data);
-		Files.writeString(output.resolveSibling(output.getFileName() + ".txt"), CoreFuzzTarget.check(data) + "\n\n" + CoreFuzzTarget.decode(data) + "\n");
+		Files.write(output.resolveSibling(output.getFileName() + ".txt"), (target.check(data) + "\n\n" + target.decode(data) + "\n").getBytes(StandardCharsets.UTF_8));
 		System.out.println(signature + ": " + output + " (" + data.length + " bytes)");
 		return true;
 	}
@@ -487,11 +564,11 @@ public class CoreFuzzInputs {
 	 *
 	 * @return true if the input has no finding
 	 */
-	static boolean replay(Path input) throws IOException {
-		Map<String, Long> before = new TreeMap<>(CoreFuzzTarget.STATISTICS.tolerated);
-		CoreFuzzTarget.Finding finding = CoreFuzzTarget.check(Files.readAllBytes(input));
+	static boolean replay(Target target, Path input) throws IOException {
+		Map<String, Long> before = new TreeMap<>(target.statistics().tolerated);
+		CoreFuzzTarget.Finding finding = target.check(Files.readAllBytes(input));
 		List<String> rules = new ArrayList<>();
-		CoreFuzzTarget.STATISTICS.tolerated.forEach((rule, count) -> {
+		target.statistics().tolerated.forEach((rule, count) -> {
 			if(!count.equals(before.get(rule))) {
 				rules.add(rule);
 			}

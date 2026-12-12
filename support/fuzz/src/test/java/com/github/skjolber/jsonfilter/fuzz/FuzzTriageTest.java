@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
- * Tools for a finding of {@link CoreFuzzTest} or {@link CoreFuzzRandomTest}, run only when asked for (paths relative to support/fuzz):
+ * Tools for a finding of a fuzz target, run only when asked for, for the core target or, with {@code -Dfuzz.target=path}, the path target
+ * (paths relative to support/fuzz):
  * <ul>
  * <li>{@code -Dfuzz.replay=files or directories, comma separated}: print the signature of each input, or ok and the rules it passed by;
  * fails if one has a finding.</li>
@@ -24,7 +25,16 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * </ul>
  */
 
-public class CoreFuzzTriageTest {
+public class FuzzTriageTest {
+
+	private static CoreFuzzInputs.Target target() {
+		String target = System.getProperty("fuzz.target", "core");
+		switch(target) {
+		case "core": return CoreFuzzInputs.CORE;
+		case "path": return CoreFuzzInputs.PATH;
+		default: throw new IllegalArgumentException("Expected fuzz.target core or path, not " + target);
+		}
+	}
 
 	@Test
 	@EnabledIfSystemProperty(named = "fuzz.replay", matches = ".+")
@@ -42,7 +52,7 @@ public class CoreFuzzTriageTest {
 		}
 		int failed = 0;
 		for(Path input : inputs) {
-			if(!CoreFuzzInputs.replay(input)) {
+			if(!CoreFuzzInputs.replay(target(), input)) {
 				failed++;
 			}
 		}
@@ -53,7 +63,7 @@ public class CoreFuzzTriageTest {
 	@EnabledIfSystemProperty(named = "fuzz.minimize", matches = ".+")
 	public void minimize() throws IOException {
 		Path input = Paths.get(System.getProperty("fuzz.minimize"));
-		assertTrue(CoreFuzzInputs.minimize(input, input.resolveSibling(input.getFileName() + ".min"), Long.getLong("fuzz.minimize.duration", 120)),
+		assertTrue(CoreFuzzInputs.minimize(target(), input, input.resolveSibling(input.getFileName() + ".min"), Long.getLong("fuzz.minimize.duration", 120)),
 				input + " has no finding");
 	}
 }

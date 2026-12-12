@@ -1,10 +1,6 @@
 package com.github.skjolber.jsonfilter.fuzz;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -27,26 +23,9 @@ import com.code_intelligence.jazzer.junit.FuzzTest;
 
 public class CoreFuzzTest {
 
-	/**
-	 * When fuzzing with an empty corpus, seed it with the test documents: libFuzzer starts from their coverage, and makes inputs up to the
-	 * length of the longest.
-	 */
-
 	@BeforeAll
 	public static void seedCorpus() throws IOException {
-		String fuzz = System.getenv("JAZZER_FUZZ");
-		if(fuzz == null || fuzz.isEmpty()) {
-			return;
-		}
-		Path corpus = Paths.get(".cifuzz-corpus", CoreFuzzTest.class.getName(), "check");
-		if(Files.isDirectory(corpus)) {
-			try (Stream<Path> files = Files.list(corpus)) {
-				if(files.findAny().isPresent()) {
-					return;
-				}
-			}
-		}
-		CoreFuzzInputs.seeds(corpus);
+		CoreFuzzInputs.seedCorpus(CoreFuzzTest.class);
 	}
 
 	@AfterAll
