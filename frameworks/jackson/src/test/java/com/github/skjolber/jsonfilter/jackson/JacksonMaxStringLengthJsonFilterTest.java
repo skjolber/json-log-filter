@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.core.json.JsonFactory;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 
@@ -137,6 +138,46 @@ public class JacksonMaxStringLengthJsonFilterTest extends AbstractDefaultJackson
 		// keep as is, as the truncate message and digits would not make the value shorter
 		text = "xxabcdefghijkxx".toCharArray();
 		assertEquals(-1, JacksonMaxStringLengthJsonFilter.getTruncatedLength(text, 2, 11, 5, truncate));
+	}
+
+	@Test
+	public void testWriteMaxStringLengthEscapesUnpairedSurrogateInBytes() throws IOException {
+		ByteArrayOutputStream output = new ByteArrayOutputStream();
+		try (JsonGenerator generator = new JsonFactory().createGenerator(output)) {
+			writeMaxStringLength(UNPAIRED_SURROGATES, generator);
+		}
+		assertEquals(UNPAIRED_SURROGATES_TRUNCATED, output.toString(StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void testWriteMaxStringLengthKeepsUnpairedSurrogateInChars() throws IOException {
+		StringBuilder output = new StringBuilder();
+		try (JsonGenerator generator = new JsonFactory().createGenerator(new StringBuilderWriter(output))) {
+			writeMaxStringLength(UNPAIRED_SURROGATES, generator);
+		}
+		// as the character generator writes a string, and not longer than the input, which the max size filters rely on
+		assertEquals(UNPAIRED_SURROGATES_TRUNCATED_CHARS, output.toString());
+	}
+
+	/** an escaped unpaired high and low surrogate, and an escaped surrogate pair, each in a value which is truncated after it */
+	private static final String UNPAIRED_SURROGATES = "[\"ab\\uD83Dcdefghijklmnopqrstuvwxyz\",\"ab\\uDE00cdefghijklmnopqrstuvwxyz\",\"ab\\uD83D\\uDE00cdefghijklmnopqrstuvwxyz\"]";
+	/** for UTF-8, the unpaired surrogates stay escaped, the pair is a character */
+	private static final String UNPAIRED_SURROGATES_TRUNCATED = "[\"ab\\uD83Dcd... + 22\",\"ab\\uDE00cd... + 22\",\"ab\uD83D\uDE00c... + 23\"]";
+	/** for characters, all are characters */
+	private static final String UNPAIRED_SURROGATES_TRUNCATED_CHARS = "[\"ab\uD83Dcd... + 22\",\"ab\uDE00cd... + 22\",\"ab\uD83D\uDE00c... + 23\"]";
+
+	private static void writeMaxStringLength(String json, JsonGenerator generator) throws IOException {
+		char[] chars = json.toCharArray();
+		StringBuilder builder = new StringBuilder();
+		try (JsonParser parser = new JsonFactory().createParser(chars, 0, chars.length)) {
+			while(parser.nextToken() != null) {
+				if(parser.currentToken() == JsonToken.VALUE_STRING) {
+					JacksonMaxStringLengthJsonFilter.writeMaxStringLength(parser, generator, builder, 5, "... + ".toCharArray());
+				} else {
+					JacksonEvents.copyCurrentEvent(parser, generator);
+				}
+			}
+		}
 	}
 
 	@Test

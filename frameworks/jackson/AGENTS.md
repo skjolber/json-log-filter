@@ -41,5 +41,5 @@ mvn test
 ## Notes
 
 - Jackson version is managed in the root `pom.xml` (`jackson.version` property).
-- Jackson validates JSON structure; invalid input returns `null` from `process()`.
+- Jackson validates JSON structure; invalid input returns `null` from `process()`. With a max size, filtering stops once the output is full: the rest of the document is not read, so not validated.
 - Significantly slower than `impl/core` — prefer `core` for trusted input.

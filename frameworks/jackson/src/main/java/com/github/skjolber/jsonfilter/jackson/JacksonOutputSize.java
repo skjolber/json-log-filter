@@ -155,7 +155,10 @@ final class JacksonOutputSize {
 
 	/**
 	 * Size of a string value or field name as written by the generator: quotes, escapes and,
-	 * for UTF-8 output, multi-byte characters.
+	 * for UTF-8 output, multi-byte characters. An unpaired surrogate (which an escape in the input
+	 * can give) is escaped by the UTF-8 generator, and written as it is by the character generator.
+	 * Also the size of the characters which a truncated value keeps, which
+	 * {@link JacksonMaxStringLengthJsonFilter#quoteKept} quotes the same way.
 	 *
 	 * @param chars characters
 	 * @param offset offset
@@ -168,17 +171,43 @@ final class JacksonOutputSize {
 		int size = length + 2;
 		int limit = offset + length;
 		for(int i = offset; i < limit; i++) {
-			size += getExtraSize(chars[i], utf8);
+			char c = chars[i];
+			if(Character.isSurrogate(c)) {
+				if(Character.isHighSurrogate(c) && i + 1 < limit && Character.isLowSurrogate(chars[i + 1])) {
+					size += getSurrogatePairExtraSize(utf8);
+					i++;
+				} else if(utf8) {
+					size += 5; // i.e. backslash, u and four hex digits
+				}
+			} else {
+				size += getExtraSize(c, utf8);
+			}
 		}
 		return size;
 	}
 
 	static int getQuotedSize(final String string, boolean utf8) {
 		int size = string.length() + 2;
-		for(int i = 0; i < string.length(); i++) {
-			size += getExtraSize(string.charAt(i), utf8);
+		int limit = string.length();
+		for(int i = 0; i < limit; i++) {
+			char c = string.charAt(i);
+			if(Character.isSurrogate(c)) {
+				if(Character.isHighSurrogate(c) && i + 1 < limit && Character.isLowSurrogate(string.charAt(i + 1))) {
+					size += getSurrogatePairExtraSize(utf8);
+					i++;
+				} else if(utf8) {
+					size += 5; // i.e. backslash, u and four hex digits
+				}
+			} else {
+				size += getExtraSize(c, utf8);
+			}
 		}
 		return size;
+	}
+
+	private static int getSurrogatePairExtraSize(boolean utf8) {
+		// 4 bytes for the two characters
+		return utf8 ? 2 : 0;
 	}
 
 	/**
@@ -219,8 +248,8 @@ final class JacksonOutputSize {
 			return 1;
 		}
 		if(utf8 && c >= 0x80) {
-			// 2 bytes up to 0x7FF, 3 bytes otherwise, and 4 bytes for a surrogate pair (2 chars)
-			return c < 0x800 || Character.isSurrogate(c) ? 1 : 2;
+			// 2 bytes up to 0x7FF, 3 bytes otherwise (surrogates are not passed here)
+			return c < 0x800 ? 1 : 2;
 		}
 		return 0;
 	}

@@ -3,6 +3,7 @@ package com.github.skjolber.jsonfilter.path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -266,8 +267,9 @@ public class RequestResponseJsonFilterFactoryTest {
 		
 		assertFalse(filter.isRemovingWhitespace());
 		
-		// TODO on-demand does not make sense if also the max size is set
+		// on demand (the default for requests) without a max size never removes whitespace, whatever the size
 		assertFalse(maxSizeFilter.isRemovingWhitespace());
+		assertSame(filter, requestResponseJsonFilter.getRequestFilter("/myPath", false, Integer.MAX_VALUE));
 
 	}
 

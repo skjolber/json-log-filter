@@ -32,7 +32,8 @@ public class JacksonOutputSizeTest {
 			"{\"t\":true,\"f\":false,\"n\":null,\"i\":-12,\"d\":1.5e10}",
 			"{\"k\":\"\\t\\b\\f\\n\\r\\u0001\\\"\\\\\"}", // escapes in value
 			"{\"\\t\\\"\\\\\":1}", // escapes in field name
-			"{\"æ\":\"ææ\",\"€\":\"€€\",\"😀\":\"😀\"}" // multi-byte UTF-8 characters
+			"{\"æ\":\"ææ\",\"€\":\"€€\",\"😀\":\"😀\"}", // multi-byte UTF-8 characters
+			"{\"\\uD83D\":\"a\\uDE00b\\uD83D\",\"\\uD83D\\uDE00\":\"\\uDE00\\uD83D\"}" // unpaired surrogates, and a pair, from escapes
 		};
 		for(String document : documents) {
 			assertAccurateSize(document, false);
@@ -122,7 +123,8 @@ public class JacksonOutputSizeTest {
 	@Test
 	public void testQuotedSize() throws IOException {
 		// quotes, escapes and, for UTF-8 output, multi-byte characters
-		String[] values = new String[] {"", "abc", "\"\\/", "\b\t\n\f\r", "\u0000\u0001\u001f", "æ", "€", "😀", "a\"æ\t€😀"};
+		String[] values = new String[] {"", "abc", "\"\\/", "\b\t\n\f\r", "\u0000\u0001\u001f", "æ", "€", "😀", "a\"æ\t€😀", "\uD83D", "\uDE00", "a\uDE00\uD83Db",
+				"\uD83D\uD83D\uDE00"}; // unpaired surrogates
 		for(String value : values) {
 			char[] chars = ("xx" + value + "xx").toCharArray();
 			for(boolean utf8 : new boolean[] {false, true}) {
@@ -178,6 +180,8 @@ public class JacksonOutputSizeTest {
 			"{\"k\":\"" + "\\t".repeat(20) + "\"}", // escapes in the kept part
 			"{\"k\":\"" + "æ".repeat(20) + "\"}", // multi-byte UTF-8 characters in the kept part
 			"{\"k\":\"abcd\uD83D\uDE00fghijklmnopqrstu\"}", // surrogate pair at the cut
+			"[\"\\uD83Dabcdefghijklmnopqrst\"]", // unpaired surrogate in the kept part, escaped for UTF-8 only
+			"{\"k\":\"abcd\\uD83Dfghijklmnopqrstu\"}", // unpaired surrogate at the end of the kept part
 			"{\"k\":\"æææææææ\"}" // not truncated, as the truncate message is longer than the removed part
 		};
 		for(String document : documents) {

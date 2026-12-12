@@ -66,25 +66,12 @@ public class RequestResponseJsonFilterFactory {
 				}
 
 				if(maxSize == -1) {
-					if(whitespaceStrategy == WhitespaceStrategy.NEVER) {
+					if(whitespaceStrategy == WhitespaceStrategy.NEVER || whitespaceStrategy == WhitespaceStrategy.ON_DEMAND) {
+						// on demand removes whitespace only over the max size: without a max size, never
 						JsonFilter validatingFilter = jacksonJsonFilterFactory.newJsonFilter();
 						JsonFilter nonvalidatingFilter = nonvalidating.newJsonFilter();
 	
 						JsonFilterPathMatcher m = jsonFilterPathMatcherFactory.createMatcher(matcher, validatingFilter, null, nonvalidatingFilter, null, Integer.MAX_VALUE);
-						requestFilters.add(m);
-					} else if(whitespaceStrategy == WhitespaceStrategy.ON_DEMAND) {
-						// TODO this option does not make sense if also the max size is set
-						JsonFilter validatingFilter = jacksonJsonFilterFactory.newJsonFilter();
-						JsonFilter nonvalidatingFilter = nonvalidating.newJsonFilter();
-						
-						jacksonJsonFilterFactory.setRemoveWhitespace(true);
-						nonvalidating.setRemoveWhitespace(true);
-
-						JsonFilter validatingRemoveWhitespaceFilter = jacksonJsonFilterFactory.newJsonFilter();
-						JsonFilter nonvalidatingRemoveWhitespaceFilter = nonvalidating.newJsonFilter();
-						
-						JsonFilterPathMatcher m = jsonFilterPathMatcherFactory.createMatcher(matcher, validatingFilter, validatingRemoveWhitespaceFilter, nonvalidatingFilter,
-								nonvalidatingRemoveWhitespaceFilter, Integer.MAX_VALUE);
 						requestFilters.add(m);
 					} else if(whitespaceStrategy == WhitespaceStrategy.ALWAYS) {
 						jacksonJsonFilterFactory.setRemoveWhitespace(true);
@@ -111,7 +98,7 @@ public class RequestResponseJsonFilterFactory {
 								maxSize);
 						requestFilters.add(m);
 					} else if(whitespaceStrategy == WhitespaceStrategy.ON_DEMAND) {
-						// TODO this option does not make sense if also the max size is set
+						// remove whitespace only over the max size, so that more of the document fits
 						JsonFilter validatingFilter = jacksonJsonFilterFactory.newJsonFilter();
 						JsonFilter nonvalidatingFilter = nonvalidating.newJsonFilter();
 
