@@ -34,7 +34,8 @@ public class JacksonOutputSizeTest {
 			"{\"\\t\\\"\\\\\":1}", // escapes in field name
 			"{\"æ\":\"ææ\",\"€\":\"€€\",\"😀\":\"😀\"}", // multi-byte UTF-8 characters
 			// unpaired surrogates in values, and a pair in a field name, from escapes (Jackson rejects an unpaired one in a field name)
-			"{\"k\":\"a\\uDE00b\\uD83D\",\"\\uD83D\\uDE00\":\"\\uDE00\\uD83D\"}"
+			"{\"k\":\"a\\uDE00b\\uD83D\",\"\\uD83D\\uDE00\":\"\\uDE00\\uD83D\"}",
+			"{\"\uD83D\":1}" // an unpaired surrogate as it is in a field name, which Jackson accepts in characters
 		};
 		for(String document : documents) {
 			assertAccurateSize(document, false);
