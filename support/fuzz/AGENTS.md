@@ -144,8 +144,8 @@ Rules of the path target (see `PathFuzzTestInputs.txt` for examples):
 Bugs of the Jackson filters found this way:
 
 5. **A truncated string with an unpaired surrogate** (from an escape such as `\uD83D`) was written as a raw value which the UTF-8
-   generator rejected: a valid document was rejected as `byte[]`, and as `char[]` the surrogate was written unescaped, #350. Until it is
-   merged, a rule tolerates it (`valid-rejected: known bug`).
+   generator rejected: a valid document was rejected as `byte[]`, #350. As `char[]` the surrogate stays unescaped, as the character
+   generator writes it (the `encoding` rule). Until #350 is merged, a rule tolerates it (`valid-rejected: known bug`).
 
 ## Results
 
