@@ -1,75 +1,65 @@
 #!/bin/bash
-# Differential fuzzing of the core filters (CoreFuzzTarget): against each other, byte[] against char[] input, with and without
-# max size, against the Jackson filters, and with pretty-printed documents. With random JSON-aware inputs (CoreFuzzInputs,
-# no coverage guidance) and with Jazzer (coverage guided). Both by default, half the time each.
+# Fuzzing of support/fuzz (see AGENTS.md there): a shorthand for the mvn test commands, pinned to cores. Each builds the modules which the
+# fuzz module tests (-am) and runs one test class of it.
 #
-# Usage: support/fuzz/run-fuzz.sh [seconds] [both | random | baseline | jazzer] [more Jazzer or libFuzzer options]
-#   baseline                 the test documents unchanged, with random configurations
-#   CPUS=0-3                 the cores to pin to
-#   SEED=n                   the seed of the random inputs
-#   CORPUS=dir               where Jazzer keeps the inputs it finds interesting (default target/fuzz/corpus)
-#   KEEP_GOING=n             how many findings Jazzer goes on to (default 10); the random inputs go on to the end
-#   FINDINGS=dir             where findings go (default target/fuzz/findings)
+#   support/fuzz/run-fuzz.sh [seconds] [both | jazzer | random | baseline]   default 600 both: random inputs, then Jazzer, half the time each
+#   support/fuzz/run-fuzz.sh replay <files or directories>                   the signature of each input, or ok and the rules it passed by
+#   support/fuzz/run-fuzz.sh minimize <file>                                 writes <file>.min, keeping the signature
 #
-# Findings go to support/fuzz/target/fuzz/findings/: inputs, which are a 24 byte header with the filter configuration followed
-# by the document (see CoreFuzzTarget.decode), and for the random inputs a .txt which describes them. See AGENTS.md for what
-# to do with them.
+#   CPUS=0-3       the cores to pin to, if taskset is there
+#   SEED=n         the seed of the random inputs
+#   KEEP_GOING=n   how many distinct findings Jazzer goes on to (default 1)
+#
+# Jazzer (CoreFuzzTest) writes a finding to src/test/resources/com/github/skjolber/jsonfilter/fuzz/CoreFuzzTestInputs/check, the random
+# inputs (CoreFuzzRandomTest) to target/fuzz/findings.
 set -uo pipefail
 
-case "${2:-both}" in both|random|baseline|jazzer) ;; *) echo "Unknown mode $2"; exit 2 ;; esac
-cd "$(dirname "$0")/../.."
-CPUS=${CPUS:-0-3}
-DURATION=${1:-600}
-MODE=${2:-both}
-shift $(( $# > 2 ? 2 : $# ))
-JAZZER_VERSION=0.30.0
-
-taskset -c "$CPUS" mvn -q -o test-compile dependency:build-classpath -pl support/fuzz -am --no-transfer-progress -Dmaven.build.cache.enabled=false \
-	-Dmdep.includeScope=test -Dmdep.outputFile=target/test.classpath >/dev/null || exit 1
-
-cd support/fuzz
-F=target/fuzz
-CORPUS=${CORPUS:-$F/corpus}
-FINDINGS=${FINDINGS:-$F/findings}
-mkdir -p "$FINDINGS" "$CORPUS"
-if [ "$MODE" = jazzer ] || [ "$MODE" = both ]; then
-	for artifact in jazzer jazzer-api; do
-		if [ ! -f "$F/$artifact-$JAZZER_VERSION.jar" ]; then
-			mvn -q dependency:copy -Dartifact=com.code-intelligence:$artifact:$JAZZER_VERSION -DoutputDirectory="$F" --no-transfer-progress || exit 1
-		fi
+# paths relative to where the script is run from, as the tests run in support/fuzz
+FILES=()
+if [ "${1:-}" = replay ] || [ "${1:-}" = minimize ]; then
+	for f in "${@:2}"; do
+		FILES+=("$(realpath "$f")") || exit 2
 	done
 fi
-
-CP="target/test-classes:$(cat target/test.classpath)"
-JVM=(-Xmx768m -XX:-CreateCoredumpOnCrash "-XX:ErrorFile=$PWD/$F/hs_err_%p.log")
-if [ ! -d "$F/seeds" ]; then
-	taskset -c "$CPUS" java -Xmx512m -cp "$CP" com.github.skjolber.jsonfilter.fuzz.CoreFuzzInputs seeds "$F/seeds" || exit 1
+cd "$(dirname "$0")/../.."
+PIN=()
+if command -v taskset >/dev/null; then
+	PIN=(taskset -c "${CPUS:-0-3}")
 fi
 
-status=0
+# test class or method, then more options
+mvn_test() {
+	local test=$1
+	shift
+	"${PIN[@]}" mvn test -pl support/fuzz -am --no-transfer-progress -Dtest="$test" -Dsurefire.failIfNoSpecifiedTests=false "$@"
+}
+
+case "${1:-}" in
+replay)
+	mvn_test 'CoreFuzzTriageTest#replay' -Dfuzz.replay="$(IFS=,; echo "${FILES[*]}")"
+	exit
+	;;
+minimize)
+	mvn_test 'CoreFuzzTriageTest#minimize' -Dfuzz.minimize="${FILES[0]}"
+	exit
+	;;
+esac
+
+DURATION=${1:-600}
+MODE=${2:-both}
+case "$MODE" in both|jazzer|random|baseline) ;; *) echo "Unknown mode $MODE"; exit 2 ;; esac
 if [ "$MODE" = both ]; then
 	DURATION=$((DURATION / 2))
 fi
-if [ "$MODE" = random ] || [ "$MODE" = baseline ] || [ "$MODE" = both ]; then
-	RANDOM_MODE=$MODE
-	[ "$MODE" = both ] && RANDOM_MODE=random
-	echo "== $RANDOM_MODE inputs for $DURATION s"
-	# the watchdog in CoreFuzzInputs saves an input which hangs, and stops the JVM
-	timeout -s KILL $((DURATION + 180)) taskset -c "$CPUS" java "${JVM[@]}" -cp "$CP" com.github.skjolber.jsonfilter.fuzz.CoreFuzzInputs "$RANDOM_MODE" \
-		"$DURATION" "${SEED:-$RANDOM}" "$FINDINGS" || status=$?
+
+status=0
+if [ "$MODE" != jazzer ]; then
+	echo "== $([ "$MODE" = baseline ] && echo baseline || echo random) inputs for $DURATION s"
+	mvn_test 'CoreFuzzRandomTest#fuzz' -Dfuzz.duration="$DURATION" -Dfuzz.mode="$([ "$MODE" = baseline ] && echo baseline || echo random)" \
+		${SEED:+-Dfuzz.seed=$SEED} || status=$?
 fi
 if [ "$MODE" = jazzer ] || [ "$MODE" = both ]; then
 	echo "== Jazzer for $DURATION s"
-	timeout -s KILL $((DURATION + 180)) taskset -c "$CPUS" java "${JVM[@]}" -cp "$F/jazzer-$JAZZER_VERSION.jar:$F/jazzer-api-$JAZZER_VERSION.jar:$CP" \
-		com.code_intelligence.jazzer.Jazzer \
-		--target_class=com.github.skjolber.jsonfilter.fuzz.CoreFuzzTarget \
-		--instrumentation_includes='com.github.skjolber.jsonfilter.**' \
-		--instrumentation_excludes='com.github.skjolber.jsonfilter.fuzz.**:com.github.skjolber.jsonfilter.test.**' \
-		--reproducer_path="$FINDINGS" --keep_going="${KEEP_GOING:-10}" \
-		-artifact_prefix="$FINDINGS/" -dict=tools/fuzz.dict -max_len=40000 -max_total_time="$DURATION" -timeout=30 -rss_limit_mb=4096 \
-		-print_final_stats=1 "$@" "$CORPUS" "$F/seeds" || status=$?
-fi
-if [ $status -eq 137 ]; then
-	echo "Killed: hung"
+	JAZZER_FUZZ=1 mvn_test CoreFuzzTest -Djazzer.max_duration="${DURATION}s" ${KEEP_GOING:+-Djazzer.keep_going=$KEEP_GOING} || status=$?
 fi
 exit $status

@@ -10,9 +10,32 @@
 	<artifactId>fuzz</artifactId>
 	<packaging>jar</packaging>
 	<name>fuzz</name>
-	<description>Differential fuzzing of the core filters (test code only, not published)</description>
+	<description>Differential fuzzing of the core filters, with random inputs and Jazzer (test code only, not published)</description>
+
+	<properties>
+		<jazzer.version>0.30.0</jazzer.version>
+	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<!-- jazzer-junit is built against JUnit 5.9: use the project's JUnit for all of JUnit, also the platform -->
+			<dependency>
+				<groupId>org.junit</groupId>
+				<artifactId>junit-bom</artifactId>
+				<version>${junit.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<dependencies>
+		<dependency>
+			<groupId>com.code-intelligence</groupId>
+			<artifactId>jazzer-junit</artifactId>
+			<version>${jazzer.version}</version>
+			<scope>test</scope>
+		</dependency>
 		<dependency>
 			<groupId>com.github.skjolber.json-log-filter</groupId>
 			<artifactId>api</artifactId>
@@ -52,6 +75,14 @@
 				<artifactId>maven-compiler-plugin</artifactId>
 			</plugin>
 			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- Jazzer loads its agent at runtime, and libFuzzer as native code -->
+					<argLine>-Xmx768m -XX:+EnableDynamicAgentLoading --enable-native-access=ALL-UNNAMED -XX:-CreateCoredumpOnCrash -XX:ErrorFile=${project.build.directory}/hs_err_%p.log</argLine>
+				</configuration>
+			</plugin>
+			<plugin>
 				<groupId>org.sonatype.central</groupId>
 				<artifactId>central-publishing-maven-plugin</artifactId>
 				<configuration>
@@ -60,5 +91,31 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<profile>
+			<!-- fuzzing (CoreFuzzTest): Jazzer gives the @Timeout of the fuzz test to libFuzzer, for each input, while JUnit would apply
+			it to the whole run -->
+			<id>jazzer-fuzz</id>
+			<activation>
+				<property>
+					<name>env.JAZZER_FUZZ</name>
+				</property>
+			</activation>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-surefire-plugin</artifactId>
+						<configuration>
+							<systemPropertyVariables>
+								<junit.jupiter.execution.timeout.mode>disabled</junit.jupiter.execution.timeout.mode>
+							</systemPropertyVariables>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

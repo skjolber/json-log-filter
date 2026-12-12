@@ -18,16 +18,9 @@ import com.github.skjolber.jsonfilter.core.pp.Indent;
 import com.github.skjolber.jsonfilter.core.pp.PrettyPrintingJsonFilter;
 
 /**
- * Inputs for {@link CoreFuzzTarget}: the seed corpus for Jazzer, and a fuzzer without Jazzer, which mutates the test documents at
- * random with JSON-aware mutations (no coverage guidance). Findings are grouped by signature (check and filter class), and the run
- * goes on after them.
- * <br>
- * Usage:
- * <ul>
- * <li>seeds [directory]: the test documents up to 32 KB (also pretty-printed), generated and structured documents, each with a random header</li>
- * <li>random [seconds] [seed] [findings directory]: mutated inputs</li>
- * <li>baseline [seconds] [seed] [findings directory]: the test documents as they are, with random configurations</li>
- * </ul>
+ * Inputs for {@link CoreFuzzTarget}: the seed corpus for Jazzer ({@link CoreFuzzTest}), and a fuzzer without Jazzer, which mutates the test
+ * documents at random with JSON-aware mutations (no coverage guidance, {@link CoreFuzzRandomTest}). Findings are grouped by signature (check
+ * and filter class), and the run goes on after them. Also replay and minimize of findings ({@link CoreFuzzTriageTest}).
  */
 
 public class CoreFuzzInputs {
@@ -330,7 +323,8 @@ public class CoreFuzzInputs {
 		}
 	}
 
-	private static void seeds(Path directory) throws IOException {
+	/** The test documents up to 32 KB (also pretty-printed), generated and structured documents, each with a random header. */
+	static void seeds(Path directory) throws IOException {
 		Files.createDirectories(directory);
 		Random r = new Random(1);
 		int count = 0;
@@ -357,11 +351,13 @@ public class CoreFuzzInputs {
 	private static volatile long finished;
 
 	/**
-	 * Runs inputs until the time is up, grouping the findings by signature.
+	 * Runs inputs until the time is up, grouping the findings by signature, and saves the first ones of each signature with a .txt which
+	 * describes them.
 	 *
+	 * @param mutate true for mutated inputs, false for the test documents as they are, with random configurations (the baseline)
 	 * @return the number of signatures found
 	 */
-	private static int run(boolean mutate, long seconds, long seed, Path findings) throws IOException {
+	static int run(boolean mutate, long seconds, long seed, Path findings) throws IOException {
 		List<byte[]> corpus = corpus(64 * 1024);
 		CoreFuzzInputs inputs = new CoreFuzzInputs(corpus);
 		Random r = new Random(seed);
@@ -412,7 +408,10 @@ public class CoreFuzzInputs {
 		return signatures.size();
 	}
 
-	/** A Java loop which does not end still reaches safepoints, so a thread can save the input and stop the JVM. */
+	/**
+	 * A Java loop which does not end still reaches safepoints, so a thread can save the input and stop the JVM (the forked JVM of the
+	 * test, which fails the build).
+	 */
 	private static void watchdog(Path findings) {
 		Thread thread = new Thread(() -> {
 			long last = -1;
@@ -443,13 +442,17 @@ public class CoreFuzzInputs {
 		thread.start();
 	}
 
-	/** Delete chunks of the bytes after the header for as long as the finding keeps its signature, for at most the given seconds. */
-	private static void minimize(Path input, Path output, long seconds) throws IOException {
+	/**
+	 * Delete chunks of the bytes after the header for as long as the finding keeps its signature, for at most the given seconds.
+	 *
+	 * @return false if the input has no finding to keep
+	 */
+	static boolean minimize(Path input, Path output, long seconds) throws IOException {
 		byte[] data = Files.readAllBytes(input);
 		CoreFuzzTarget.Finding finding = CoreFuzzTarget.check(data);
 		if(finding == null) {
 			System.out.println(input + ": no finding");
-			System.exit(1);
+			return false;
 		}
 		String signature = finding.signature;
 		long deadline = System.currentTimeMillis() + seconds * 1000;
@@ -476,44 +479,24 @@ public class CoreFuzzInputs {
 		Files.write(output, data);
 		Files.writeString(output.resolveSibling(output.getFileName() + ".txt"), CoreFuzzTarget.check(data) + "\n\n" + CoreFuzzTarget.decode(data) + "\n");
 		System.out.println(signature + ": " + output + " (" + data.length + " bytes)");
+		return true;
 	}
 
-	public static void main(String[] args) throws Exception {
-		String mode = args.length > 0 ? args[0] : "";
-		switch(mode) {
-		case "seeds":
-			seeds(Paths.get(args.length > 1 ? args[1] : "target/fuzz/seeds"));
-			break;
-		case "random":
-		case "baseline":
-			int found = run(mode.equals("random"), args.length > 1 ? Long.parseLong(args[1]) : 60, args.length > 2 ? Long.parseLong(args[2]) : System.nanoTime(),
-					Paths.get(args.length > 3 ? args[3] : "target/fuzz/findings"));
-			System.exit(found == 0 ? 0 : 1);
-			break;
-		case "minimize":
-			minimize(Paths.get(args[1]), Paths.get(args.length > 2 ? args[2] : args[1] + ".min"), args.length > 3 ? Long.parseLong(args[3]) : 120);
-			break;
-		case "replay":
-			int failed = 0;
-			for(int i = 1; i < args.length; i++) {
-				Map<String, Long> before = new TreeMap<>(CoreFuzzTarget.STATISTICS.tolerated);
-				CoreFuzzTarget.Finding finding = CoreFuzzTarget.check(Files.readAllBytes(Paths.get(args[i])));
-				List<String> rules = new ArrayList<>();
-				CoreFuzzTarget.STATISTICS.tolerated.forEach((rule, count) -> {
-					if(!count.equals(before.get(rule))) {
-						rules.add(rule);
-					}
-				});
-				System.out.println(args[i] + ": " + (finding == null ? "ok" : finding.signature) + (rules.isEmpty() ? "" : ", tolerated " + rules));
-				if(finding != null) {
-					failed++;
-				}
+	/**
+	 * Print the signature of the finding of an input, or ok, and the rules it passed by.
+	 *
+	 * @return true if the input has no finding
+	 */
+	static boolean replay(Path input) throws IOException {
+		Map<String, Long> before = new TreeMap<>(CoreFuzzTarget.STATISTICS.tolerated);
+		CoreFuzzTarget.Finding finding = CoreFuzzTarget.check(Files.readAllBytes(input));
+		List<String> rules = new ArrayList<>();
+		CoreFuzzTarget.STATISTICS.tolerated.forEach((rule, count) -> {
+			if(!count.equals(before.get(rule))) {
+				rules.add(rule);
 			}
-			System.exit(failed == 0 ? 0 : 1);
-			break;
-		default:
-			System.err.println("Usage: CoreFuzzInputs seeds [directory] | replay files... | random [seconds] [seed] [findings directory] | baseline [seconds] [seed] [findings directory]");
-			System.exit(2);
-		}
+		});
+		System.out.println(input + ": " + (finding == null ? "ok" : finding.signature) + (rules.isEmpty() ? "" : ", tolerated " + rules));
+		return finding == null;
 	}
 }

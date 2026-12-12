@@ -23,8 +23,8 @@ import com.github.skjolber.jsonfilter.core.ws.PathMaxStringLengthMaxSizeRemoveWh
 import com.github.skjolber.jsonfilter.jackson.JacksonJsonLogFilterBuilder;
 
 /**
- * Differential fuzz target for the core filters, for Jazzer (run-fuzz.sh) and for {@link CoreFuzzInputs} (random inputs, without Jazzer).
- * It does not depend on Jazzer.
+ * Differential fuzz target for the core filters, for Jazzer ({@link CoreFuzzTest}) and for {@link CoreFuzzInputs} (random inputs, without
+ * Jazzer, {@link CoreFuzzRandomTest}). It does not depend on Jazzer.
  * <br>
  * An input is a {@value #HEADER} byte header, which any bytes decode to a configuration of the builder (see {@link #decode(byte[])}), followed
  * by the document, or by bytes which choose a document ({@link StructuredDocument}). The core filter comes from
@@ -180,11 +180,6 @@ public class CoreFuzzTarget {
 			return size() > 2048;
 		}
 	};
-
-	/** Called by Jazzer once, before the inputs. */
-	public static void fuzzerInitialize() {
-		Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("Fuzz target: " + STATISTICS)));
-	}
 
 	/** Called by Jazzer for each input: throws on the first difference, from a method per check, so that Jazzer tells them apart. */
 	public static void fuzzerTestOneInput(byte[] data) {
