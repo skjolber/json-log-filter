@@ -120,6 +120,12 @@
 							<jsModuleType>NONE</jsModuleType>
 							<minifying>false</minifying>
 							<optimizationLevel>SIMPLE</optimizationLevel>
+							<!--
+								Array bounds checks, as in Java: the core filters are for valid JSON, and on input which is not
+								(such as an incomplete document while typing) they can read past its end. Java throws, and the
+								filter returns false; without the checks the generated JavaScript reads undefined and can loop.
+							-->
+							<strict>true</strict>
 							<debugInformationGenerated>false</debugInformationGenerated>
 							<sourceMapsGenerated>false</sourceMapsGenerated>
 						</configuration>

@@ -14,23 +14,35 @@ var _workerBusy   = false;
 var _pendingJob   = null; /* only the latest queued job matters */
 var _debounceTimer = null;
 var DEBOUNCE_MS   = 150;
+/* A run which takes longer is stopped, so that a filter which never returns cannot block every later run */
+var WORKER_TIMEOUT_MS = 10000;
+var _workerTimer  = null;
 
-try {
+function _startFilterWorker() {
 	_filterWorker = new Worker('js/worker.js');
 	_filterWorker.onmessage = function(e) {
-		_workerBusy = false;
+		_workerDone();
 		_applyFilterResult(e.data.result, e.data.ms, e.data.prettyPrint, e.data.indent, e.data.inputLen);
-		if (_pendingJob) {
-			var job = _pendingJob;
-			_pendingJob = null;
-			_dispatchJob(job);
-		}
+		_dispatchPendingJob();
 	};
 	_filterWorker.onerror = function(e) {
-		_workerBusy = false;
+		_workerDone();
 		document.getElementById('status').textContent = 'Worker error: ' + e.message;
-		if (_pendingJob) { var job = _pendingJob; _pendingJob = null; _dispatchJob(job); }
+		_dispatchPendingJob();
 	};
+}
+
+function _workerDone() {
+	_workerBusy = false;
+	if (_workerTimer) { clearTimeout(_workerTimer); _workerTimer = null; }
+}
+
+function _dispatchPendingJob() {
+	if (_pendingJob) { var job = _pendingJob; _pendingJob = null; _dispatchJob(job); }
+}
+
+try {
+	_startFilterWorker();
 } catch(e) {
 	/* file:// origin or other restriction — worker unavailable, use sync fallback */
 }
@@ -39,6 +51,15 @@ function _dispatchJob(job) {
 	if (_filterWorker) {
 		_workerBusy = true;
 		_filterWorker.postMessage(job);
+		_workerTimer = setTimeout(function() {
+			/* the filter did not return: replace the worker, and go on with the latest input */
+			_workerTimer = null;
+			_filterWorker.terminate();
+			_startFilterWorker();
+			_workerBusy = false;
+			document.getElementById('status').textContent = 'Stopped: the filter did not return within ' + (WORKER_TIMEOUT_MS / 1000) + ' s.';
+			_dispatchPendingJob();
+		}, WORKER_TIMEOUT_MS);
 		return;
 	}
 	/* Synchronous fallback (e.g. file:// protocol) */
@@ -58,7 +79,7 @@ function _dispatchJob(job) {
 		result = 'Error: ' + e.message;
 	}
 	_applyFilterResult(result, (performance.now() - t0).toFixed(2), job.prettyPrint, job.indent, job.inputLen);
-	if (_pendingJob) { var next = _pendingJob; _pendingJob = null; _dispatchJob(next); }
+	_dispatchPendingJob();
 }
 
 function _collectArgs() {
