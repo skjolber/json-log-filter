@@ -1,5 +1,14 @@
 # Changelog
 
+## 7.0.1
+
+* Fixes in the core filters for string truncation with max size, and for invalid input (#345, #346, #348).
+* The Jackson filters no longer reject a valid `byte[]` document when a truncated string keeps an escaped unpaired
+  surrogate (#350).
+* Jackson 3.3.0, and other dependency updates (#354). The Jackson filters now also reject invalid UTF-8 in `byte[]`
+  input, such as overlong encodings, and an escaped unpaired surrogate in a field name in `char[]` and `String` input.
+* The path module's documentation explains the whitespace strategy `ON_DEMAND` and validation with max size (#352, #353).
+
 ## 7.0.0
 
 A review of every filter for correctness, followed by a round of performance work: most filters are now faster than in
