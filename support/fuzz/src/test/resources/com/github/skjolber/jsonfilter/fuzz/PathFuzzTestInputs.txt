@@ -25,8 +25,8 @@ validated-nul.input
     <NUL>[<NUL>"<NUL>"<NUL>]: Jackson's byte parser accepts it (its char parser does not, and JSON does not allow NUL there), and
     the filter passes the document through as it is.
 validated-overlong-utf8.input, validated-invalid-utf8-kept.input
-    ["<C0 AF>"], an overlong encoding of /: Jackson's byte parser accepts it. With max string length the filter writes the string
-    with a generator, in valid UTF-8; without, it passes the document through as it is: not valid UTF-8.
+    ["<C0 AF>"], an overlong encoding of /: rejected since Jackson 3.3. Jackson 3.1 accepted it: with max string length the filter
+    wrote the string with a generator, in valid UTF-8; without, it passed the document through as it was, not valid UTF-8.
 
 And one for the non-validating (core) filters:
 

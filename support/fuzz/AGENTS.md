@@ -132,8 +132,9 @@ Rules of the path target (see `PathFuzzTestInputs.txt` for examples):
 - `validated-invalid`, `validated-output`: an empty document is accepted, with an empty output (an empty body). With max size, a
   validating filter reads the document only up to the max size: what follows is not validated, and the output may be empty when the
   max size is below the minimum.
-- `validated-invalid`, `validated-output`: Jackson's byte parser accepts NUL in some places, and does not check all of UTF-8 (overlong
-  encodings); the filter which passes the document through (`DefaultJacksonJsonFilter`) keeps them in the output.
+- `validated-invalid`, `validated-output`: Jackson's byte parser accepts NUL in some places, and invalid UTF-8 next to it; the filter
+  which passes the document through (`DefaultJacksonJsonFilter`) keeps them in the output. Otherwise it rejects invalid UTF-8, overlong
+  encodings included (since Jackson 3.3).
 - `encoding`, `bytes-chars`: Jackson's char generator writes an unpaired surrogate (which an escape gives) as it is, its byte generator
   escapes it.
 - `selection`: the Jackson filters which write with a generator remove whitespace, also when the strategy does not ask for it.
