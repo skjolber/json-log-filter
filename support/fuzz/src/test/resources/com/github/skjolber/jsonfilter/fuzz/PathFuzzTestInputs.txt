@@ -13,7 +13,7 @@ The validating filters are the Jackson filters. Fixed findings:
 jackson-truncated-unpaired-surrogate.input
     [{"":null,"":null,"":"\uDE00\"[\\a"},false] with max string length 1 and the truncate message …+: the kept part of the
     truncated string is an unpaired surrogate, which the Jackson filters wrote as a raw value, and the UTF-8 generator rejected
-    (fixed in #350; until it is merged, a rule tolerates it).
+    (fixed in #350).
 
 These inputs show what the rules tolerate:
 

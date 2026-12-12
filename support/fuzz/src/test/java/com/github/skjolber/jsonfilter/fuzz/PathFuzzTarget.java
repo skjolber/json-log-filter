@@ -503,12 +503,6 @@ public class PathFuzzTarget {
 		// 4. valid JSON
 		STATISTICS.ran("valid-rejected");
 		if(!bytesResult || !charsResult) {
-			if(p.validate && !bytesResult && charsResult && c.maxStringLength != -1 && CoreFuzzTarget.hasUnpairedSurrogate(documentTokens)) {
-				// known bug, until the fix is merged: a truncated string with an unpaired surrogate is written as a raw value, which
-				// the UTF-8 generator rejects
-				STATISTICS.tolerated("valid-rejected: known bug, a truncated string with an unpaired surrogate");
-				return null;
-			}
 			return found("valid-rejected", filterClass, "byte[] " + bytesResult + ", char[] " + charsResult);
 		}
 		if(!Arrays.equals(bytesOut, document)) {
