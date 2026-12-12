@@ -42,7 +42,8 @@ public class JsonFilterDirectoryUnitTestFactory {
 			FileSystem fs = Jimfs.newFileSystem(Configuration.unix());
 			
 			List<String> resourceNames;
-			try (ScanResult scanResult = new ClassGraph().acceptPaths(path).scan()) {
+			// since ClassGraph 6, the class path is scanned only when enabled
+			try (ScanResult scanResult = new ClassGraph().enableClasspath().acceptPaths(path).scan()) {
 				resourceNames = scanResult.getAllResources().getPaths();
 			}
 			for(String str : resourceNames) {

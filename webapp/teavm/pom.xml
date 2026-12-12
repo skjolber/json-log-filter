@@ -18,7 +18,7 @@
 	<description>Interactive JSON log filter demo compiled to JavaScript via TeaVM, served as a static GitHub Pages site</description>
 
 	<properties>
-		<teavm.version>0.15.0</teavm.version>
+		<teavm.version>0.17.1</teavm.version>
 		<!-- Output directory for the static site (used by war plugin and TeaVM plugin) -->
 		<webapp.output.dir>${project.build.directory}/webapp</webapp.output.dir>
 		<!-- Skip JaCoCo for this module (no Java test coverage relevant here) -->
@@ -130,7 +130,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-war-plugin</artifactId>
-				<version>3.4.0</version>
+				<version>3.5.1</version>
 				<configuration>
 					<failOnMissingWebXml>false</failOnMissingWebXml>
 					<!-- Output the exploded WAR here -->
