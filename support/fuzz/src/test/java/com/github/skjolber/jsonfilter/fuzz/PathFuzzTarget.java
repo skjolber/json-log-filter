@@ -464,9 +464,9 @@ public class PathFuzzTarget {
 
 		// 3. a validating filter
 		if(p.validate) {
-			// Jackson's byte parser accepts NUL in some places, which its char parser rejects (and JSON does not allow), and it does not
-			// check all of UTF-8 (such as overlong encodings, or within a string which it does not decode)
-			String jacksonLeniency = CoreFuzzTarget.contains(document, (byte)0) ? "NUL" : !CoreFuzzTarget.isUtf8(document) ? "invalid UTF-8" : null;
+			// Jackson's byte parser accepts NUL in some places, which its char parser rejects (and JSON does not allow), and next to it
+			// also invalid UTF-8. Otherwise it rejects invalid UTF-8, overlong encodings included (since Jackson 3.3).
+			String jacksonLeniency = CoreFuzzTarget.contains(document, (byte)0) ? "NUL" : null;
 			STATISTICS.ran("validated-output");
 			if(bytesResult && !isValidatedOutput(bytesOut, bytesOutString, document, p)) {
 				if(jacksonLeniency == null) {

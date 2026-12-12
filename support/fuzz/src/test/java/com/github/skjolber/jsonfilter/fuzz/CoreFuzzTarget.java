@@ -253,7 +253,7 @@ public class CoreFuzzTarget {
 			return found("chars-false-wrote", filterClass, "returned false, output " + charsOutput.length() + " chars instead of " + c.outputOffset);
 		}
 
-		// 2. valid JSON: a single value which Jackson reads, in valid UTF-8 (which JSON requires, and Jackson does not check within strings)
+		// 2. valid JSON: a single value which Jackson reads, in valid UTF-8 (which JSON requires, and Jackson does not check next to a NUL)
 		byte[] document = c.document();
 		List<String> documentTokens = MaxSizeRules.tokens(document);
 		if(documentTokens == null) {
