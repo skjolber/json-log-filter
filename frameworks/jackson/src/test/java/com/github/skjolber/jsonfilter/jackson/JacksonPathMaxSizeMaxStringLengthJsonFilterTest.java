@@ -500,6 +500,11 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilterTest extends AbstractDef
 	}
 
 	@Test
+	public void testUnpairedSurrogateInTruncatedValueWithinMaxSize() {
+		assertUnpairedSurrogateInTruncatedValueWithinMaxSize(new JacksonPathMaxSizeMaxStringLengthJsonFilter(4, 16, new String[]{DEFAULT_PATH}, null));
+	}
+
+	@Test
 	public void testMultipleRootValuesAreRejected() {
 		// max size below the input size, so that the input is not passed on to the path filter
 		assertMultipleRootValuesRejected(new JacksonPathMaxSizeMaxStringLengthJsonFilter(-1, multipleRootValues.length() - 1, new String[]{DEFAULT_PATH}, null));

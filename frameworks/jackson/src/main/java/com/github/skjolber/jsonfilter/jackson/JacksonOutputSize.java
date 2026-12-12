@@ -108,7 +108,7 @@ final class JacksonOutputSize {
 		if(keepLength == -1) {
 			return size + getQuotedSize(textCharacters, textOffset, textLength, utf8);
 		}
-		return size + getKeptQuotedSize(textCharacters, textOffset, keepLength, utf8) + truncateSize + AbstractJsonFilter.lengthToDigits(textLength - keepLength);
+		return size + getQuotedSize(textCharacters, textOffset, keepLength, utf8) + truncateSize + AbstractJsonFilter.lengthToDigits(textLength - keepLength);
 	}
 
 	/**
@@ -157,6 +157,8 @@ final class JacksonOutputSize {
 	 * Size of a string value or field name as written by the generator: quotes, escapes and,
 	 * for UTF-8 output, multi-byte characters. An unpaired surrogate (which an escape in the input
 	 * can give) is escaped by the UTF-8 generator, and written as it is by the character generator.
+	 * Also the size of the characters which a truncated value keeps, which
+	 * {@link JacksonMaxStringLengthJsonFilter#quoteKept} quotes the same way.
 	 *
 	 * @param chars characters
 	 * @param offset offset
@@ -166,25 +168,6 @@ final class JacksonOutputSize {
 	 */
 
 	static int getQuotedSize(final char[] chars, int offset, int length, boolean utf8) {
-		return getQuotedSize(chars, offset, length, utf8, utf8);
-	}
-
-	/**
-	 * Size of the characters which a truncated value keeps, quoted like {@link JacksonMaxStringLengthJsonFilter#quoteKept}:
-	 * as {@link #getQuotedSize(char[], int, int, boolean)}, but an unpaired surrogate is escaped also for characters.
-	 *
-	 * @param chars characters
-	 * @param offset offset
-	 * @param length length
-	 * @param utf8 true if the output is UTF-8 bytes, false if characters
-	 * @return size including quotes
-	 */
-
-	static int getKeptQuotedSize(final char[] chars, int offset, int length, boolean utf8) {
-		return getQuotedSize(chars, offset, length, utf8, true);
-	}
-
-	private static int getQuotedSize(final char[] chars, int offset, int length, boolean utf8, boolean escapeUnpairedSurrogate) {
 		int size = length + 2;
 		int limit = offset + length;
 		for(int i = offset; i < limit; i++) {
@@ -193,7 +176,7 @@ final class JacksonOutputSize {
 				if(Character.isHighSurrogate(c) && i + 1 < limit && Character.isLowSurrogate(chars[i + 1])) {
 					size += getSurrogatePairExtraSize(utf8);
 					i++;
-				} else if(escapeUnpairedSurrogate) {
+				} else if(utf8) {
 					size += 5; // i.e. backslash, u and four hex digits
 				}
 			} else {

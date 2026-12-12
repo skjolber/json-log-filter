@@ -180,7 +180,7 @@ public class JacksonOutputSizeTest {
 			"{\"k\":\"" + "\\t".repeat(20) + "\"}", // escapes in the kept part
 			"{\"k\":\"" + "æ".repeat(20) + "\"}", // multi-byte UTF-8 characters in the kept part
 			"{\"k\":\"abcd\uD83D\uDE00fghijklmnopqrstu\"}", // surrogate pair at the cut
-			"[\"\\uD83Dabcdefghijklmnopqrst\"]", // unpaired surrogate in the kept part, escaped also for characters
+			"[\"\\uD83Dabcdefghijklmnopqrst\"]", // unpaired surrogate in the kept part, escaped for UTF-8 only
 			"{\"k\":\"abcd\\uD83Dfghijklmnopqrstu\"}", // unpaired surrogate at the end of the kept part
 			"{\"k\":\"æææææææ\"}" // not truncated, as the truncate message is longer than the removed part
 		};

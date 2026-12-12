@@ -43,6 +43,26 @@ public abstract class AbstractDefaultJacksonJsonFilterTest extends DefaultJsonFi
 		assertEquals(prefix, fromBytesToChars.toString());
 	}
 	
+	/**
+	 * A raw unpaired surrogate is a single character of a char[] input. In the kept part of a truncated value it is written as it is,
+	 * as the character generator does, so the output is not longer than the input: also when the input is within the max size, where
+	 * the size of the output is not checked, and when it is not, where the input size is the estimate.
+	 *
+	 * @param filter filter with max string length 4 and max size 16
+	 */
+
+	public void assertUnpairedSurrogateInTruncatedValueWithinMaxSize(JacksonJsonFilter filter) {
+		String surrogates = String.valueOf((char) 0xD83D).repeat(4);
+		String expected = "[\"" + surrogates + "... + 8\"]";
+		for(String json : new String[] {"[\"" + surrogates + "abcdefgh\"]", "[\"" + surrogates + "abcdefgh\"] "}) { // within the max size, and not
+			assertEquals(expected, filter.process(json), json);
+
+			StringBuilder output = new StringBuilder();
+			assertTrue(filter.process(json.toCharArray(), 0, json.length(), output), json);
+			assertEquals(expected, output.toString(), json);
+		}
+	}
+
 	public void testConvenienceMethods(JacksonJsonFilter successFilter, JacksonJsonFilter failureFilter, JacksonJsonFilter brokenFactory) throws IOException {
 		// returns true
 		byte[] jsonBytes = new byte[] {'{', '}'};
