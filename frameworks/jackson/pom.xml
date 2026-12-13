@@ -10,7 +10,7 @@
 	<artifactId>jackson</artifactId>
 	<packaging>jar</packaging>
 	<name>jackson</name>
-	<description>json-log-filter Jackson: Jackson-based filters which mask (anonymize), remove (prune) and truncate values in JSON, and validate the document, for JSON from external parties</description>
+	<description>json-log-filter Jackson: Jackson-based filters which mask (anonymize), remove (prune) and truncate values in JSON, and validate the document, for JSON from untrusted parties</description>
 
 	<dependencies>
 		<dependency>

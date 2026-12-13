@@ -23,7 +23,7 @@ package com.github.skjolber.jsonfilter;
  * <br>
  * Filters are thread-safe: create one and reuse it. Filters are created by a builder, for example the
  * {@code DefaultJsonLogFilterBuilder} of the core module (for JSON which is known to be valid) or the
- * {@code JacksonJsonLogFilterBuilder} of the Jackson module (for JSON from external parties):
+ * {@code JacksonJsonLogFilterBuilder} of the Jackson module (for JSON from untrusted parties):
  * <pre>{@code
  * JsonFilter filter = DefaultJsonLogFilterBuilder.anonymizeKeys("password", "ssn");
  *

@@ -8,7 +8,7 @@ Facts:
 - Targets: field names at any depth, or paths: `$.a.b.c`, `$.a.*.c`, `$..c`. No array indexes or filter expressions.
 - Input and output: `String`, `char[]` or `byte[]` (UTF-8). Filters are thread-safe: create once and reuse.
 - Module `core`: no third-party dependencies, does not validate the document; for JSON which is known to be valid.
-- Module `jackson`: the same API on top of Jackson, validates the document; for JSON from external parties.
+- Module `jackson`: the same API on top of Jackson, validates the document; for JSON from untrusted parties.
 - Module `path`: selects a filter per request path, for request/response logging.
 - It filters one JSON document at a time. It is not a log appender or encoder; the documentation has recipes for Logback, Logbook and Spring.
 

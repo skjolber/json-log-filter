@@ -74,7 +74,7 @@ public void log(String json) {
 }
 ```
 
-The raw value is written into the log statement as it is, so it must be valid JSON: use a `jackson` filter if the document comes from an external party.
+The raw value is written into the log statement as it is, so it must be valid JSON: use a `jackson` filter if the document comes from an untrusted party.
 
 ### Logbook
 For HTTP request and response logging with [Logbook](https://github.com/zalando/logbook), filter the bodies in a `BodyFilter`:

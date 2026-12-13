@@ -12,7 +12,7 @@ At a glance:
  * **Input and output:** `String`, `char[]` or `byte[]` (UTF-8)
  * **Requirements:** Java 17 or later; the `core` module has no third-party dependencies
  * **Thread-safety:** filters are thread-safe; create once and reuse
- * **Two implementations with one API:** `core` for JSON which is known to be valid, `jackson` for JSON from external parties (validates the document)
+ * **Two implementations with one API:** `core` for JSON which is known to be valid, `jackson` for JSON from untrusted parties (validates the document)
  * **License:** Apache 2.0, on Maven Central
  * **Recipes:** [Logback, Logbook, Spring request/response logging, and logs read by an AI agent (MCP server)](LOGGING.md#recipes)
 
@@ -98,7 +98,7 @@ Typical use-cases:
 The library automatically selects the most efficient filter implementation for the configured combination of features. 
 
 When to use something else:
-- **JSON from external parties, with the `core` filters:** they do not validate the document. Use the `jackson` filters for it, see the [Jackson module](#jackson-module).
+- **JSON from untrusted parties, with the `core` filters:** they do not validate the document. Use the `jackson` filters for it, see the [Jackson module](#jackson-module).
 - **Full JSONPath** (array indexes, filter expressions): only the path syntax below is supported. See [JsonPath](https://github.com/json-path/JsonPath).
 - **Masking which keeps the format** (the length of a value, or its type): a matched value is replaced by a fixed text.
 - **Changing the structure** of a document, or filtering on values: the filters only select by field name and path.
@@ -118,7 +118,7 @@ The project is built with [Maven] and is available on the central Maven reposito
 | Module | Artifact | Use |
 |---|---|---|
 | core | `com.github.skjolber.json-log-filter:core:7.0.1` | JSON which is known to be valid; no third-party dependencies |
-| jackson | `com.github.skjolber.json-log-filter:jackson:7.0.1` | JSON from external parties; validates the document, depends on [Jackson] |
+| jackson | `com.github.skjolber.json-log-filter:jackson:7.0.1` | JSON from untrusted parties; validates the document, depends on [Jackson] |
 | path | `com.github.skjolber.json-log-filter:path:7.0.1` | optional: a filter per request path, for request/response logging |
 
 Each of them brings the `api` and `base` modules with it.
