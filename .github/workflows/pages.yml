@@ -52,6 +52,7 @@ jobs:
         run: |
           mkdir -p target/pages
           cp webapp/teavm/target/webapp/index.html target/pages/
+          cp webapp/teavm/target/webapp/llms.txt   target/pages/
           cp -r webapp/teavm/target/webapp/js       target/pages/
 
       - name: Upload Pages artifact

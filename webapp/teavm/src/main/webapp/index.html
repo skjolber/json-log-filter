@@ -7,7 +7,7 @@
 
 	<!-- SEO -->
 	<meta name="description" content="Interactive demo of json-log-filter: anonymize, prune, and truncate JSON fields by key or JSONPath in your browser. No server. No installation." />
-	<meta name="keywords" content="JSON filter, JSON log filter, anonymize JSON, prune JSON, JSONPath, log masking, data masking, JSON redaction, Java, TeaVM" />
+	<meta name="keywords" content="JSON filter, JSON log filter, mask JSON, redact JSON, anonymize JSON, prune JSON, JSONPath, log masking, data masking, JSON redaction, sensitive data, PII, Java, TeaVM" />
 	<meta name="author" content="skjolber" />
 	<link rel="canonical" href="https://skjolber.github.io/json-log-filter/" />
 
@@ -684,6 +684,19 @@
 	</style>
 </head>
 <body>
+
+<noscript>
+	<!-- the loading overlay covers the page until the script hides it -->
+	<style>#loading { display: none; }</style>
+	<h1>json-log-filter</h1>
+	<p>A Java library which masks, redacts or removes sensitive fields (passwords, tokens, personal data) in JSON, truncates long strings and limits the
+	document size, before the JSON is handed on to other systems, such as logging. It reads, filters and writes the document in a single pass, without an object model.</p>
+	<p>This page is an interactive demo of the library, compiled to JavaScript, and needs JavaScript. The documentation is in the
+	<a href="https://github.com/skjolber/json-log-filter">README on GitHub</a>, and there is a summary in <a href="llms.txt">llms.txt</a>.</p>
+	<pre>JsonFilter filter = DefaultJsonLogFilterBuilder.anonymizeKeys("password", "ssn");
+String filtered = filter.process(json);</pre>
+	<p>Maven: <code>com.github.skjolber.json-log-filter:core</code>, Java 17 or later, Apache 2.0.</p>
+</noscript>
 
 <div id="loading">
 	<div class="spinner"></div>

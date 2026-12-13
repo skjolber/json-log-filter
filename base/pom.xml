@@ -10,7 +10,7 @@
 	<artifactId>base</artifactId>
 	<packaging>jar</packaging>
 	<name>base</name>
-	<description>base</description>
+	<description>json-log-filter base classes: path matching and the builder shared by the core and Jackson filters</description>
 
 	<dependencies>
 		<dependency>

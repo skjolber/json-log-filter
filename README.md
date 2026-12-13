@@ -3,14 +3,35 @@
 [![codecov](https://codecov.io/gh/skjolber/json-log-filter/graph/badge.svg?token=8mCiHxVFbz)](https://codecov.io/gh/skjolber/json-log-filter)
 
 # json-log-filter
-High-performance filtering of JSON. Reads, filters and writes JSON in a single pass — drastically increasing throughput compared to parse-then-serialize approaches.
+Mask, redact or remove sensitive fields (passwords, tokens, personal data) in JSON, and limit its size, before it is handed on to other systems, such as logging. A Java library which reads, filters and writes JSON in a single pass, without an object model: about 4 to 8 times the throughput of the same filtering with Jackson (see [Performance](#performance)).
 
-Each high-performance filter also has a Jackson-based equivalent. Pick and choose implementation to get the maximum performance.
+At a glance:
+
+ * **Operations:** anonymize (mask) values, prune (remove) subtrees, truncate long strings and limit the document size
+ * **Targets:** field names at any depth, or a subset of JSONPath
+ * **Input and output:** `String`, `char[]` or `byte[]` (UTF-8)
+ * **Requirements:** Java 17 or later; the `core` module has no third-party dependencies
+ * **Thread-safety:** filters are thread-safe; create once and reuse
+ * **Two implementations with one API:** `core` for JSON which is known to be valid, `jackson` for JSON from untrusted parties (validates the document)
+ * **License:** Apache 2.0, on Maven Central
+ * **Recipes:** [Logback, Logbook, Spring request/response logging, and logs read by an AI agent (MCP server)](LOGGING.md#recipes)
 
 Try the [live filter utility](https://skjolber.github.io/json-log-filter/) (including JVM bytecode -> WebAssembly by [TeaVM](https://teavm.org/)).
 
 
 ## Quickstart
+
+Add the `core` module (it brings the `api` and `base` modules with it):
+
+```xml
+<dependency>
+    <groupId>com.github.skjolber.json-log-filter</groupId>
+    <artifactId>core</artifactId>
+    <version>7.0.1</version>
+</dependency>
+```
+
+or with Gradle `implementation("com.github.skjolber.json-log-filter:core:7.0.1")`, then
 
 ```java
 // One-liner — all filters are thread-safe, create once and reuse
@@ -76,6 +97,13 @@ Typical use-cases:
 
 The library automatically selects the most efficient filter implementation for the configured combination of features. 
 
+When to use something else:
+- **JSON from untrusted parties, with the `core` filters:** they do not validate the document. Use the `jackson` filters for it, see the [Jackson module](#jackson-module).
+- **Full JSONPath** (array indexes, filter expressions): only the path syntax below is supported. See [JsonPath](https://github.com/json-path/JsonPath).
+- **Masking which keeps the format** (the length of a value, or its type): a matched value is replaced by a fixed text.
+- **Changing the structure** of a document, or filtering on values: the filters only select by field name and path.
+- **A ready-made appender or encoder:** the library filters one JSON document at a time; you call it where the JSON is logged, see the [recipes](LOGGING.md#recipes).
+
 Bugs, feature suggestions and help requests can be filed with the [issue-tracker].
 
 ## License
@@ -87,26 +115,22 @@ See [CHANGELOG.md](CHANGELOG.md) for the changes in each release.
 ## Obtain
 The project is built with [Maven] and is available on the central Maven repository.
 
+| Module | Artifact | Use |
+|---|---|---|
+| core | `com.github.skjolber.json-log-filter:core:7.0.1` | JSON which is known to be valid; no third-party dependencies |
+| jackson | `com.github.skjolber.json-log-filter:jackson:7.0.1` | JSON from untrusted parties; validates the document, depends on [Jackson] |
+| path | `com.github.skjolber.json-log-filter:path:7.0.1` | optional: a filter per request path, for request/response logging |
+
+Each of them brings the `api` and `base` modules with it.
+
 <details>
   <summary>Maven coordinates</summary>
 
-Add the property
 ```xml
-<json-log-filter.version>x.x.x</json-log-filter.version>
-```
-
-then add
-
-```xml
-<dependency>
-    <groupId>com.github.skjolber.json-log-filter</groupId>
-    <artifactId>api</artifactId>
-    <version>${json-log-filter.version}</version>
-</dependency>
 <dependency>
     <groupId>com.github.skjolber.json-log-filter</groupId>
     <artifactId>core</artifactId>
-    <version>${json-log-filter.version}</version>
+    <version>7.0.1</version>
 </dependency>
 ```
 
@@ -116,7 +140,7 @@ and optionally
 <dependency>
     <groupId>com.github.skjolber.json-log-filter</groupId>
     <artifactId>jackson</artifactId>
-    <version>${json-log-filter.version}</version>
+    <version>7.0.1</version>
 </dependency>
 ```
 
@@ -127,25 +151,14 @@ or
 <details>
   <summary>Gradle coordinates</summary>
 
-For
-
 ```groovy
-ext {
-  jsonLogFilterVersion = 'x.x.x'
-}
-```
-
-add
-
-```groovy
-api("com.github.skjolber.json-log-filter:api:${jsonLogFilterVersion}")
-api("com.github.skjolber.json-log-filter:core:${jsonLogFilterVersion}")
+implementation("com.github.skjolber.json-log-filter:core:7.0.1")
 ```
 
 and optionally
 
 ```groovy
-api("com.github.skjolber.json-log-filter:jackson:${jsonLogFilterVersion}")
+implementation("com.github.skjolber.json-log-filter:jackson:7.0.1")
 ```
 </details>
 
@@ -250,7 +263,7 @@ After `.withAnonymizeKeys("name", "credentials")`:
 ```json
 {
   "username": "skjolber",
-  "fullName": "*",
+  "name": "*",
   "credentials": {
     "token": "*",
     "key": "*"
@@ -317,7 +330,7 @@ Input:
 After `.withMaxStringLength(32)`:
 ```json
 {
-  "icon": "QUJDREVGR0hJSktMTU5PUFFSU1RVVl... + 46"
+  "icon": "QUJDREVGR0hJSktMTU5PUFFSU1RVVldY... + 40"
 }
 ```
 
@@ -431,10 +444,23 @@ Typical dual-filter setup in a webserver:
 ## Performance
 This project trades parser/serializer features for performance, running multiple times faster than a traditional parse-then-serialize approach.
 
-See the benchmark results ([JDK
+Throughput in documents per second for a 22 KB document (`byte[]`), from the [JMH] benchmark `CveFilterBenchmark`, version 6.0.7 on JDK 25. The absolute numbers depend on the machine; the ratios are
+about the same for documents from 2 KB to 200 KB.
+
+| Filter | core | Jackson-based | [json-masker] | core vs the other |
+|---|---|---|---|---|
+| Anonymize one path, prune two, truncate long strings | 108,893 | 27,860 | | 3.9x |
+| Truncate long strings | 155,150 | 18,692 | | 8.3x |
+| Max document size | 142,567 | 19,780 | | 7.2x |
+| Anonymize a field name at any depth | 119,695 | | 63,288 | 1.9x |
+| Anonymize a full path | 117,319 | | 66,677 | 1.8x |
+
+Most filters are faster in 7.0.0 and later, see the [changelog](CHANGELOG.md). json-masker has a slightly different use-case.
+
+See the full benchmark results ([JDK
 25](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/refs/heads/master/benchmark/jmh/results/jmh-results-6.0.7.jdk25.json&topBar=off) / [JDK
 26](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/refs/heads/master/benchmark/jmh/results/jmh-results-6.0.7.jdk26.json&topBar=off)) and the [JMH] module
-for running detailed benchmarks.
+for running the benchmarks.
 
 # See also
 See the [xml-log-filter] for corresponding high-performance filtering of XML, and [JsonPath](https://github.com/json-path/JsonPath) for more advanced filtering.
@@ -445,7 +471,7 @@ Using SIMD for parsing JSON:
  
 Alternative JSON filters:
 
- * [json-masker](https://github.com/Breus/json-masker) slightly different use-case, included in some of the benchmarks.
+ * [json-masker] slightly different use-case, included in some of the benchmarks.
 
 [Apache 2.0]:						https://www.apache.org/licenses/LICENSE-2.0.html
 [issue-tracker]:				https://github.com/skjolber/json-log-filter/issues
@@ -454,4 +480,5 @@ Alternative JSON filters:
 [xml-log-filter]:				https://github.com/skjolber/xml-log-filter
 [High-performance]:			https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/master/docs/benchmark/jmh-result.json&topBar=off
 [Jackson]:							https://github.com/FasterXML/jackson-core
+[json-masker]:					https://github.com/Breus/json-masker
 [JSON]:									https://www.json.org/json-en.html

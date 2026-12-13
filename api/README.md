@@ -14,7 +14,7 @@ JsonFilterFactory jsonFilterFactory = DefaultJsonFilterFactory.newInstance();
 <dependency>
     <groupId>com.github.skjolber.json-log-filter</groupId>
     <artifactId>api</artifactId>
-    <version>x.x.x</version>
+    <version>7.0.1</version>
 </dependency>
 ```
 
