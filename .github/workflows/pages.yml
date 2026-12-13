@@ -28,11 +28,22 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up JDK 17
+        id: java
         uses: actions/setup-java@v6
         with:
           java-version: '17'
           distribution: temurin
           cache: maven
+      # setup-java restores the Maven cache only when no pom.xml has changed since it was saved. Otherwise start from
+      # the latest cache, so that only what is new is downloaded; setup-java then saves the result under the new key.
+      - name: Restore the latest Maven cache
+        if: steps.java.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          # path and key prefix as setup-java writes them
+          path: /home/runner/.m2/repository
+          key: setup-java-${{ runner.os }}-x64-maven-latest
+          restore-keys: setup-java-${{ runner.os }}-x64-maven-
 
       - name: Build
         run: ./mvnw install -P webapp --no-transfer-progress -DskipTests
