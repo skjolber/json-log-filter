@@ -45,6 +45,15 @@ jobs:
           key: setup-java-${{ runner.os }}-x64-maven-latest
           restore-keys: setup-java-${{ runner.os }}-x64-maven-
 
+      # The webapp module is only part of the build with the webapp profile, so a release does not update the version
+      # of its parent, and the build then fails on a parent which does not exist. Take the version of the root POM.
+      - name: Use the version of the root POM as the parent version of the webapp
+        run: |
+          VERSION=$(sed -n '0,/<version>/s|.*<version>\(.*\)</version>.*|\1|p' pom.xml)
+          echo "Version $VERSION"
+          sed -i "0,/<version>.*<\/version>/s||<version>$VERSION</version>|" webapp/teavm/pom.xml
+          grep -q "<version>$VERSION</version>" webapp/teavm/pom.xml
+
       - name: Build
         run: ./mvnw install -P webapp --no-transfer-progress -DskipTests
 
