@@ -19,6 +19,28 @@ for all benchmarks. Display the file `jmh-result` with a visualizer like [JMH Vi
 
 # Benchmark results
 
+## 6.0.7:
+
+ * [OpenJDK 25+36](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/main/benchmark/jmh/results/jmh-results-6.0.7.jdk25.json&topBar=off)
+ * [OpenJDK 26.0.1+8](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/main/benchmark/jmh/results/jmh-results-6.0.7.jdk26.json&topBar=off)
+
+## 6.0.0:
+
+ * [OpenJDK 25+36](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/main/benchmark/jmh/results/jmh-results-6.0.0.jdk25.json&topBar=off)
+
+## 5.0.0:
+
+From 5.0.0 the results are from `CveFilterBenchmark`, which runs the core filters, the Jackson-based filters and json-masker on the same documents.
+
+ * [OpenJDK 25+36](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/main/benchmark/jmh/results/jmh-results-5.0.0.jdk25.json&topBar=off)
+ * [GraalVM 25+37](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/main/benchmark/jmh/results/jmh-results-5.0.0.graalvm.jdk25.json&topBar=off)
+
+## 4.1.2:
+
+Results from the `Cve*FilterBenchmark` classes in the `cve` package.
+
+ * [OpenJDK 17.0.9](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/main/benchmark/jmh/results/jmh-results-4.1.2.jdk17.json&topBar=off)
+
 ## 3.0.1:
 
  * AMD Ryzen 5950
