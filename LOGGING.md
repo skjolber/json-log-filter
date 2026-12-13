@@ -160,44 +160,35 @@ public class JsonBodyLoggingFilter extends OncePerRequestFilter {
 Register it as a bean (for example `@Component`). For a filter per request path, see the [path](impl/path) module.
 
 ### Logs read by an AI agent (MCP server)
-A tool which lets an AI agent read logs, for example in an [MCP](https://modelcontextprotocol.io) server, sends what it returns to a model, and often to an external service. Filter each
-log statement in the tool, before it is added to the result, so that nothing unfiltered leaves the server whatever the agent asks for. Limiting the string length and the size of each
-statement also keeps the result small.
+A tool which lets an AI agent read logs, for example in an [MCP](https://modelcontextprotocol.io) server, sends what it returns to a model, and often to an external service. Filter the
+log entries in the tool, before they are returned, so that nothing unfiltered leaves the server whatever the agent asks for. Limiting the string length and the size also keeps the
+result small.
+
+A log service such as Google Cloud Logging (Stackdriver) answers a query with a JSON document of log entries. That document is valid JSON, so filter it as a whole with a `core` filter:
 
 ```java
 public class LogRedactor {
 
-    // log files are not known to be valid JSON: the Jackson filter validates each line
-    private final JsonFilter filter = JacksonJsonLogFilterBuilder.newBuilder()
+    // the response of the log service is valid JSON: the core filter is enough
+    private final JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder()
             .withAnonymizeKeys("name", "email", "ssn", "password", "token")
             .withPruneKeys("requestBody", "responseBody")
             .withMaxStringLength(256)
-            .withMaxSize(4 * 1024)
+            .withMaxSize(64 * 1024)
             .build();
 
-    /** The text of a tool result: one filtered log statement per line. */
-    public String redact(List<String> lines) {
-        StringBuilder result = new StringBuilder();
-        int skipped = 0;
-        for(String line : lines) {
-            String filtered = filter.process(line);
-            if(filtered != null) {
-                result.append(filtered).append('\n');
-            } else {
-                // not valid JSON, for example plain text or a stack trace: it can not be filtered, so leave it out
-                skipped++;
-            }
-        }
-        if(skipped > 0) {
-            result.append(skipped).append(" lines which are not JSON were left out\n");
-        }
-        return result.toString();
+    /** The text of a tool result: the filtered response of the log service. */
+    public String redact(String response) {
+        String filtered = filter.process(response);
+        // null: the response could not be filtered, so do not return it
+        return filtered != null ? filtered : "{\"error\":\"The log entries could not be filtered\"}";
     }
 }
 ```
 
-Return the text from the tool's handler in place of the lines which were read. Note that
+Return the text from the tool's handler in place of the response. Note that
 
- * only JSON log statements are filtered, and only by field name or path: a name within the text of a message is not found. Prune or truncate such fields, or leave them out.
+ * the filters select by field name or path: a name within the text of a message (such as a `textPayload`) is not found. Prune or truncate such fields.
  * a list of field names to anonymize misses a field nobody thought of. Where the log format allows it, return only the fields which are known to be safe.
  * this is a second layer: also filter when the logs are written, as other tools and people read them too.
+ * a tool which reads log files itself gets lines which are not all JSON: filter each line with a `jackson` filter then, and leave out the lines for which `process` returns `null`.

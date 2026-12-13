@@ -10,7 +10,7 @@
 	<artifactId>core</artifactId>
 	<packaging>jar</packaging>
 	<name>core</name>
-	<description>json-log-filter core: single-pass filters without third-party dependencies, which mask (anonymize), remove (prune) and truncate values in JSON before logging, for JSON which is known to be valid</description>
+	<description>json-log-filter core: single-pass filters without third-party dependencies, which mask (anonymize), remove (prune) and truncate values in JSON, for JSON which is known to be valid</description>
 
 	<dependencies>
 		<dependency>
