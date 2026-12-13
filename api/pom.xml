@@ -10,7 +10,7 @@
 	<artifactId>api</artifactId>
 	<packaging>jar</packaging>
 	<name>api</name>
-	<description>json-log-filter API: the JsonFilter and JsonFilterFactory interfaces for masking, redacting, removing and truncating JSON before logging</description>
+	<description>json-log-filter API: the JsonFilter and JsonFilterFactory interfaces for masking, redacting, removing and truncating values in JSON</description>
 	<dependencies>
 		<dependency>
 			<groupId>org.junit.jupiter</groupId>
