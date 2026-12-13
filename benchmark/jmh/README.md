@@ -100,6 +100,3 @@ Note that the new feature for max path matches is not tested.
 
 [JMH]: 				http://openjdk.java.net/projects/code-tools/jmh/
 [JMH Visualizer]:	http://jmh.morethan.io/
-
-[visualization]:	https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/main/docs/benchmark/jmh-result.json&topBar=off
-|
