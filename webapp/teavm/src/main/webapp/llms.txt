@@ -1,6 +1,6 @@
 # json-log-filter
 
-> Java library which masks, redacts or removes sensitive fields (passwords, tokens, personal data) in JSON, truncates long strings and limits the document size, before the JSON is logged. It reads, filters and writes the document in a single pass, without an object model. Java 17 or later, Apache 2.0, on Maven Central as `com.github.skjolber.json-log-filter:core`.
+> Java library which masks, redacts or removes sensitive fields (passwords, tokens, personal data) in JSON, truncates long strings and limits the document size, before the JSON is handed on to other systems, such as logging. It reads, filters and writes the document in a single pass, without an object model. Java 17 or later, Apache 2.0, on Maven Central as `com.github.skjolber.json-log-filter:core`.
 
 Facts:
 

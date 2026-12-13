@@ -3,7 +3,7 @@
 [![codecov](https://codecov.io/gh/skjolber/json-log-filter/graph/badge.svg?token=8mCiHxVFbz)](https://codecov.io/gh/skjolber/json-log-filter)
 
 # json-log-filter
-Mask, redact or remove sensitive fields (passwords, tokens, personal data) in JSON, and limit its size, before it is logged. A Java library which reads, filters and writes JSON in a single pass, without an object model: about 4 to 8 times the throughput of the same filtering with Jackson (see [Performance](#performance)).
+Mask, redact or remove sensitive fields (passwords, tokens, personal data) in JSON, and limit its size, before it is handed on to other systems, such as logging. A Java library which reads, filters and writes JSON in a single pass, without an object model: about 4 to 8 times the throughput of the same filtering with Jackson (see [Performance](#performance)).
 
 At a glance:
 

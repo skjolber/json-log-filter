@@ -19,7 +19,7 @@ package com.github.skjolber.jsonfilter;
 
 /**
  * Filters JSON documents: masks (anonymizes), removes (prunes) or truncates values, and limits the size of the
- * document, typically before the document is logged. <br>
+ * document, typically before the document is handed on to another system, such as logging. <br>
  * <br>
  * Filters are thread-safe: create one and reuse it. Filters are created by a builder, for example the
  * {@code DefaultJsonLogFilterBuilder} of the core module (for JSON which is known to be valid) or the
