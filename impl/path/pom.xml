@@ -10,7 +10,7 @@
 	<artifactId>path</artifactId>
 	<packaging>jar</packaging>
 	<name>path</name>
-	<description>path</description>
+	<description>json-log-filter path: selects a JSON filter per request path, for request/response logging</description>
 
 	<dependencies>
 		<dependency>

@@ -18,8 +18,21 @@
 package com.github.skjolber.jsonfilter;
 
 /**
- * Interface for filtering JSON. <br>
- *  
+ * Filters JSON documents: masks (anonymizes), removes (prunes) or truncates values, and limits the size of the
+ * document, typically before the document is logged. <br>
+ * <br>
+ * Filters are thread-safe: create one and reuse it. Filters are created by a builder, for example the
+ * {@code DefaultJsonLogFilterBuilder} of the core module (for JSON which is known to be valid) or the
+ * {@code JacksonJsonLogFilterBuilder} of the Jackson module (for JSON from external parties):
+ * <pre>{@code
+ * JsonFilter filter = DefaultJsonLogFilterBuilder.anonymizeKeys("password", "ssn");
+ *
+ * String filtered = filter.process(json); // null if the document could not be filtered
+ * }</pre>
+ * The {@code process} methods which return a document return {@code null}, and those which write to an output
+ * return {@code false}, when the document could not be filtered, for example because it is not valid JSON. The
+ * caller then decides what to log in its place.
+ *
  * @author Thomas Rorvik Skjolberg
  * 
  */

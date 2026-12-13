@@ -5,7 +5,7 @@
 	<version>7.0.2-SNAPSHOT</version>
 	<packaging>pom</packaging>
 	<name>json-log-filter</name>
-	<description>Project for JSON filtering for logging purposes</description>
+	<description>Mask, redact or remove sensitive fields in JSON, and limit its size, before it is logged: high-performance single-pass JSON filtering for Java</description>
 	<url>https://github.com/skjolber/json-log-filter</url>
 
 	<organization>
