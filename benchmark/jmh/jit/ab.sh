@@ -2,7 +2,7 @@
 # A/B benchmark on JDK 27: a base commit against the working tree of this checkout. See PLAN.md.
 #
 #   ./ab.sh <name> <base-ref> <benchmark regex> [jmh params]
-#   ./ab.sh from-end origin/master 'CveMaxSizeFromEndFilterBenchmark\.from_end_bytes$' fileName=2KB,22KB,200KB
+#   ./ab.sh from-end origin/main 'CveMaxSizeFromEndFilterBenchmark\.from_end_bytes$' fileName=2KB,22KB,200KB
 #
 # Builds the base jar from <base-ref> in a worktree next to the checkout, and the candidate jar from this checkout's
 # working tree, one after the other (never mvn install). Benchmark classes which the working tree has and the base
@@ -153,7 +153,7 @@ done
 
 python3 -I "$HERE/merge_forks.py" "$OUT/base.json" "$OUT"/base-fork*.json
 python3 -I "$HERE/merge_forks.py" "$OUT/candidate.json" "$OUT"/candidate-fork*.json
-python3 -I "$HERE/compare.py" "$OUT/base.json" "$OUT/candidate.json" | sed 's/| master ops\/s | PR ops\/s |/| base ops\/s | candidate ops\/s |/' > "$OUT/comparison.md"
+python3 -I "$HERE/compare.py" "$OUT/base.json" "$OUT/candidate.json" | sed 's/| main ops\/s | PR ops\/s |/| base ops\/s | candidate ops\/s |/' > "$OUT/comparison.md"
 if [ -n "${PROF:-}" ]; then
 	python3 -I "$HERE/secondary.py" "$OUT/base.json" "$OUT/candidate.json" >> "$OUT/comparison.md" || true
 fi
