@@ -188,6 +188,19 @@ public class AnyPathFilters {
 		return names.get(key);
 	}
 	
+	/**
+	 * Match a key against the filters.
+	 * <br><br>
+	 * The filters call this for every key, and HotSpot inlines it into their loops, so it is kept small: the scan for
+	 * an escaped key, which few keys get to, is in a method of its own ({@code matchEncoded}), which HotSpot leaves as
+	 * a call. With the scan in this method, the filters with an any-path were up to about a fifth slower. The test
+	 * sources keep that implementation, as {@code SingleMethodAnyPathFilters}.
+	 *
+	 * @param chars the document
+	 * @param start the start of the key, inclusive
+	 * @param end the end of the key, exclusive
+	 * @return the type of the filter which matches the key, or null if none does
+	 */
 	public FilterType matchPath(final byte[] chars, int start, int end) {
 		int length = end - start;
 		if(length <= 0) {
@@ -229,6 +242,14 @@ public class AnyPathFilters {
 		return null;
 	}
 	
+	/**
+	 * Match a key against the filters, see {@linkplain #matchPath(byte[], int, int)}.
+	 *
+	 * @param chars the document
+	 * @param start the start of the key, inclusive
+	 * @param end the end of the key, exclusive
+	 * @return the type of the filter which matches the key, or null if none does
+	 */
 	public FilterType matchPath(final char[] chars, int start, int end) {
 		int length = end - start;
 		if(length <= 0) {

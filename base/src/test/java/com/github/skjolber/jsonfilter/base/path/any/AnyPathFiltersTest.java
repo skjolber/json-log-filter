@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
@@ -232,6 +235,67 @@ public class AnyPathFiltersTest {
 		assertMatch(FilterType.ANON, anyPathFilters, "\\u0061bcdefghijklmnop");
 		assertMatch(FilterType.ANON, anyPathFilters, "abcdefghijklmnopq".substring(0, 16).replace("p", "\\u0070"));
 		assertMatch(null, anyPathFilters, "abcdefghijklmnopqrstuvwxyz");
+	}
+
+	@Test
+	public void testSameAsSingleMethodImplementation() {
+		// the implementation up to 7.0.1 is the reference: the same result for every key
+		String[][] nameSets = {
+			{"a"},
+			{"vendor_name"},
+			{"version", "vendor_name", "value"},
+			{"abc", "abd", "abcd", "xbc", "caf\u00e9", "\u00e9t\u00e9"},
+			{"a", "abcdefg", "abcdefgh", "abcdefghi", "abcdefghijklmnop", "abcdefghijklmnopq", "abcdefgx"},
+		};
+		Random random = new Random(1);
+		for(String[] names : nameSets) {
+			AnyPathFilter[] filters = new AnyPathFilter[names.length];
+			for(int i = 0; i < names.length; i++) {
+				filters[i] = AnyPathFilter.create(names[i], i % 2 == 0 ? FilterType.ANON : FilterType.PRUNE);
+			}
+			AnyPathFilters anyPathFilters = AnyPathFilters.create(filters);
+			SingleMethodAnyPathFilters reference = new SingleMethodAnyPathFilters(anyPathFilters);
+
+			List<String> keys = new ArrayList<>();
+			keys.add("");
+			for(String name : names) {
+				keys.add(name);
+				for(int i = 0; i < name.length(); i++) {
+					// a prefix, a changed character and an escaped character
+					keys.add(name.substring(0, i));
+					keys.add(name.substring(0, i) + "z" + name.substring(i + 1));
+					keys.add(name.substring(0, i) + String.format("\\u%04x", (int)name.charAt(i)) + name.substring(i + 1));
+				}
+				keys.add(name + "z");
+				keys.add("z" + name);
+			}
+			// random keys of the characters of the names
+			String alphabet = String.join("", names) + "z";
+			for(int i = 0; i < 2000; i++) {
+				StringBuilder key = new StringBuilder();
+				int length = 1 + random.nextInt(20);
+				for(int k = 0; k < length; k++) {
+					key.append(alphabet.charAt(random.nextInt(alphabet.length())));
+				}
+				keys.add(key.toString());
+			}
+
+			int matches = 0;
+			for(String key : keys) {
+				char[] chars = ("\"" + key + "\":").toCharArray();
+				FilterType expectedChars = reference.matchPath(chars, 1, chars.length - 2);
+				assertEquals(expectedChars, anyPathFilters.matchPath(chars, 1, chars.length - 2), key);
+
+				byte[] bytes = ("\"" + key + "\":").getBytes(StandardCharsets.UTF_8);
+				assertEquals(expectedChars, reference.matchPath(bytes, 1, bytes.length - 2), key);
+				assertEquals(expectedChars, anyPathFilters.matchPath(bytes, 1, bytes.length - 2), key);
+				if(expectedChars != null) {
+					matches++;
+				}
+			}
+			// each name and each of its escaped forms match
+			assertTrue(matches >= names.length, Arrays.toString(names));
+		}
 	}
 
 	/** The key in the middle of an array, so that reads before and after the key are visible. */
