@@ -28,7 +28,8 @@ public class ReadmeExamplesTest {
 
 	@BeforeAll
 	public static void read() throws IOException {
-		readme = Files.readString(Path.of("../../README.md"), StandardCharsets.UTF_8);
+		// the headings and the documents are found by line feeds, also in a checkout with CRLF line endings
+		readme = Files.readString(Path.of("../../README.md"), StandardCharsets.UTF_8).replace("\r\n", "\n");
 	}
 
 	/** The first two JSON documents after a heading: the input and the output. */

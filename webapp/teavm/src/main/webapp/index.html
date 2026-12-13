@@ -686,6 +686,8 @@
 <body>
 
 <noscript>
+	<!-- the loading overlay covers the page until the script hides it -->
+	<style>#loading { display: none; }</style>
 	<h1>json-log-filter</h1>
 	<p>A Java library which masks, redacts or removes sensitive fields (passwords, tokens, personal data) in JSON, truncates long strings and limits the
 	document size, before the JSON is handed on to other systems, such as logging. It reads, filters and writes the document in a single pass, without an object model.</p>
