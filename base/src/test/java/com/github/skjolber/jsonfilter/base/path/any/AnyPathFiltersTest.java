@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 
@@ -197,4 +198,47 @@ public class AnyPathFiltersTest {
 		}
 	}
 
+	@Test
+	public void testNameLengths() {
+		// names of different lengths, two of the same length and one with non-ASCII characters (more bytes than characters)
+		String[] names = {"a", "abcdefg", "abcdefgh", "abcdefghi", "abcdefghijklmnop", "abcdefghijklmnopq", "caf\u00e9", "abcdefgx"};
+		FilterType[] types = new FilterType[names.length];
+		AnyPathFilter[] filters = new AnyPathFilter[names.length];
+		for(int i = 0; i < names.length; i++) {
+			types[i] = i % 2 == 0 ? FilterType.ANON : FilterType.PRUNE;
+			filters[i] = AnyPathFilter.create(names[i], types[i]);
+		}
+		AnyPathFilters anyPathFilters = AnyPathFilters.create(filters);
+
+		for(int i = 0; i < names.length; i++) {
+			String name = names[i];
+			assertMatch(types[i], anyPathFilters, name);
+			// a prefix, an extension and a changed last character are not the name
+			assertMatch(null, anyPathFilters, name.substring(0, name.length() - 1) + "z");
+			assertMatch(null, anyPathFilters, name + "z");
+			assertMatch(null, anyPathFilters, "z" + name);
+			String prefix = name.substring(0, name.length() - 1);
+			if(name.length() > 1 && !Arrays.asList(names).contains(prefix)) {
+				assertMatch(null, anyPathFilters, prefix);
+			}
+		}
+		assertMatch(null, anyPathFilters, "");
+		assertMatch(null, anyPathFilters, "b");
+		// the second of two names of the same length
+		assertMatch(FilterType.ANON, anyPathFilters, "abcdefgh");
+		assertMatch(FilterType.PRUNE, anyPathFilters, "abcdefgx");
+		// escaped, and longer than the longest name
+		assertMatch(FilterType.PRUNE, anyPathFilters, "abcdefgh\\u0069");
+		assertMatch(FilterType.ANON, anyPathFilters, "\\u0061bcdefghijklmnop");
+		assertMatch(FilterType.ANON, anyPathFilters, "abcdefghijklmnopq".substring(0, 16).replace("p", "\\u0070"));
+		assertMatch(null, anyPathFilters, "abcdefghijklmnopqrstuvwxyz");
+	}
+
+	/** The key in the middle of an array, so that reads before and after the key are visible. */
+	private static void assertMatch(FilterType expected, AnyPathFilters anyPathFilters, String key) {
+		char[] chars = ("\"" + key + "\":").toCharArray();
+		assertEquals(expected, anyPathFilters.matchPath(chars, 1, chars.length - 2), key);
+		byte[] bytes = ("\"" + key + "\":").getBytes(StandardCharsets.UTF_8);
+		assertEquals(expected, anyPathFilters.matchPath(bytes, 1, bytes.length - 2), key);
+	}
 }

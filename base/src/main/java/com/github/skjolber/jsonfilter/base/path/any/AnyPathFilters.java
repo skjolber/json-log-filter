@@ -45,7 +45,7 @@ public class AnyPathFilters {
 		AnyPathFilter[][] flatFiltersBytes = fillFlat(any, maxKeyLengthBytes, false);
 		AnyPathFilter[][] flatFiltersChars = fillFlat(any, maxKeyLengthChars, true);
 
-		// 3D structures add a first-byte dimension for O(1) exact lookup
+		// [length][first byte] structures, which the first-character check and the lookup by length are built from
 		AnyPathFilter[][][] exactFiltersBytes = fillExact(any, maxKeyLengthBytes, false);
 		AnyPathFilter[][][] exactFiltersChars = fillExact(any, maxKeyLengthChars, true);
 
@@ -79,8 +79,7 @@ public class AnyPathFilters {
 	/**
 	 * Builds a 3D structure: {@code [length][firstByte & 0xFF] → AnyPathFilter[]}.
 	 * <p>Within each length bucket, filters are partitioned by the first byte (or char)
-	 * of their path value.  A lookup then needs to scan only the sub-bucket whose first
-	 * byte matches the candidate key, reducing comparisons from O(N) to O(N / alphabet).
+	 * of their path value. The first-character check and the lookup by length are built from it.
 	 */
 	private static AnyPathFilter[][][] fillExact(List<AnyPathFilter> any, int maxLength, boolean useChars) {
 		AnyPathFilter[][][] result = new AnyPathFilter[maxLength + 1][][];
@@ -121,7 +120,7 @@ public class AnyPathFilters {
 		return result;
 	}
 
-	/** Exact-match lookup: {@code [length][firstByte] → candidates}. */
+	/** The filters by {@code [length][firstByte]}; {@code matchPath} uses the two lookups derived from them, below. */
 	protected final AnyPathFilter[][][] exactFiltersBytes;
 	protected final AnyPathFilter[][][] exactFiltersChars;
 
@@ -133,6 +132,13 @@ public class AnyPathFilters {
 	/** Whether a filter starts with the byte, or char {@code & 0xFF}, at each index. */
 	protected final boolean[] firstBytes;
 	protected final boolean[] firstChars;
+
+	/**
+	 * Exact-match lookup by length: {@code [length] → candidates}, of all first characters. A key has already passed
+	 * the first-character check then, so most keys never get here, and few names share a length.
+	 */
+	protected final AnyPathFilter[][] lengthFiltersBytes;
+	protected final AnyPathFilter[][] lengthFiltersChars;
 	
 	public AnyPathFilters(AnyPathFilter[][][] exactFiltersBytes, AnyPathFilter[][][] exactFiltersChars,
 			AnyPathFilter[][] encodingFiltersBytes, AnyPathFilter[][] encodingFiltersChars, Map<String, FilterType> names) {
@@ -144,6 +150,24 @@ public class AnyPathFilters {
 		this.names = names;
 		this.firstBytes = getFirsts(exactFiltersBytes);
 		this.firstChars = getFirsts(exactFiltersChars);
+		this.lengthFiltersBytes = getByLength(exactFiltersBytes);
+		this.lengthFiltersChars = getByLength(exactFiltersChars);
+	}
+
+	private static AnyPathFilter[][] getByLength(AnyPathFilter[][][] exactFilters) {
+		AnyPathFilter[][] result = new AnyPathFilter[exactFilters.length][];
+		for(int i = 0; i < exactFilters.length; i++) {
+			if(exactFilters[i] != null) {
+				List<AnyPathFilter> filters = new ArrayList<>();
+				for(AnyPathFilter[] firstBucket : exactFilters[i]) {
+					if(firstBucket != null) {
+						filters.addAll(Arrays.asList(firstBucket));
+					}
+				}
+				result[i] = filters.toArray(new AnyPathFilter[0]);
+			}
+		}
+		return result;
 	}
 
 	private static boolean[] getFirsts(AnyPathFilter[][][] exactFilters) {
@@ -171,24 +195,25 @@ public class AnyPathFilters {
 		}
 		// most keys match no filter: an unescaped first byte must be the first of the filter's name,
 		// both for an exact and for an encoded match
-		if(chars[start] != '\\' && !firstBytes[chars[start] & 0xFF]) {
+		byte first = chars[start];
+		if(first != '\\' && !firstBytes[first & 0xFF]) {
 			return null;
 		}
-		if(length < exactFiltersBytes.length) {
-			AnyPathFilter[][] lengthBucket = exactFiltersBytes[length];
-			if(lengthBucket != null) {
-				AnyPathFilter[] candidates = lengthBucket[chars[start] & 0xFF];
-				if(candidates != null) {
-					FilterType type = unencodedMatchBytes(candidates, chars, start);
-					if(type != null) {
-						return type;
-					}
+		if(length < lengthFiltersBytes.length) {
+			AnyPathFilter[] candidates = lengthFiltersBytes[length];
+			if(candidates != null) {
+				FilterType type = unencodedMatchBytes(candidates, chars, start, length);
+				if(type != null) {
+					return type;
 				}
 			}
 		}
+		return matchEncoded(chars, start, end);
+	}
 
-		// check for encoded key (rare: JSON field names with Unicode escapes);
-		// a backslash further in than the longest filter's name can not be part of a match
+	// check for encoded key (rare: JSON field names with Unicode escapes);
+	// a backslash further in than the longest filter's name can not be part of a match
+	private FilterType matchEncoded(final byte[] chars, int start, int end) {
 		int encodedEnd = Math.min(end, start + encodingFiltersBytes.length);
 		for(int i = start; i < encodedEnd; i++) {
 			if(chars[i] == '\\') {
@@ -211,24 +236,25 @@ public class AnyPathFilters {
 		}
 		// most keys match no filter: an unescaped first character must be the first of the filter's name,
 		// both for an exact and for an encoded match
-		if(chars[start] != '\\' && !firstChars[chars[start] & 0xFF]) {
+		char first = chars[start];
+		if(first != '\\' && !firstChars[first & 0xFF]) {
 			return null;
 		}
-		if(length < exactFiltersChars.length) {
-			AnyPathFilter[][] lengthBucket = exactFiltersChars[length];
-			if(lengthBucket != null) {
-				AnyPathFilter[] candidates = lengthBucket[chars[start] & 0xFF];
-				if(candidates != null) {
-					FilterType type = unencodedMatchChars(candidates, chars, start);
-					if(type != null) {
-						return type;
-					}
+		if(length < lengthFiltersChars.length) {
+			AnyPathFilter[] candidates = lengthFiltersChars[length];
+			if(candidates != null) {
+				FilterType type = unencodedMatchChars(candidates, chars, start, length);
+				if(type != null) {
+					return type;
 				}
 			}
 		}
+		return matchEncoded(chars, start, end);
+	}
 
-		// check for encoded key (rare: JSON field names with Unicode escapes);
-		// a backslash further in than the longest filter's name can not be part of a match
+	// check for encoded key (rare: JSON field names with Unicode escapes);
+	// a backslash further in than the longest filter's name can not be part of a match
+	private FilterType matchEncoded(final char[] chars, int start, int end) {
 		int encodedEnd = Math.min(end, start + encodingFiltersChars.length);
 		for(int i = start; i < encodedEnd; i++) {
 			if(chars[i] == '\\') {
@@ -244,11 +270,11 @@ public class AnyPathFilters {
 		return null;
 	}
 
-	private static FilterType unencodedMatchBytes(AnyPathFilter[] candidates, final byte[] chars, int start) {
+	private static FilterType unencodedMatchBytes(AnyPathFilter[] candidates, final byte[] chars, int start, int length) {
 		main:
 		for(int i = 0; i < candidates.length; i++) {
 			byte[] pathBytes = candidates[i].pathBytes;
-			for(int k = 0; k < pathBytes.length; k++) {
+			for(int k = 0; k < length; k++) {
 				if(pathBytes[k] != chars[start + k]) {
 					continue main;
 				}
@@ -258,11 +284,11 @@ public class AnyPathFilters {
 		return null;
 	}
 
-	private static FilterType unencodedMatchChars(AnyPathFilter[] candidates, final char[] chars, int start) {
+	private static FilterType unencodedMatchChars(AnyPathFilter[] candidates, final char[] chars, int start, int length) {
 		main:
 		for(int i = 0; i < candidates.length; i++) {
 			char[] pathChars = candidates[i].pathChars;
-			for(int k = 0; k < pathChars.length; k++) {
+			for(int k = 0; k < length; k++) {
 				if(pathChars[k] != chars[start + k]) {
 					continue main;
 				}
