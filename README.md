@@ -14,7 +14,7 @@ At a glance:
  * **Thread-safety:** filters are thread-safe; create once and reuse
  * **Two implementations with one API:** `core` for JSON which is known to be valid, `jackson` for JSON from external parties (validates the document)
  * **License:** Apache 2.0, on Maven Central
- * **Recipes:** [Logback, Logbook and Spring request/response logging](LOGGING.md#recipes)
+ * **Recipes:** [Logback, Logbook, Spring request/response logging, and logs read by an AI agent (MCP server)](LOGGING.md#recipes)
 
 Try the [live filter utility](https://skjolber.github.io/json-log-filter/) (including JVM bytecode -> WebAssembly by [TeaVM](https://teavm.org/)).
 

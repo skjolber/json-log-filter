@@ -22,7 +22,7 @@ String filtered = filter.process(json); // null if the document could not be fil
 ## Documentation
 
 - [README](https://raw.githubusercontent.com/skjolber/json-log-filter/master/README.md): dependency, quickstart, all operations, path syntax, limits, performance numbers
-- [Logging guide and recipes](https://raw.githubusercontent.com/skjolber/json-log-filter/master/LOGGING.md): Logback, Logbook and Spring request/response logging
+- [Logging guide and recipes](https://raw.githubusercontent.com/skjolber/json-log-filter/master/LOGGING.md): Logback, Logbook, Spring request/response logging, and redacting logs which an AI agent reads (MCP server)
 - [Path module](https://raw.githubusercontent.com/skjolber/json-log-filter/master/impl/path/README.md): a filter per request path
 - [Changelog](https://raw.githubusercontent.com/skjolber/json-log-filter/master/CHANGELOG.md): changes per release, breaking changes
 

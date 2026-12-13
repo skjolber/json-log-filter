@@ -158,3 +158,46 @@ public class JsonBodyLoggingFilter extends OncePerRequestFilter {
 ```
 
 Register it as a bean (for example `@Component`). For a filter per request path, see the [path](impl/path) module.
+
+### Logs read by an AI agent (MCP server)
+A tool which lets an AI agent read logs, for example in an [MCP](https://modelcontextprotocol.io) server, sends what it returns to a model, and often to an external service. Filter each
+log statement in the tool, before it is added to the result, so that nothing unfiltered leaves the server whatever the agent asks for. Limiting the string length and the size of each
+statement also keeps the result small.
+
+```java
+public class LogRedactor {
+
+    // log files are not known to be valid JSON: the Jackson filter validates each line
+    private final JsonFilter filter = JacksonJsonLogFilterBuilder.newBuilder()
+            .withAnonymizeKeys("name", "email", "ssn", "password", "token")
+            .withPruneKeys("requestBody", "responseBody")
+            .withMaxStringLength(256)
+            .withMaxSize(4 * 1024)
+            .build();
+
+    /** The text of a tool result: one filtered log statement per line. */
+    public String redact(List<String> lines) {
+        StringBuilder result = new StringBuilder();
+        int skipped = 0;
+        for(String line : lines) {
+            String filtered = filter.process(line);
+            if(filtered != null) {
+                result.append(filtered).append('\n');
+            } else {
+                // not valid JSON, for example plain text or a stack trace: it can not be filtered, so leave it out
+                skipped++;
+            }
+        }
+        if(skipped > 0) {
+            result.append(skipped).append(" lines which are not JSON were left out\n");
+        }
+        return result.toString();
+    }
+}
+```
+
+Return the text from the tool's handler in place of the lines which were read. Note that
+
+ * only JSON log statements are filtered, and only by field name or path: a name within the text of a message is not found. Prune or truncate such fields, or leave them out.
+ * a list of field names to anonymize misses a field nobody thought of. Where the log format allows it, return only the fields which are known to be safe.
+ * this is a second layer: also filter when the logs are written, as other tools and people read them too.
