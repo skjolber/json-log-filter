@@ -330,7 +330,7 @@ Input:
 After `.withMaxStringLength(32)`:
 ```json
 {
-  "icon": "QUJDREVGR0hJSktMTU5PUFFSU1RVVl... + 46"
+  "icon": "QUJDREVGR0hJSktMTU5PUFFSU1RVVldY... + 40"
 }
 ```
 
