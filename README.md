@@ -458,8 +458,8 @@ about the same for documents from 2 KB to 200 KB.
 Most filters are faster in 7.0.0 and later, see the [changelog](CHANGELOG.md). json-masker has a slightly different use-case.
 
 See the full benchmark results ([JDK
-25](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/refs/heads/main/benchmark/jmh/results/jmh-results-6.0.7.jdk25.json&topBar=off) / [JDK
-26](https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/refs/heads/main/benchmark/jmh/results/jmh-results-6.0.7.jdk26.json&topBar=off)) and the [JMH] module
+25](https://mlangc.github.io/jmh-visualizer/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/refs/heads/main/benchmark/jmh/results/jmh-results-6.0.7.jdk25.json&topBar=off) / [JDK
+26](https://mlangc.github.io/jmh-visualizer/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/refs/heads/main/benchmark/jmh/results/jmh-results-6.0.7.jdk26.json&topBar=off)) and the [JMH] module
 for running the benchmarks.
 
 # See also
