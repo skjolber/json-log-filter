@@ -478,7 +478,6 @@ Alternative JSON filters:
 [Maven]:								https://maven.apache.org/
 [JMH]:									benchmark/jmh
 [xml-log-filter]:				https://github.com/skjolber/xml-log-filter
-[High-performance]:			https://jmh.morethan.io/?source=https://raw.githubusercontent.com/skjolber/json-log-filter/main/docs/benchmark/jmh-result.json&topBar=off
 [Jackson]:							https://github.com/FasterXML/jackson-core
 [json-masker]:					https://github.com/Breus/json-masker
 [JSON]:									https://www.json.org/json-en.html
