@@ -51,5 +51,8 @@ Each iteration targets one benchmark configuration:
 ## Measuring
 
 - **Two JIT states:** some benchmarks land in a fast or a slow state per fork, 10–30% apart, with identical code. Use 6 forks and per-fork scores before deciding on a difference there.
+- **One workload per JVM:** the benchmarks with a `fileName` or `count` parameter run one filter on one document size per JVM, so HotSpot compiles the filter for exactly that workload. A gain there
+  need not hold in a JVM which sees several. For the path filters, confirm a result with `cve.CveMixedPathFilterBenchmark`, which runs filters with 1, 5 and 20 keys on all document sizes in one
+  JVM: two changes to the key match which gave 7–40% at single sizes were within 2% there.
 - **Parallel runs:** pin each run to its own CPUs, at most one run per two real cores. Runs sharing a chiplet are noisier.
 - **Waiting for a background run:** wait for its PID (`kill -0`), not for `pgrep -f <name>`, which matches the waiting shell itself.
