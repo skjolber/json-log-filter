@@ -140,7 +140,7 @@ python3 -m http.server 8080
 ## GitHub Pages deployment
 
 `.github/workflows/pages.yml` builds and deploys on every push to
-`main`/`master` that touches `webapp/teavm/**`, `api/**`, `base/**`, or
+`main` that touches `webapp/teavm/**`, `api/**`, `base/**`, or
 `impl/core/**`.
 
 **One-time repository setup:**

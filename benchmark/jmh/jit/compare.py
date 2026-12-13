@@ -14,7 +14,7 @@ def load(path):
 
 base, other = load(sys.argv[1]), load(sys.argv[2])
 filt = sys.argv[3] if len(sys.argv) > 3 else ""
-print("| Benchmark | Document | master ops/s | PR ops/s | Change |")
+print("| Benchmark | Document | main ops/s | PR ops/s | Change |")
 print("|---|---|---|---|---|")
 for key in sorted(base):
 	if key not in other or filt not in key[0]:
