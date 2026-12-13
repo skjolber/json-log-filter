@@ -30,6 +30,7 @@ Compared implementations include:
 | `cve.CvePrettyPrintedRemoveWhitespaceBenchmark` | Whitespace removal on pretty-printed documents; the other CVE benchmarks run on compact ones |
 | `cve.CvePrettyPrintedPathFilterBenchmark` | The path filters on pretty-printed documents, anonymizing a whole object |
 | `cve.CveUnchangedOutputFilterBenchmark` | Filters with nothing to do: whitespace removal on compacted documents, max size on documents which fit |
+| `cve.CveMixedPathFilterBenchmark` | Path filters with 1, 5 and 20 keys on documents of all sizes in one JVM, as a service runs them; the other benchmarks run one filter on one size per JVM |
 | `BenchmarkRunner` / `JacksonBenchmarkRunner` | Main entry points for ad-hoc runs |
 
 Payload directories: `entur/`, `fda/`, `shopify/`, `usgs/`, `cve/`
