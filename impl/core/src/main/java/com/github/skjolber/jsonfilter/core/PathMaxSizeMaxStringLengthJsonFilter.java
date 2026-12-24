@@ -304,6 +304,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 									
 									bracketLevel = filter.getLevel();
 									mark = filter.getMark();
+									maxSizeLimit = filter.getMaxSizeLimit();
 
 									break loop;
 								}
@@ -641,6 +642,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 
 									bracketLevel = filter.getLevel();
 									mark = filter.getMark();
+									maxSizeLimit = filter.getMaxSizeLimit();
 
 									break loop;
 								}

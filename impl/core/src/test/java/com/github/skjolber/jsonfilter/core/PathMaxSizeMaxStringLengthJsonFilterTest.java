@@ -373,6 +373,24 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 	}
 
 	@Test
+	public void testPathMatchesExhaustedWithMaxSizeWithinArray() throws Exception {
+		// After the last allowed match, the rest of the document is filtered for max size and max string length
+		// only. That scan moves the size limit when it enters the array, and the document is cut within the array.
+		String json = "{\"s\":0,\"t\":[\"x\",0]}";
+		String expected = "{\"s\":\"*\",\"t\":[]}";
+
+		PathMaxSizeMaxStringLengthJsonFilter filter =
+			new PathMaxSizeMaxStringLengthJsonFilter(1, 18, 1, new String[]{"//s"}, null);
+		StringBuilder charOutput = new StringBuilder();
+		assertTrue(filter.process(json.toCharArray(), 0, json.length(), charOutput));
+		assertEquals(expected, charOutput.toString());
+
+		byte[] byteResult = filter.process(json.getBytes(StandardCharsets.UTF_8));
+		assertNotNull(byteResult);
+		assertEquals(expected, new String(byteResult, StandardCharsets.UTF_8));
+	}
+
+	@Test
 	public void testPruneRemoveLastFilterLargePruneMessage() throws Exception {
 		// When the prune message is much larger than the value being replaced, the added size may push the cursor past the size limit, and the filter removes the partial entry.
 		MustContrainMultiPathMaxSizeMaxStringLengthJsonFilter filter =
