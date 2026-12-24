@@ -712,6 +712,11 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 		while(chars[start] <= 0x20) {
 			start++;
 		}
+		// A BOM can hide an object or array from path matching. Reject it on the scalar path,
+		// before writing anything, so ordinary objects and arrays pay no extra check.
+		if(chars[start] == '\uFEFF') {
+			throw new IllegalArgumentException("Unexpected byte order mark");
+		}
 		// ranges are added in order
 		if(removeWhitespace && start > offset) {
 			filter.addDelete(offset, start);
