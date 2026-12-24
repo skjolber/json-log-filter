@@ -84,6 +84,27 @@ public abstract class AbstractRangesFilter {
 		filterIndex -= 3;
 	}
 	
+	/**
+	 * Discard a replacement while walking the ranges backwards. Return the
+	 * original start and restore the size accounting for the remaining prefix.
+	 */
+	protected int discardLastReplacement(int pruneLength, int anonymizeLength, int truncateLength) {
+		filterIndex -= 3;
+		int start = filter[filterIndex];
+		int end = filter[filterIndex + 1];
+		int type = filter[filterIndex + 2];
+		int replacementLength;
+		if(type == FILTER_PRUNE) {
+			replacementLength = pruneLength;
+		} else if(type == FILTER_ANON) {
+			replacementLength = anonymizeLength;
+		} else {
+			replacementLength = truncateLength + lengthToDigits(-type);
+		}
+		removedLength -= end - start - replacementLength;
+		return start;
+	}
+
 	// for testing
 	protected int[] getFilter() {
 		return filter;

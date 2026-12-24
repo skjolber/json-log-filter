@@ -63,7 +63,7 @@ private MaxSizeMode maxSizeMode = MaxSizeMode.LENIENT;
 
 /**
  * Choose how the size limit handles growing path replacements. Defaults to
- * {@link MaxSizeMode#LENIENT}. Both modes filter in one pass.
+ * {@link MaxSizeMode#LENIENT}. Both modes match paths once.
  *
  * @param mode size policy for pruning and anonymizing
  * @return this builder

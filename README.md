@@ -389,10 +389,12 @@ filter = DefaultJsonLogFilterBuilder.newBuilder()
 
 The size is measured like the output: in characters for `String` and `char[]` output, in bytes for `byte[]` output.
 
-Core path filters offer two ways to handle replacements that grow the document. Both modes filter in one pass.
+Core path filters offer two ways to handle replacements that grow the document. Both modes match paths once.
 
 * `MaxSizeMode.LENIENT` (default) skips size checks once the remaining input fits. Pruning or masking short values can then push the output past the target.
-* `MaxSizeMode.STRICT` keeps checking the budget while replacements could exceed it. Use it when the output size matters more than the shortcut.
+* `MaxSizeMode.STRICT` enforces the limit even if replacements make a document grow. When preserving whitespace, the filter can still take the shortcut. If replacements push the result over the limit, it scans backward through the recorded changes before writing the output.
+
+Once the filter reaches `maxPathMatches` and only the size limit remains, it scans backward if the cut is closer to the end of the input. Otherwise it continues forward from the last match. Whitespace removal and any remaining string truncation continue forward.
 
 ```java
 import com.github.skjolber.jsonfilter.core.MaxSizeMode;

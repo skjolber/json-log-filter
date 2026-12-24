@@ -84,15 +84,104 @@ class ReplacementGrowthTest {
 		}
 	}
 
-	private static void check(JsonFilter filter, String input, String expected) {
+	@Test
+	void lastMatchLeavesOnlyASizeCut() {
+		String prefix = "  {\"s\":1,\"values\":[12345,67890,12345,67890";
+		String input = prefix + ",\"\\\"},]\"]}  ";
+		String expected = prefix.replace("\"s\":1", "\"s\":\"*\"") + "]}";
+		for(String path : List.of("$.s", "$..s")) {
+			for(MaxSizeMode mode : MaxSizeMode.values()) {
+				JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder().withAnonymizePaths(path)
+						.withMaxPathMatches(1).withMaxSize(expected.length()).withMaxSizeMode(mode).build();
+				check(filter, input, expected);
+			}
+		}
+	}
+
+	@Test
+	void strictDropsOnlyTheAnonymizedValuesThatDoNotFit() {
+		String input = "{\"s\":[1,2,3,4]}";
+		for(String path : List.of("$.s", "$..s")) {
+			JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder().withAnonymizePaths(path)
+					.withMaxSize(input.length()).withMaxSizeMode(MaxSizeMode.STRICT).build();
+			DefaultJsonFilterMetrics metrics = check(filter, input, "{\"s\":[\"*\",\"*\"]}");
+			assertThat(metrics.getAnonymize()).isEqualTo(2);
+		}
+	}
+
+	@Test
+	void strictSkipsAnEntirePrunedSubtreeWhenTheReplacementDoesNotFit() {
+		String input = "{\"keep\":1,\"s\":{\"private\":[1,2,3]}}";
+		for(String path : List.of("$.s", "$..s")) {
+			JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder().withPrunePaths(path).withPruneMessage("x".repeat(24))
+					.withMaxSize(input.length()).withMaxSizeMode(MaxSizeMode.STRICT).build();
+			DefaultJsonFilterMetrics metrics = check(filter, input, "{\"keep\":1}");
+			assertThat(metrics.getPrune()).isEqualTo(0);
+		}
+	}
+
+	@Test
+	void strictDiscardsStringTruncationBeyondTheCut() {
+		String input = "{\"s\":0,\"text\":\"a\\\"bcdefghijklmnopqrst\"}";
+		String message = "x".repeat(24);
+		JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder().withAnonymizeKeys("s").withAnonymizeMessage(message)
+				.withMaxStringLength(3).withMaxSize(input.length()).withMaxSizeMode(MaxSizeMode.STRICT).build();
+		DefaultJsonFilterMetrics metrics = check(filter, input, "{\"s\":\"" + message + "\"}");
+		assertThat(metrics.getAnonymize()).isEqualTo(1);
+		assertThat(metrics.getMaxStringLength()).isEqualTo(0);
+	}
+
+	@Test
+	void strictClosesDeeplyNestedArraysAndObjects() {
+		String prefix = "{\"s\":0,\"items\":" + "[{\"a\":".repeat(20);
+		String suffix = "}]".repeat(20) + "}";
+		String input = prefix + "[1,2,3]" + suffix;
+		JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder().withAnonymizeKeys("s")
+				.withMaxSize(input.length()).withMaxSizeMode(MaxSizeMode.STRICT).build();
+		check(filter, input, prefix.replace("\"s\":0", "\"s\":\"*\"") + "[1,2]" + suffix);
+	}
+
+	@Test
+	void strictCanTrimJustTheTrailingWhitespace() {
+		String input = "{\"s\":0}    ";
+		JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder().withAnonymizeKeys("s")
+				.withMaxSize(input.length()).withMaxSizeMode(MaxSizeMode.STRICT).build();
+		check(filter, input, "{\"s\":\"*\"}  ");
+	}
+
+	@Test
+	void reserveNestedClosingBracketsAfterTheLastMatch() {
+		JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder().withAnonymizeKeys("s")
+				.withMaxPathMatches(1).withMaxStringLength(1).withMaxSize(18).withMaxSizeMode(MaxSizeMode.STRICT).build();
+		check(filter, "{\"s\":0,\"t\":[\"x\",0]}", "{\"s\":\"*\",\"t\":[]}");
+	}
+
+	@Test
+	void stringTruncationStillRunsAfterTheLastMatch() {
+		String input = "{\"s\":0,\"text\":\"12345678901234567890\"}";
+		String expected = "{\"s\":\"*\",\"text\":\"1... + 19\"}";
+		JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder().withAnonymizeKeys("s")
+				.withMaxPathMatches(1).withMaxStringLength(1).withMaxSize(expected.length() + 1).build();
+		check(filter, input, expected);
+	}
+
+	private static DefaultJsonFilterMetrics check(JsonFilter filter, String input, String expected) {
 		DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
 		assertThat(filter.process(input, metrics)).isEqualTo(expected);
 		assertThat(metrics.getInputSize()).isEqualTo(input.length());
 		assertThat(metrics.getOutputSize()).isEqualTo(expected.length());
+		StringBuilder buffer = new StringBuilder("prefix");
+		assertThat(filter.process(("xx" + input + "yy").toCharArray(), 2, input.length(), buffer)).isTrue();
+		assertThat(buffer.toString()).isEqualTo("prefix" + expected);
+		DefaultJsonFilterMetrics charMetrics = metrics;
 		metrics = new DefaultJsonFilterMetrics();
 		byte[] padded = ("xx" + input + "yy").getBytes(UTF_8);
 		assertThat(filter.process(padded, 2, padded.length - 4, metrics)).isEqualTo(expected.getBytes(UTF_8));
 		assertThat(metrics.getInputSize()).isEqualTo(input.getBytes(UTF_8).length);
 		assertThat(metrics.getOutputSize()).isEqualTo(expected.getBytes(UTF_8).length);
+		assertThat(metrics.getAnonymize()).isEqualTo(charMetrics.getAnonymize());
+		assertThat(metrics.getPrune()).isEqualTo(charMetrics.getPrune());
+		assertThat(metrics.getMaxStringLength()).isEqualTo(charMetrics.getMaxStringLength());
+		return metrics;
 	}
 }

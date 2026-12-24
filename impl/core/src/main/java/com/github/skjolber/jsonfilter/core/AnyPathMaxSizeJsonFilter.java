@@ -39,9 +39,22 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 		filter.setReplacementGrowth(strictMaxSize);
 
 		try {
-			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
-			filter.setMark(start);
-			return rangesAnyPathMaxSize(chars, start, offset + length, start + maxSize, anyPathFilters, maxPathMatches, filter);
+			int end = offset + length;
+			if(strictMaxSize && length <= maxSize) {
+				if(maxPathMatches == -1) {
+					rangesAnyPath(chars, offset, end, anyPathFilters, filter);
+				} else {
+					rangesAnyPath(chars, offset, end, maxPathMatches, anyPathFilters, filter);
+				}
+			} else {
+				int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
+				filter.setMark(start);
+				rangesAnyPathMaxSize(chars, start, end, start + maxSize, anyPathFilters, maxPathMatches, filter);
+			}
+			if(filter.isReplacementGrowth() && filter.getMaxOutputLength() > maxSize) {
+				filter.trimFromEnd(chars, end, offset + maxSize + filter.getRemovedLength());
+			}
+			return filter;
 		} catch(Exception e) {
 			return null;
 		}
@@ -57,9 +70,22 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 		filter.setReplacementGrowth(strictMaxSize);
 		
 		try {
-			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
-			filter.setMark(start);
-			return rangesAnyPathMaxSize(chars, start, offset + length, start + maxSize, anyPathFilters, maxPathMatches, filter);
+			int end = offset + length;
+			if(strictMaxSize && length <= maxSize) {
+				if(maxPathMatches == -1) {
+					rangesAnyPath(chars, offset, end, anyPathFilters, filter);
+				} else {
+					rangesAnyPath(chars, offset, end, maxPathMatches, anyPathFilters, filter);
+				}
+			} else {
+				int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
+				filter.setMark(start);
+				rangesAnyPathMaxSize(chars, start, end, start + maxSize, anyPathFilters, maxPathMatches, filter);
+			}
+			if(filter.isReplacementGrowth() && filter.getMaxOutputLength() > maxSize) {
+				filter.trimFromEnd(chars, end, offset + maxSize + filter.getRemovedLength());
+			}
+			return filter;
 		} catch(Exception e) {
 			return null;
 		}
@@ -201,34 +227,26 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 							}
 						}
 
+						// The size limit can interrupt anonymization inside the last match.
+						if(offset >= maxSizeLimit) {
+							break loop;
+						}
+
 						if(pathMatches != -1) {
 							pathMatches--;
 							if(pathMatches == 0) {
-								if(maxSizeLimit >= maxReadLimit) {
-									// filtering finished, i.e. keep the rest of the document
-									filter.setLevel(0);
-									return filter;
-								}
-								
-								// filtering only for max size
 								filter.setMark(mark);
 								filter.setLevel(bracketLevel);
-								
 								return rangesMaxSize(chars, offset, maxReadLimit, maxSizeLimit, filter);
 							}							
 						}
 
-						if(maxSizeLimit >= maxReadLimit && !filter.isReplacementGrowth()) {
+						if(maxSizeLimit >= maxReadLimit) {
 							// filtering only for path, i.e. keep the rest of the document
 							filter.setLevel(0);
 							
 							rangesAnyPath(chars, offset, maxReadLimit, pathMatches, anyPathFilters, filter);
 							return filter;
-						}
-						
-						if(offset >= maxSizeLimit) {
-							// filtering completed
-							break loop;
 						}
 
 					} else {
@@ -266,8 +284,16 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	}
 
 	protected static CharArrayRangesSizeFilter rangesMaxSize(final char[] chars, int offset, int maxReadLimit, int maxSizeLimit, CharArrayRangesSizeFilter filter) {
-		boolean[] squareBrackets = filter.getSquareBrackets();
 		int bracketLevel = filter.getLevel();
+		// Closing brackets are already in the input. Compare the distances
+		// to the cut from the last match and from the end of the document.
+		int limit = maxSizeLimit + bracketLevel;
+		if(maxReadLimit - limit <= limit - offset) {
+			filter.trimFromEnd(chars, maxReadLimit, limit);
+			return filter;
+		}
+
+		boolean[] squareBrackets = filter.getSquareBrackets();
 		int mark = filter.getMark();
 		
 		loop:
@@ -469,34 +495,26 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 							}
 						}
 						
+						// The size limit can interrupt anonymization inside the last match.
+						if(offset >= maxSizeLimit) {
+							break loop;
+						}
+
 						if(pathMatches != -1) {
 							pathMatches--;
 							if(pathMatches == 0) {
-								if(maxSizeLimit >= maxReadLimit) {
-									// filtering finished, i.e. keep the rest of the document
-									filter.setLevel(0);
-									return filter;
-								}
-								
-								// filtering only for max size
 								filter.setMark(mark);
 								filter.setLevel(bracketLevel);
-
 								return rangesMaxSize(chars, offset, maxReadLimit, maxSizeLimit, filter);
 							}							
 						}
 
-						if(maxSizeLimit >= maxReadLimit && !filter.isReplacementGrowth()) {
+						if(maxSizeLimit >= maxReadLimit) {
 							// filtering only for path, i.e. keep the rest of the document
 							filter.setLevel(0);
 							
 							rangesAnyPath(chars, offset, maxReadLimit, pathMatches, anyPathFilters, filter);
 							return filter;
-						}
-
-						if(offset >= maxSizeLimit) {
-							// filtering completed
-							break loop;
 						}
 						
 					} else {
@@ -532,8 +550,16 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	}
 	
 	protected static ByteArrayRangesSizeFilter rangesMaxSize(final byte[] chars, int offset, int maxReadLimit, int maxSizeLimit, ByteArrayRangesSizeFilter filter) {
-		boolean[] squareBrackets = filter.getSquareBrackets();
 		int bracketLevel = filter.getLevel();
+		// Closing brackets are already in the input. Compare the distances
+		// to the cut from the last match and from the end of the document.
+		int limit = maxSizeLimit + bracketLevel;
+		if(maxReadLimit - limit <= limit - offset) {
+			filter.trimFromEnd(chars, maxReadLimit, limit);
+			return filter;
+		}
+
+		boolean[] squareBrackets = filter.getSquareBrackets();
 		int mark = filter.getMark();
 		
 		loop:

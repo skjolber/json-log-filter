@@ -2,7 +2,7 @@ package com.github.skjolber.jsonfilter.core;
 
 /**
  * How core path filters account for replacements that can increase the output size.
- * Both modes scan a document once.
+ * Both modes match paths once.
  */
 public enum MaxSizeMode {
 	/**
@@ -11,6 +11,6 @@ public enum MaxSizeMode {
 	 */
 	LENIENT,
 
-	/** Keep checking the remaining budget while path replacements can grow the output. */
+	/** Enforce the size limit even when path replacements grow the output. */
 	STRICT
 }
