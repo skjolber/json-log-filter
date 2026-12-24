@@ -24,6 +24,7 @@ import java.io.OutputStream;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.AbstractJsonFilter;
+import com.github.skjolber.jsonfilter.base.AbstractRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.CharArrayRangesFilter;
 
@@ -35,6 +36,42 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 
 	public MaxSizeJsonFilter(int maxSize) {
 		this(FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE, maxSize);
+	}
+
+	// Drop only as much leading whitespace as needed to fit an empty root.
+	// Preserve whitespace whenever both brackets fit, including at a slice offset.
+	static int startOfDocument(char[] chars, int offset, int length, int maxSize, AbstractRangesFilter filter) {
+		if(chars[offset] <= 0x20 && maxSize >= 2) {
+			int start = offset;
+			while(start < offset + length && chars[start] <= 0x20) {
+				start++;
+			}
+			if(start < offset + length && start - offset > maxSize - 2) {
+				start -= maxSize - 2;
+				if(filter != null) {
+					filter.addDelete(offset, start);
+				}
+				return start;
+			}
+		}
+		return offset;
+	}
+
+	static int startOfDocument(byte[] chars, int offset, int length, int maxSize, AbstractRangesFilter filter) {
+		if(chars[offset] <= 0x20 && maxSize >= 2) {
+			int start = offset;
+			while(start < offset + length && chars[start] <= 0x20) {
+				start++;
+			}
+			if(start < offset + length && start - offset > maxSize - 2) {
+				start -= maxSize - 2;
+				if(filter != null) {
+					filter.addDelete(offset, start);
+				}
+				return start;
+			}
+		}
+		return offset;
 	}
 
 	@Override
@@ -99,7 +136,8 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = buffer.length();
 		
 		try {
-			processMaxSize(chars, offset, length, offset + maxSize, buffer);
+			int start = startOfDocument(chars, offset, length, maxSize, null);
+			processMaxSize(chars, start, length - (start - offset), start + maxSize, buffer);
 			
 			if(metrics != null) {
 				metrics.onInput(length);
@@ -298,7 +336,8 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.size();
 		
 		try {
-			processMaxSize(chars, offset, length, offset + maxSize, output);
+			int start = startOfDocument(chars, offset, length, maxSize, null);
+			processMaxSize(chars, start, length - (start - offset), start + maxSize, output);
 			
 			if(metrics != null) {
 				metrics.onInput(length);

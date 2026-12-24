@@ -118,7 +118,8 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		int bufferLength = buffer.length();
 
 		try {
-			processMaxSizeFromEnd(chars, offset, length, offset + maxSize, buffer);
+			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, null);
+			processMaxSizeFromEnd(chars, start, length - (start - offset), start + maxSize, buffer);
 
 			if (metrics != null) {
 				metrics.onInput(length);
@@ -246,7 +247,8 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.size();
 
 		try {
-			processMaxSizeFromEnd(chars, offset, length, offset + maxSize, output);
+			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, null);
+			processMaxSizeFromEnd(chars, start, length - (start - offset), start + maxSize, output);
 
 			if (metrics != null) {
 				metrics.onInput(length);
