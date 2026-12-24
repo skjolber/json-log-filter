@@ -1,7 +1,6 @@
 module com.github.skjolber.jsonfilter.core {
-	requires com.github.skjolber.jsonfilter;
+	requires transitive com.github.skjolber.jsonfilter;
 	requires com.github.skjolber.jsonfilter.base;
-	requires com.github.skjolber.jsonfilter.base.path;
 	
 	exports com.github.skjolber.jsonfilter.core;
 	exports com.github.skjolber.jsonfilter.core.pp;
