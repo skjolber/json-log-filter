@@ -548,7 +548,7 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 
 		for(int maxSize : new int[] {json.length(), 60}) {
 			PathMaxSizeMaxStringLengthJsonFilter filter =
-				new PathMaxSizeMaxStringLengthJsonFilter(-1, maxSize, -1, new String[]{"//id"}, new String[]{"/a/id", "/c/id"}, MaxSizeMode.STRICT);
+				new PathMaxSizeMaxStringLengthJsonFilter(-1, maxSize, -1, new String[]{"//id"}, new String[]{"/a/id", "/c/id"});
 			StringBuilder charOutput = new StringBuilder();
 			assertTrue(filter.process(json.toCharArray(), 0, json.length(), charOutput));
 			assertEquals(expected, charOutput.toString());

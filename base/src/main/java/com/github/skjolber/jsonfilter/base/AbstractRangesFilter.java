@@ -37,6 +37,14 @@ public abstract class AbstractRangesFilter {
 		this.filter = new int[Math.min(initialCapacity, MAX_INITIAL_ARRAY_SIZE) * 3];
 	}
 	
+	/** Take over a completed set of ranges without allocating or copying its backing array. */
+	protected AbstractRangesFilter(AbstractRangesFilter source) {
+		this.maxLength = source.maxLength;
+		this.removedLength = source.removedLength;
+		this.filter = source.filter;
+		this.filterIndex = source.filterIndex;
+	}
+
 	protected void addMaxLength(int start, int end, int length) {
 		add(start, end, -length);
 	}
@@ -103,6 +111,14 @@ public abstract class AbstractRangesFilter {
 		}
 		removedLength -= end - start - replacementLength;
 		return start;
+	}
+
+	/** A truncated input slice may end inside a recorded replacement. Reject overlapping ranges before writing. */
+	protected void deleteTail(int start, int end) {
+		if(filterIndex > 0 && filter[filterIndex - 2] > start) {
+			throw new IllegalArgumentException("Cut overlaps a replacement");
+		}
+		addDelete(start, end);
 	}
 
 	// for testing

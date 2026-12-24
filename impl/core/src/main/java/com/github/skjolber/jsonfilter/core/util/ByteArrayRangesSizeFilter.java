@@ -16,6 +16,29 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter {
 		super(initialCapacity, length, pruneMessage, anonymizeMessage, truncateMessage);
 	}
 
+	/**
+	 * An initially fitting input or suffix can outgrow the limit after path filtering.
+	 * Reuse its ranges and allocate bracket storage only if a cut is needed.
+	 */
+	public static ByteArrayRangesFilter enforceMaxSize(byte[] chars, int end, int maxSize, ByteArrayRangesFilter ranges) {
+		if(ranges == null || ranges.getMaxOutputLength() <= maxSize) {
+			return ranges;
+		}
+		int excess = ranges.getMaxOutputLength() - maxSize;
+		ByteArrayRangesSizeFilter filter;
+		if(ranges instanceof ByteArrayRangesSizeFilter) {
+			filter = (ByteArrayRangesSizeFilter) ranges;
+		} else {
+			filter = new ByteArrayRangesSizeFilter(ranges);
+		}
+		filter.trimFromEnd(chars, end, end - excess);
+		return filter;
+	}
+
+	private ByteArrayRangesSizeFilter(ByteArrayRangesFilter source) {
+		super(source);
+	}
+
 	/** true if prune and anonymize messages make the output larger than the input, so that the rest of the document cannot be kept without max size checks */
 	protected boolean replacementGrowth;
 
@@ -46,7 +69,7 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter {
 		}
 		if(pos <= limit) {
 			// Only trailing whitespace overflows.
-			addDelete(limit, end);
+			deleteTail(limit, end);
 			return;
 		}
 
@@ -73,7 +96,7 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter {
 					}
 					if(pos <= limit - depth) {
 						level = depth;
-						addDelete(pos, end);
+						deleteTail(pos, end);
 						return;
 					}
 					break;
@@ -81,7 +104,7 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter {
 				case '[':
 					if(pos + 1 <= limit - depth) {
 						level = depth;
-						addDelete(pos + 1, end);
+						deleteTail(pos + 1, end);
 						return;
 					}
 					depth--;
@@ -96,7 +119,7 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter {
 					break;
 			}
 		}
-		addDelete(start, end);
+		deleteTail(start, end);
 	}
 
 	/**

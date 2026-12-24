@@ -15,7 +15,6 @@ import org.openjdk.jmh.annotations.State;
 
 import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.core.DefaultJsonLogFilterBuilder;
-import com.github.skjolber.jsonfilter.core.MaxSizeMode;
 
 /**
  * An early match in a 16 KB document. Either the path match limit leaves
@@ -26,7 +25,7 @@ import com.github.skjolber.jsonfilter.core.MaxSizeMode;
 @BenchmarkMode(Mode.Throughput)
 public class PathMaxSizeAfterMatchBenchmark {
 
-	@Param({"nearEnd", "smallLimit", "strictGrowth"})
+	@Param({"nearEnd", "smallLimit", "replacementGrowth"})
 	public String scenario;
 
 	private JsonFilter filter;
@@ -48,8 +47,8 @@ public class PathMaxSizeAfterMatchBenchmark {
 			case "smallLimit":
 				builder.withMaxPathMatches(1).withMaxSize(256);
 				break;
-			case "strictGrowth":
-				builder.withMaxSizeMode(MaxSizeMode.STRICT).withMaxSize(json.length());
+			case "replacementGrowth":
+				builder.withMaxSize(json.length());
 				break;
 			default:
 				throw new IllegalArgumentException(scenario);

@@ -1,14 +1,12 @@
 package com.github.skjolber.jsonfilter.core.ws;
 
 import java.io.IOException;
-import java.util.Objects;
 
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.path.PathItem;
 import com.github.skjolber.jsonfilter.base.path.any.AnyPathFilters;
 import com.github.skjolber.jsonfilter.core.MaxSizeJsonFilter;
-import com.github.skjolber.jsonfilter.core.MaxSizeMode;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayWhitespaceFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayWhitespaceSizeFilter;
@@ -18,30 +16,35 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayWhitespaceSizeFilter;
 
 /**
  * Filter for paths, max string length and max size, removing whitespace.
- * The configured mode selects a single scan before any output is written.
+ * If replacements push a fitting document over the limit, trim only the
+ * newly written part of the output buffer. Paths are matched once.
  */
 
 public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMaxStringLengthRemoveWhitespaceJsonFilter {
 
-	private final boolean strictMaxSize;
+	// A cut must never split a user-supplied JSON object or array replacement.
+	private final boolean scalarReplacements;
+	private final int guaranteedFit;
 
 	public PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage,
 			String anonymizeMessage, String truncateMessage) {
-		this(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage, MaxSizeMode.LENIENT);
-	}
-
-	public PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage,
-			String anonymizeMessage, String truncateMessage, MaxSizeMode maxSizeMode) {
 		super(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
-		this.strictMaxSize = Objects.requireNonNull(maxSizeMode, "maxSizeMode") == MaxSizeMode.STRICT;
+		this.scalarReplacements = (this.prunes.length == 0 || isNonStructural(pruneJsonValue, 0, pruneJsonValue.length))
+				&& (this.anonymizes.length == 0 || isNonStructural(anonymizeJsonValue, 0, anonymizeJsonValue.length));
+
+		// Each replacement consumes at least one input unit. UTF-8 sizes also bound character counts.
+		int longest = 1;
+		if(this.prunes.length > 0) {
+			longest = Math.max(longest, pruneJsonValueAsBytes.length);
+		}
+		if(this.anonymizes.length > 0) {
+			longest = Math.max(longest, anonymizeJsonValueAsBytes.length);
+		}
+		this.guaranteedFit = this.maxSize / longest;
 	}
 
 	public PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes) {
 		this(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE);
-	}
-
-	public PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, MaxSizeMode maxSizeMode) {
-		this(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE, maxSizeMode);
 	}
 
 	public boolean process(final char[] chars, int offset, int length, final StringBuilder buffer, JsonFilterMetrics metrics) {
@@ -55,10 +58,12 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 			}
 		}
 
-		if(!mustConstrainMaxSize(length, strictMaxSize)) {
-			return super.process(chars, offset, length, buffer, metrics);
+		if(!mustConstrainMaxSize(length)) {
+			if(length <= guaranteedFit) {
+				return super.process(chars, offset, length, buffer, metrics);
+			}
+			return filterAndTrim(chars, offset, length, buffer, metrics);
 		}
-
 		int bufferLength = buffer.length();
 
 		int maxSizeLimit = offset + maxSize;
@@ -91,6 +96,30 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 			buffer.setLength(bufferLength);
 			return false;
 		}
+	}
+
+	private boolean filterAndTrim(char[] chars, int offset, int length, StringBuilder buffer, JsonFilterMetrics metrics) {
+		int bufferLength = buffer.length();
+		CompactReplacements replacements = null;
+		if(metrics != null || !scalarReplacements) {
+			replacements = new CompactReplacements(buffer::length, pruneJsonValue.length, anonymizeJsonValue.length);
+		}
+		if(!super.process(chars, offset, length, buffer, replacements)) {
+			return false;
+		}
+		int end = buffer.length();
+		try {
+			if(end - bufferLength > maxSize) {
+				CompactSizeLimit.trim(buffer::charAt, buffer::setLength, value -> buffer.append((char)value), bufferLength, end, maxSize, replacements);
+			}
+			if(metrics != null) {
+				replacements.report(metrics, length, end - bufferLength, buffer.length() - bufferLength);
+			}
+		} catch(Exception e) {
+			buffer.setLength(bufferLength);
+			return false;
+		}
+		return true;
 	}
 
 	protected int processMaxSize(final char[] chars, int offset, int maxReadLimit, int level, final StringBuilder buffer, int pathMatches, CharArrayWhitespaceSizeFilter filter,
@@ -481,10 +510,12 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 			}
 		}
 
-		if(!mustConstrainMaxSize(length, strictMaxSize)) {
-			return super.process(chars, offset, length, output, metrics);
+		if(!mustConstrainMaxSize(length)) {
+			if(length <= guaranteedFit) {
+				return super.process(chars, offset, length, output, metrics);
+			}
+			return filterAndTrim(chars, offset, length, output, metrics);
 		}
-
 		int bufferLength = output.size();
 
 		int maxSizeLimit = offset + maxSize;
@@ -519,6 +550,30 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 			output.setSize(bufferLength);
 			return false;
 		}
+	}
+
+	private boolean filterAndTrim(byte[] chars, int offset, int length, ResizableByteArrayOutputStream output, JsonFilterMetrics metrics) {
+		int bufferLength = output.size();
+		CompactReplacements replacements = null;
+		if(metrics != null || !scalarReplacements) {
+			replacements = new CompactReplacements(output::size, pruneJsonValueAsBytes.length, anonymizeJsonValueAsBytes.length);
+		}
+		if(!super.process(chars, offset, length, output, replacements)) {
+			return false;
+		}
+		int end = output.size();
+		try {
+			if(end - bufferLength > maxSize) {
+				CompactSizeLimit.trim(output::getByte, output::setSize, output::write, bufferLength, end, maxSize, replacements);
+			}
+			if(metrics != null) {
+				replacements.report(metrics, length, end - bufferLength, output.size() - bufferLength);
+			}
+		} catch(Exception e) {
+			output.setSize(bufferLength);
+			return false;
+		}
+		return true;
 	}
 
 	protected int processMaxSize(final byte[] chars, int offset, int maxReadLimit, int level, final ResizableByteArrayOutputStream stream, int pathMatches, ByteArrayWhitespaceSizeFilter filter,

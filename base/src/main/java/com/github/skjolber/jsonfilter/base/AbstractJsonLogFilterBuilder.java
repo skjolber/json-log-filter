@@ -117,8 +117,8 @@ public abstract class AbstractJsonLogFilterBuilder<B extends AbstractJsonLogFilt
 	 * and open objects and arrays are closed, so the output is still valid JSON.
 	 * <p>
 	 * The size is measured in characters for {@code String} and {@code char[]} output,
-	 * and in bytes for {@code byte[]} output. The limit is approximate. In particular,
-	 * path replacements can grow the output beyond the target in lenient mode.
+	 * and in bytes for {@code byte[]} output. Core path filters account for replacements
+	 * that increase the output size. A scalar root that cannot be shortened is kept.
 	 *
 	 * @param maxSize maximum output size, in characters or bytes
 	 * @return this builder

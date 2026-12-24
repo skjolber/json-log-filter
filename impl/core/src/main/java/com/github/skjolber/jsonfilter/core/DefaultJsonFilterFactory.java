@@ -16,8 +16,6 @@
  */
 package com.github.skjolber.jsonfilter.core;
 
-import java.util.Objects;
-
 import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.base.AbstractJsonFilter;
 import com.github.skjolber.jsonfilter.base.AbstractJsonFilterFactory;
@@ -36,20 +34,6 @@ import com.github.skjolber.jsonfilter.core.ws.RemoveWhitespaceJsonFilter;
 
 public class DefaultJsonFilterFactory extends AbstractJsonFilterFactory {
 		
-	private MaxSizeMode maxSizeMode = MaxSizeMode.LENIENT;
-
-	/**
-	 * @param mode how to account for growing path replacements
-	 */
-	public void setMaxSizeMode(MaxSizeMode mode) {
-		maxSizeMode = Objects.requireNonNull(mode, "mode");
-	}
-
-	/** @return the size policy for path filters */
-	public MaxSizeMode getMaxSizeMode() {
-		return maxSizeMode;
-	}
-
 	/**
 	 * Spawn a factory instance. Equivalent to using the default constructor.
 	 * 
@@ -98,7 +82,7 @@ public class DefaultJsonFilterFactory extends AbstractJsonFilterFactory {
 				// TODO more filters for removing whitespace
 				if(isActiveMaxSize()) {
 					return new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(maxStringLength, maxSize, maxPathMatches, anonymizeFilters, pruneFilters, pruneJsonValue, anonymizeJsonValue,
-							truncateStringValue, maxSizeMode);
+							truncateStringValue);
 				}
 				return new PathMaxStringLengthRemoveWhitespaceJsonFilter(maxStringLength, maxPathMatches, anonymizeFilters, pruneFilters, pruneJsonValue, anonymizeJsonValue, truncateStringValue);
 				
@@ -107,7 +91,7 @@ public class DefaultJsonFilterFactory extends AbstractJsonFilterFactory {
 				boolean pruneAllAny = pruneFilters == null || AbstractPathJsonFilter.hasAllAnyPrefix(pruneFilters);
 				if(!isActiveMaxStringLength() && anonymizeAllAny && pruneAllAny && (anonymizeFilters != null || pruneFilters != null)) {
 					if(isActiveMaxSize()) {
-						return new AnyPathMaxSizeJsonFilter(maxSize, maxPathMatches, anonymizeFilters, pruneFilters, pruneJsonValue, anonymizeJsonValue, truncateStringValue, maxSizeMode);
+						return new AnyPathMaxSizeJsonFilter(maxSize, maxPathMatches, anonymizeFilters, pruneFilters, pruneJsonValue, anonymizeJsonValue, truncateStringValue);
 					}
 					return new AnyPathJsonFilter(maxPathMatches, anonymizeFilters, pruneFilters, pruneJsonValue, anonymizeJsonValue, truncateStringValue);
 				}
@@ -115,7 +99,7 @@ public class DefaultJsonFilterFactory extends AbstractJsonFilterFactory {
 				if(isActiveMaxStringLength()) {
 					if(isActiveMaxSize()) {
 						return new PathMaxSizeMaxStringLengthJsonFilter(maxStringLength, maxSize, maxPathMatches, anonymizeFilters, pruneFilters, pruneJsonValue, anonymizeJsonValue,
-								truncateStringValue, maxSizeMode);
+								truncateStringValue);
 					}
 					return new PathMaxStringLengthJsonFilter(maxStringLength, maxPathMatches, anonymizeFilters, pruneFilters, pruneJsonValue, anonymizeJsonValue, truncateStringValue);
 				} else {
@@ -127,7 +111,7 @@ public class DefaultJsonFilterFactory extends AbstractJsonFilterFactory {
 					if(isActiveMaxSize()) {
 						// TODO MultiPathJsonMaxSizeFilter
 						return new PathMaxSizeMaxStringLengthJsonFilter(maxStringLength, maxSize, maxPathMatches, anonymizeFilters, pruneFilters, pruneJsonValue, anonymizeJsonValue,
-								truncateStringValue, maxSizeMode);
+								truncateStringValue);
 					}
 					return new PathJsonFilter(maxPathMatches, anonymizeFilters, pruneFilters, pruneJsonValue, anonymizeJsonValue, truncateStringValue);
 				}

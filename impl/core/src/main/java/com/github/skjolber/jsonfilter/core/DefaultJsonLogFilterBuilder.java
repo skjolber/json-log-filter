@@ -16,7 +16,6 @@
  */
 package com.github.skjolber.jsonfilter.core;
 
-import java.util.Objects;
 import java.util.Set;
 
 import com.github.skjolber.jsonfilter.JsonFilter;
@@ -58,20 +57,6 @@ import com.github.skjolber.jsonfilter.base.AbstractJsonLogFilterBuilder;
  * }</pre>
  */
 public class DefaultJsonLogFilterBuilder extends AbstractJsonLogFilterBuilder<DefaultJsonLogFilterBuilder> {
-
-private MaxSizeMode maxSizeMode = MaxSizeMode.LENIENT;
-
-/**
- * Choose how the size limit handles growing path replacements. Defaults to
- * {@link MaxSizeMode#LENIENT}. Both modes match paths once.
- *
- * @param mode size policy for pruning and anonymizing
- * @return this builder
- */
-public DefaultJsonLogFilterBuilder withMaxSizeMode(MaxSizeMode mode) {
-	maxSizeMode = Objects.requireNonNull(mode, "mode");
-	return this;
-}
 
 /**
  * Create a new builder instance.
@@ -301,7 +286,6 @@ factory.setAnonymizeJsonValue(anonymizeJsonValue);
 factory.setTruncateJsonStringValue(truncateStringValue);
 
 factory.setMaxSize(maxSize);
-factory.setMaxSizeMode(maxSizeMode);
 factory.setRemoveWhitespace(removeWhitespace);
 
 return factory.newJsonFilter();

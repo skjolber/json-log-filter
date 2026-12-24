@@ -389,27 +389,20 @@ filter = DefaultJsonLogFilterBuilder.newBuilder()
 
 The size is measured like the output: in characters for `String` and `char[]` output, in bytes for `byte[]` output.
 
-Core path filters offer two ways to handle replacements that grow the document. Both modes match paths once.
-
-* `MaxSizeMode.LENIENT` (default) skips size checks once the remaining input fits. Pruning or masking short values can then push the output past the target.
-* `MaxSizeMode.STRICT` enforces the limit even if replacements make a document grow. When preserving whitespace, the filter can still take the shortcut. If replacements push the result over the limit, it scans backward through the recorded changes before writing the output.
+Core path filters match paths once, even when pruning or masking makes the JSON larger. If the input fits, the filter checks the result after the replacements. It scans backward only when the result is too large, using the recorded ranges or, when removing whitespace, the output buffer.
 
 Once the filter reaches `maxPathMatches` and only the size limit remains, it scans backward if the cut is closer to the end of the input. Otherwise it continues forward from the last match. Whitespace removal and any remaining string truncation continue forward.
 
 ```java
-import com.github.skjolber.jsonfilter.core.MaxSizeMode;
-
 JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder()
     .withPruneKeys("id")
     .withMaxSize(10)
-    .withMaxSizeMode(MaxSizeMode.STRICT)
     .build();
 ```
 
-For `{"id":1}`, strict mode returns `{}` because the replacement would exceed 10 characters. Lenient mode returns `{"id":"[removed]"}`.
-The same setting is available through `DefaultJsonFilterFactory.setMaxSizeMode(...)`, with or without whitespace removal.
+For `{"id":1}`, the filter returns `{}` because the replacement would exceed 10 characters.
 
-The mode applies to path replacements. A scalar root that cannot be shortened is still kept, and an object or array needs at least two characters or bytes for its brackets.
+A scalar root that cannot be shortened is still kept, and an object or array needs at least two characters or bytes for its brackets.
 
 ## Metrics
 

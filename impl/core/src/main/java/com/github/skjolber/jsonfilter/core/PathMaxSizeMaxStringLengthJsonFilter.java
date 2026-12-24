@@ -1,7 +1,5 @@
 package com.github.skjolber.jsonfilter.core;
 
-import java.util.Objects;
-
 import com.github.skjolber.jsonfilter.base.path.PathItem;
 import com.github.skjolber.jsonfilter.base.path.any.AnyPathFilters;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesFilter;
@@ -11,51 +9,27 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayRangesSizeFilter;
 
 public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJsonFilter {
 
-	private final boolean strictMaxSize;
-
 	public PathMaxSizeMaxStringLengthJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage,
 			String truncateMessage) {
-		this(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage, MaxSizeMode.LENIENT);
-	}
-
-	public PathMaxSizeMaxStringLengthJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage,
-			String truncateMessage, MaxSizeMode maxSizeMode) {
 		super(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
-		this.strictMaxSize = Objects.requireNonNull(maxSizeMode, "maxSizeMode") == MaxSizeMode.STRICT;
 	}
 
 	public PathMaxSizeMaxStringLengthJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes) {
 		this(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE);
 	}
-
-	public PathMaxSizeMaxStringLengthJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, MaxSizeMode maxSizeMode) {
-		this(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE, maxSizeMode);
-	}
-	
 	@Override
 	public CharArrayRangesFilter ranges(final char[] chars, int offset, int length) {
-		if(!mustConstrainMaxSize(length, strictMaxSize)) {
-			return super.ranges(chars, offset, length);
-		}
-
-		final CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(maxPathMatches, length);
-		filter.setReplacementGrowth(strictMaxSize);
 		try {
 			int end = offset + length;
-			if(strictMaxSize && length <= maxSize) {
-				if(rangesMultiPathMaxStringLength(chars, offset, end, maxStringLength + 2, maxPathMatches, 0, pathItem, filter) == null) {
-					return null;
-				}
+			CharArrayRangesFilter ranges;
+			if(!mustConstrainMaxSize(length)) {
+				ranges = super.ranges(chars, offset, length);
 			} else {
+				CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(maxPathMatches, length);
 				int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
-				if(scanWithSize(chars, start, end, start + maxSize, filter) == null) {
-					return null;
-				}
+				ranges = scanWithSize(chars, start, end, start + maxSize, filter);
 			}
-			if(filter.isReplacementGrowth() && filter.getMaxOutputLength() > maxSize) {
-				filter.trimFromEnd(chars, end, offset + maxSize + filter.getRemovedLength());
-			}
-			return filter;
+			return CharArrayRangesSizeFilter.enforceMaxSize(chars, end, maxSize, ranges);
 		} catch(Exception e) {
 			return null;
 		}
@@ -376,28 +350,17 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 
 	@Override
 	public ByteArrayRangesFilter ranges(final byte[] chars, int offset, int length) {
-		if(!mustConstrainMaxSize(length, strictMaxSize)) {
-			return super.ranges(chars, offset, length);
-		}
-
-		final ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(maxPathMatches, length);
-		filter.setReplacementGrowth(strictMaxSize);
 		try {
 			int end = offset + length;
-			if(strictMaxSize && length <= maxSize) {
-				if(rangesMultiPathMaxStringLength(chars, offset, end, maxStringLength + 2, maxPathMatches, 0, pathItem, filter) == null) {
-					return null;
-				}
+			ByteArrayRangesFilter ranges;
+			if(!mustConstrainMaxSize(length)) {
+				ranges = super.ranges(chars, offset, length);
 			} else {
+				ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(maxPathMatches, length);
 				int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
-				if(scanWithSize(chars, start, end, start + maxSize, filter) == null) {
-					return null;
-				}
+				ranges = scanWithSize(chars, start, end, start + maxSize, filter);
 			}
-			if(filter.isReplacementGrowth() && filter.getMaxOutputLength() > maxSize) {
-				filter.trimFromEnd(chars, end, offset + maxSize + filter.getRemovedLength());
-			}
-			return filter;
+			return ByteArrayRangesSizeFilter.enforceMaxSize(chars, end, maxSize, ranges);
 		} catch(Exception e) {
 			return null;
 		}
