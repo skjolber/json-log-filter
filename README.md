@@ -97,7 +97,7 @@ Typical use-cases:
 
 The library automatically selects the most efficient filter implementation for the configured combination of features. 
 
-Remove any leading byte order mark (BOM) before using the core path filters. They reject BOM-prefixed documents to avoid returning unmasked fields.
+Remove any leading byte order mark (BOM) before filtering: it is not part of a JSON document.
 
 When to use something else:
 - **JSON from untrusted parties, with the `core` filters:** they do not validate the document. Use the `jackson` filters for it, see the [Jackson module](#jackson-module).
