@@ -392,6 +392,24 @@ public class AnyPathMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	}
 
 	@Test
+	public void testPruneMessagesLongerThanValuesAfterLongValue() throws Exception {
+		// The document is over max size (67 chars). Pruning the long first value removes enough for the rest
+		// of the document to fit, so its size is no longer checked. But the next prune messages are longer than
+		// the values they replace (96 chars out without max size), so the document must be filtered again.
+		String json = "[{\"id\":\"0123456789abcdefghij\"},{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0}]";
+		String expected = "[{\"id\":\"[removed]\"},{\"id\":\"[removed]\"},{\"id\":\"[removed]\"}]";
+
+		AnyPathMaxSizeJsonFilter filter = new AnyPathMaxSizeJsonFilter(60, -1, null, new String[]{"//id"});
+		StringBuilder sb = new StringBuilder();
+		assertTrue(filter.process(json.toCharArray(), 0, json.length(), sb));
+		assertEquals(expected, sb.toString());
+
+		byte[] result = filter.process(json.getBytes(StandardCharsets.UTF_8));
+		assertNotNull(result);
+		assertEquals(expected, new String(result, StandardCharsets.UTF_8));
+	}
+
+	@Test
 	public void testAnonBreakLoopMessageTooLarge() throws Exception {
 		MaxSizeJsonFilterFunction maxSize = (size) -> new MustContrainAnyPathMaxSizeJsonFilter(size, -1, new String[]{"//k"}, null);
 		assertThat(maxSize, new AnyPathMaxSizeJsonFilter(-1, -1, new String[]{"//k"}, null)).hasAnonymized("//k").hasAnonymizeMetrics();

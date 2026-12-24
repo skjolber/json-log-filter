@@ -559,6 +559,25 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 	}
 
 	@Test
+	public void testPruneMessagesLongerThanValuesAfterLongValue() throws Exception {
+		// The document is over max size (46 chars). Pruning the long first value removes enough for the rest
+		// of the document to fit, so its size is no longer checked. But the next prune messages are longer than
+		// the values they replace (65 chars out without max size), so the document must be filtered again.
+		String json = "{\"a\":\"0123456789abcdefghij\",\"b\":1,\"c\":2,\"d\":3}";
+		String expected = "{\"a\":\"[removed]\",\"b\":\"[removed]\"}";
+
+		PathMaxSizeMaxStringLengthJsonFilter filter =
+			new PathMaxSizeMaxStringLengthJsonFilter(-1, 40, -1, null, new String[]{"/a", "/b", "/c", "/d"});
+		StringBuilder charOutput = new StringBuilder();
+		assertTrue(filter.process(json.toCharArray(), 0, json.length(), charOutput));
+		assertEquals(expected, charOutput.toString());
+
+		byte[] byteResult = filter.process(json.getBytes(StandardCharsets.UTF_8));
+		assertNotNull(byteResult);
+		assertEquals(expected, new String(byteResult, StandardCharsets.UTF_8));
+	}
+
+	@Test
 	public void testSkipObjectMaxSizeOverflow() throws Exception {
 		// Truncating a long string inside a non-matched nested object can bring the remaining size limit up to the document length, causing the filter to transition to unconstrained processing.
 		String longVal = "a".repeat(200);

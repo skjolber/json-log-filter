@@ -18,17 +18,22 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	
 	@Override
 	public CharArrayRangesFilter ranges(final char[] chars, int offset, int length) {
-		boolean replacementGrowth = false;
-		if(!mustConstrainMaxSize(length)) {
-			CharArrayRangesFilter filter = super.ranges(chars, offset, length);
-			// prune and anonymize messages can be longer than the values they replace
-			if(filter == null || !mustConstrainMaxSize(filter.getMaxOutputLength())) {
-				return filter;
-			}
-			// the output would be larger than the max size, so filter with max size
-			replacementGrowth = true;
+		CharArrayRangesFilter filter;
+		if(mustConstrainMaxSize(length)) {
+			filter = rangesAnyPathMaxSize(chars, offset, length, false);
+		} else {
+			filter = super.ranges(chars, offset, length);
 		}
+		// prune and anonymize messages can be longer than the values they replace. The size is not checked for a
+		// document within max size, and no longer for a larger document once enough was removed for the rest to fit
+		if(filter == null || filter.getMaxOutputLength() <= maxSize) {
+			return filter;
+		}
+		// the output would be larger than the max size, so filter again, with size checks to the end
+		return rangesAnyPathMaxSize(chars, offset, length, true);
+	}
 
+	private CharArrayRangesFilter rangesAnyPathMaxSize(final char[] chars, int offset, int length, boolean replacementGrowth) {
 		CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(-1, length);
 		filter.setMark(offset);
 		filter.setReplacementGrowth(replacementGrowth);
@@ -42,17 +47,22 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 
 	@Override
 	public ByteArrayRangesFilter ranges(final byte[] chars, int offset, int length) {
-		boolean replacementGrowth = false;
-		if(!mustConstrainMaxSize(length)) {
-			ByteArrayRangesFilter filter = super.ranges(chars, offset, length);
-			// prune and anonymize messages can be longer than the values they replace
-			if(filter == null || !mustConstrainMaxSize(filter.getMaxOutputLength())) {
-				return filter;
-			}
-			// the output would be larger than the max size, so filter with max size
-			replacementGrowth = true;
+		ByteArrayRangesFilter filter;
+		if(mustConstrainMaxSize(length)) {
+			filter = rangesAnyPathMaxSize(chars, offset, length, false);
+		} else {
+			filter = super.ranges(chars, offset, length);
 		}
-		
+		// prune and anonymize messages can be longer than the values they replace. The size is not checked for a
+		// document within max size, and no longer for a larger document once enough was removed for the rest to fit
+		if(filter == null || filter.getMaxOutputLength() <= maxSize) {
+			return filter;
+		}
+		// the output would be larger than the max size, so filter again, with size checks to the end
+		return rangesAnyPathMaxSize(chars, offset, length, true);
+	}
+
+	private ByteArrayRangesFilter rangesAnyPathMaxSize(final byte[] chars, int offset, int length, boolean replacementGrowth) {
 		ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(-1, length);
 		filter.setMark(offset);
 		filter.setReplacementGrowth(replacementGrowth);
