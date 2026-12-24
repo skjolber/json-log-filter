@@ -109,8 +109,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		int bufferLength = buffer.length();
 
 		try {
-			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, null);
-			processMaxSizeFromEnd(chars, start, length - (start - offset), start + maxSize, buffer);
+			processMaxSizeFromEnd(chars, offset, length, offset + maxSize, buffer);
 
 			if (metrics != null) {
 				metrics.onInput(length);
@@ -157,8 +156,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.size();
 
 		try {
-			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, null);
-			processMaxSizeFromEnd(chars, start, length - (start - offset), start + maxSize, output);
+			processMaxSizeFromEnd(chars, offset, length, offset + maxSize, output);
 
 			if (metrics != null) {
 				metrics.onInput(length);
@@ -373,9 +371,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 			}
 
 			int slashOffset = pos - 1;
-			while (slashOffset >= 0 && chars[slashOffset] == '\\') {
-				slashOffset--;
-			}
+			while (slashOffset >= 0 && chars[slashOffset] == '\\') slashOffset--;
 
 			// odd distance means zero or even backslashes → unescaped opening quote
 			if ((pos - slashOffset) % 2 == 1) {
@@ -412,9 +408,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 			}
 
 			int slashOffset = pos - 1;
-			while (slashOffset >= 0 && chars[slashOffset] == '\\') {
-				slashOffset--;
-			}
+			while (slashOffset >= 0 && chars[slashOffset] == '\\') slashOffset--;
 
 			if ((pos - slashOffset) % 2 == 1) {
 				return pos;

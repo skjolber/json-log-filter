@@ -13,10 +13,11 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 			String truncateMessage) {
 		super(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
 	}
-
+	
 	public PathMaxSizeMaxStringLengthJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes) {
 		this(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE);
 	}
+	
 	@Override
 	public CharArrayRangesFilter ranges(final char[] chars, int offset, int length) {
 		try {
@@ -25,9 +26,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 			if(!mustConstrainMaxSize(length)) {
 				ranges = super.ranges(chars, offset, length);
 			} else {
-				CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(maxPathMatches, length);
-				int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
-				ranges = scanWithSize(chars, start, end, start + maxSize, filter);
+				ranges = scanWithSize(chars, offset, length);
 			}
 			return CharArrayRangesSizeFilter.enforceMaxSize(chars, end, maxSize, ranges);
 		} catch(Exception e) {
@@ -35,16 +34,28 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		}
 	}
 
-	private CharArrayRangesFilter scanWithSize(final char[] chars, int offset, int maxReadLimit, int maxSizeLimit, final CharArrayRangesSizeFilter filter) {
+	private CharArrayRangesFilter scanWithSize(final char[] chars, int offset, int length) {
 		AnyPathFilters anyPathFilters = this.anyPathFilters;
+		
 		int pathMatches = this.maxPathMatches;
-		final int maxStringLength = this.maxStringLength + 2; // account for quotes
-		int level = 0;
-		PathItem pathItem = this.pathItem;
-		int mark = offset;
-		boolean[] squareBrackets = filter.getSquareBrackets();
-		int bracketLevel = 0;
 
+		final int maxStringLength = this.maxStringLength + 2; // account for quotes
+
+		final CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(pathMatches, length);
+
+		int maxReadLimit = offset + length; // i.e. max limit
+		
+		int maxSizeLimit = offset + maxSize;
+
+		int level = 0;
+		
+		PathItem pathItem = this.pathItem;
+		
+		int mark = offset;
+		
+		boolean[] squareBrackets = filter.getSquareBrackets();
+		int bracketLevel = 0;		
+		
 		try {
 			loop:
 			while(offset < maxSizeLimit) {
@@ -356,9 +367,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 			if(!mustConstrainMaxSize(length)) {
 				ranges = super.ranges(chars, offset, length);
 			} else {
-				ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(maxPathMatches, length);
-				int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
-				ranges = scanWithSize(chars, start, end, start + maxSize, filter);
+				ranges = scanWithSize(chars, offset, length);
 			}
 			return ByteArrayRangesSizeFilter.enforceMaxSize(chars, end, maxSize, ranges);
 		} catch(Exception e) {
@@ -366,16 +375,28 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		}
 	}
 
-	private ByteArrayRangesFilter scanWithSize(final byte[] chars, int offset, int maxReadLimit, int maxSizeLimit, final ByteArrayRangesSizeFilter filter) {
+	private ByteArrayRangesFilter scanWithSize(final byte[] chars, int offset, int length) {
 		AnyPathFilters anyPathFilters = this.anyPathFilters;
-		int pathMatches = this.maxPathMatches;
-		final int maxStringLength = this.maxStringLength + 2; // account for quotes
-		int level = 0;
-		PathItem pathItem = this.pathItem;
-		int mark = offset;
-		boolean[] squareBrackets = filter.getSquareBrackets();
-		int bracketLevel = 0;
 
+		int pathMatches = this.maxPathMatches;
+
+		final int maxStringLength = this.maxStringLength + 2; // account for quotes
+
+		final ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(pathMatches, length);
+
+		int maxReadLimit = offset + length;
+		
+		int maxSizeLimit = offset + maxSize;
+
+		int level = 0;
+		
+		PathItem pathItem = this.pathItem;
+		
+		int mark = offset;
+		
+		boolean[] squareBrackets = filter.getSquareBrackets();
+		int bracketLevel = 0;		
+		
 		try {
 			loop:
 			while(offset < maxSizeLimit) {

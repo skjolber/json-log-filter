@@ -7,11 +7,11 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.CharArrayRangesSizeFilter;
 
 public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
-
+	
 	public AnyPathMaxSizeJsonFilter(int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage, String truncateMessage) {
 		super(-1, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
 	}
-
+	
 	public AnyPathMaxSizeJsonFilter(int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes) {
 		this(maxSize, maxPathMatches, anonymizes, prunes, FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE);
 	}
@@ -25,9 +25,8 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 				ranges = super.ranges(chars, offset, length);
 			} else {
 				CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(-1, length);
-				int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
-				filter.setMark(start);
-				ranges = rangesAnyPathMaxSize(chars, start, end, start + maxSize, anyPathFilters, maxPathMatches, filter);
+				filter.setMark(offset);
+				ranges = rangesAnyPathMaxSize(chars, offset, end, offset + maxSize, anyPathFilters, maxPathMatches, filter);
 			}
 			return CharArrayRangesSizeFilter.enforceMaxSize(chars, end, maxSize, ranges);
 		} catch(Exception e) {
@@ -44,9 +43,8 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 				ranges = super.ranges(chars, offset, length);
 			} else {
 				ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(-1, length);
-				int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
-				filter.setMark(start);
-				ranges = rangesAnyPathMaxSize(chars, start, end, start + maxSize, anyPathFilters, maxPathMatches, filter);
+				filter.setMark(offset);
+				ranges = rangesAnyPathMaxSize(chars, offset, end, offset + maxSize, anyPathFilters, maxPathMatches, filter);
 			}
 			return ByteArrayRangesSizeFilter.enforceMaxSize(chars, end, maxSize, ranges);
 		} catch(Exception e) {
