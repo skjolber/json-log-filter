@@ -17,8 +17,7 @@ import com.github.skjolber.jsonfilter.base.path.PathItem;
  * <br>
  * Prune and anonymize messages can be longer than the values they replace. So if the input fits within max size,
  * it is first filtered without max size, and filtered again with max size if the output turns out too large.
- * The metrics then include both passes. For byte output with a multibyte truncation suffix,
- * the size is checked on the first pass because a shorter string can take more bytes.
+ * The metrics then include both passes.
  */
 
 public class JacksonPathMaxSizeMaxStringLengthJsonFilter extends JacksonPathMaxStringLengthJsonFilter implements JacksonJsonFilter {
@@ -127,7 +126,7 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilter extends JacksonPathMaxS
 	}
 	
 	public boolean process(byte[] bytes, int offset, int length, ResizableByteArrayOutputStream output, JsonFilterMetrics metrics) {
-		if(!mustConstrainMaxSize(length) && truncateStringValueUtf8Size == truncateStringValue.length) {
+		if(!mustConstrainMaxSize(length)) {
 			// prune and anonymize messages can be longer than the values they replace,
 			// so check the output size, and filter with max size if it is too large.
 			// The metrics then include both passes.
@@ -190,8 +189,6 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilter extends JacksonPathMaxS
 
 		boolean utf8 = JacksonOutputSize.isUtf8(generator);
 		int truncateSize = utf8 ? truncateStringValueUtf8Size : truncateStringValue.length;
-		// Truncation shortens the decoded string. Only a multibyte suffix can add bytes to the input estimate.
-		int suffixGrowth = truncateSize - truncateStringValue.length;
 		int anonymizeSize = utf8 ? anonymizeJsonValueUtf8Size : anonymizeJsonValue.length;
 		int pruneSize = utf8 ? pruneJsonValueUtf8Size : pruneJsonValue.length;
 
@@ -357,7 +354,7 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilter extends JacksonPathMaxS
 
 			long outputSize = outputSizeSupplier.getAsLong();
 
-			if(outputSize + size + suffixGrowth > maxSize) {
+			if(outputSize + size > maxSize) {
 
 				// do more accurate size calculation
 				int accurateSize = JacksonOutputSize.getAccurateMaxStringSize(parser, fieldName, nextToken, maxStringLength, truncateStringValue, truncateSize, utf8);

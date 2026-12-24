@@ -95,7 +95,7 @@ public class JacksonMaxSizeMaxStringLengthJsonFilter extends JacksonMaxStringLen
 	
 	@Override
 	public boolean process(byte[] bytes, int offset, int length, ResizableByteArrayOutputStream output, JsonFilterMetrics metrics) {
-		if(maxSize >= length && truncateStringValueUtf8Size == truncateStringValue.length) {
+		if(maxSize >= length) {
 			return super.process(bytes, offset, length, output, metrics);
 		}
 	
@@ -148,8 +148,6 @@ public class JacksonMaxSizeMaxStringLengthJsonFilter extends JacksonMaxStringLen
 
 		boolean utf8 = JacksonOutputSize.isUtf8(generator);
 		int truncateSize = utf8 ? truncateStringValueUtf8Size : truncateStringValue.length;
-		// Truncation shortens the decoded string. Only a multibyte suffix can add bytes to the input estimate.
-		int suffixGrowth = truncateSize - truncateStringValue.length;
 
 		String fieldName = null;
         
@@ -185,7 +183,7 @@ public class JacksonMaxSizeMaxStringLengthJsonFilter extends JacksonMaxStringLen
 
 			long outputSize = outputSizeSupplier.getAsLong();
 
-			if(outputSize + size + suffixGrowth > maxSize) {
+			if(outputSize + size > maxSize) {
 
 				// do more accurate size calculation
 				int accurateSize = JacksonOutputSize.getAccurateMaxStringSize(parser, fieldName, nextToken, maxStringLength, truncateStringValue, truncateSize, utf8);
