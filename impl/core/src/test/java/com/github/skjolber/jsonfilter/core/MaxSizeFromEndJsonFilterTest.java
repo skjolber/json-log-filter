@@ -412,6 +412,91 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	}
 
 	// -----------------------------------------------------------------------
+	// one scan loop per input type
+	// -----------------------------------------------------------------------
+
+	/** Replacements of one length, given by their end positions. */
+	private static class FixedLengthReplacements implements MaxSizeFromEndJsonFilter.Replacements {
+		private final int[] ends;
+		private final int length;
+		private int size;
+
+		public FixedLengthReplacements(int length, int... ends) {
+			this.ends = ends;
+			this.length = length;
+			this.size = ends.length;
+		}
+
+		@Override
+		public int lastReplacementEnd() {
+			return size == 0 ? -1 : ends[size - 1];
+		}
+
+		@Override
+		public int discardLastReplacement() {
+			size--;
+			return ends[size] - length;
+		}
+	}
+
+	private static void assertSameCut(MaxSizeFromEndJsonFilter.Cut expected, MaxSizeFromEndJsonFilter.Cut actual, String message) {
+		assertEquals(expected.mark(), actual.mark(), message);
+		assertEquals(expected.level(), actual.level(), message);
+		for (int i = 0; i < expected.level(); i++) {
+			assertEquals(expected.squareBrackets()[i], actual.squareBrackets()[i], message);
+		}
+	}
+
+	@Test
+	public void testFindCutIsTheSameForEachInputType() {
+		// char[], byte[] and StringBuilder each have their own copy of the scan loop
+		String[] jsons = {
+			"{\"a\":1,\"b\":[true,{\"c\":\"x,y]}\"},null],\"d\":\"e\\\"f\"}",
+			"[ { \"key\" : [ 1 , 2 ] } , [ ] ]  ",
+			"[[[1,2],[3,4]],[[5,6],[7,8]]]",
+			"[{\"id\":1,\"name\":\"Alice\",\"tags\":[\"admin\",\"user\"]},{\"id\":2,\"name\":\"Bob\",\"tags\":[\"user\"]}]"
+		};
+		for (String json : jsons) {
+			char[] chars = json.toCharArray();
+			byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+			// from an offset too, and with a bracket stack which must grow
+			for (int start = 0; start <= 1; start++) {
+				for (int limit = start; limit <= chars.length; limit++) {
+					String message = json + " from " + start + " with limit " + limit;
+					MaxSizeFromEndJsonFilter.Cut expected = MaxSizeFromEndJsonFilter.findCut(chars, start, chars.length, limit, new boolean[1], null);
+					assertSameCut(expected, MaxSizeFromEndJsonFilter.findCut(bytes, start, bytes.length, limit, new boolean[1], null), message);
+					assertSameCut(expected, MaxSizeFromEndJsonFilter.findCut(new StringBuilder(json), start, chars.length, limit, new boolean[1], null), message);
+				}
+			}
+		}
+	}
+
+	@Test
+	public void testFindCutWithReplacementsIsTheSameForEachInputType() {
+		// the first and last value are replacements, which a cut must not split
+		String replacement = "{\"hidden\":[1,2]}";
+		String json = "{\"a\":" + replacement + ",\"b\":[1,{\"c\":\"d\"},3],\"e\":" + replacement + "}";
+		int firstEnd = json.indexOf(replacement) + replacement.length();
+		int lastEnd = json.lastIndexOf(replacement) + replacement.length();
+
+		char[] chars = json.toCharArray();
+		byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+		for (int limit = 0; limit <= chars.length; limit++) {
+			String message = "limit " + limit;
+			MaxSizeFromEndJsonFilter.Cut expected = MaxSizeFromEndJsonFilter.findCut(chars, 0, chars.length, limit, new boolean[1],
+					new FixedLengthReplacements(replacement.length(), firstEnd, lastEnd));
+			// the cut is outside both replacements
+			int mark = expected.mark();
+			assertTrue(mark <= firstEnd - replacement.length() || (mark >= firstEnd && mark <= lastEnd - replacement.length()) || mark >= lastEnd, message);
+
+			assertSameCut(expected, MaxSizeFromEndJsonFilter.findCut(bytes, 0, bytes.length, limit, new boolean[1],
+					new FixedLengthReplacements(replacement.length(), firstEnd, lastEnd)), message);
+			assertSameCut(expected, MaxSizeFromEndJsonFilter.findCut(new StringBuilder(json), 0, chars.length, limit, new boolean[1],
+					new FixedLengthReplacements(replacement.length(), firstEnd, lastEnd)), message);
+		}
+	}
+
+	// -----------------------------------------------------------------------
 	// invalid / broken input
 	// -----------------------------------------------------------------------
 

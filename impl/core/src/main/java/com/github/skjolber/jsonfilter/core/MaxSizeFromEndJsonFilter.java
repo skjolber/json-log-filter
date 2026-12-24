@@ -203,29 +203,17 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 	 * Find a cut in [start, end). The limit is an absolute position adjusted for
 	 * the replacements in that slice. Reuse the caller's bracket stack and
 	 * discard replacements beyond the cut. Pass null for unfiltered input.
+	 * <br>
+	 * The byte-array and StringBuilder variants repeat this loop. One loop for all
+	 * input types has to check the type for every character it reads, which is
+	 * slow once the JVM has seen more than one of the types.
 	 */
 	public static Cut findCut(char[] chars, int start, int end, int limit, boolean[] squareBrackets, Replacements replacements) {
-		return scan(chars, start, end, limit, squareBrackets, replacements);
-	}
-
-	/** Byte-array variant of {@link #findCut(char[], int, int, int, boolean[], Replacements)}. */
-	public static Cut findCut(byte[] bytes, int start, int end, int limit, boolean[] squareBrackets, Replacements replacements) {
-		return scan(bytes, start, end, limit, squareBrackets, replacements);
-	}
-
-	/** Find a cut directly in a compacted buffer without copying it to a character array. */
-	public static Cut findCut(StringBuilder buffer, int start, int end, int limit, boolean[] squareBrackets, Replacements replacements) {
-		return scan(buffer, start, end, limit, squareBrackets, replacements);
-	}
-
-	// The typed entry points share the structural scan. Keep the specialized array
-	// searches for quoted strings, where most of the input is typically skipped.
-	private static Cut scan(Object input, int start, int end, int limit, boolean[] squareBrackets, Replacements replacements) {
 		if(end <= limit) {
 			return new Cut(end, 0, squareBrackets);
 		}
 		int pos = end;
-		while(pos > start && at(input, pos - 1) <= 0x20) {
+		while(pos > start && chars[pos - 1] <= 0x20) {
 			pos--;
 		}
 		if(pos < limit) {
@@ -252,7 +240,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 			boolean truncatedString = false;
 			span:
 			while(pos > boundary) {
-				int c = at(input, --pos);
+				char c = chars[--pos];
 				switch(c) {
 					case '}':
 					case ']':
@@ -265,13 +253,13 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 						if(pos < limit - level) {
 							return new Cut(pos, level, squareBrackets);
 						}
-						while(pos > boundary && at(input, pos - 1) <= 0x20) {
+						while(pos > boundary && chars[pos - 1] <= 0x20) {
 							pos--;
 						}
 						if(pos <= limit - level) {
 							if(pos == limit - level && pos > boundary) {
 								// The forward scan stops before a closing bracket exactly at the limit.
-								int previous = at(input, pos - 1);
+								char previous = chars[pos - 1];
 								if(previous == '}' || previous == ']') {
 									continue;
 								}
@@ -292,7 +280,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 							truncatedString = true;
 							break span;
 						}
-						pos = skipQuotedValue(input, pos);
+						pos = scanBackwardBeyondQuotedValue(chars, pos);
 						break;
 				}
 			}
@@ -302,30 +290,191 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 			pos = replacements.discardLastReplacement();
 			limit = originalLimit + replacements.getRemovedLength();
 			if(truncatedString) {
-				pos = skipQuotedValue(input, pos);
+				pos = scanBackwardBeyondQuotedValue(chars, pos);
 			}
 		}
 		return new Cut(start, 0, squareBrackets);
 	}
 
-	private static int at(Object input, int pos) {
-		if(input instanceof byte[] bytes) {
-			return bytes[pos] & 0xff;
+	/** Byte-array variant of {@link #findCut(char[], int, int, int, boolean[], Replacements)}. */
+	public static Cut findCut(byte[] bytes, int start, int end, int limit, boolean[] squareBrackets, Replacements replacements) {
+		if(end <= limit) {
+			return new Cut(end, 0, squareBrackets);
 		}
-		if(input instanceof char[] chars) {
-			return chars[pos];
+		int pos = end;
+		while(pos > start && (bytes[pos - 1] & 0xff) <= 0x20) {
+			pos--;
 		}
-		return ((StringBuilder)input).charAt(pos);
+		if(pos < limit) {
+			// The root fits. Keep trailing whitespace up to the limit.
+			return new Cut(limit, 0, squareBrackets);
+		}
+
+		int originalLimit = limit;
+		if(replacements != null) {
+			originalLimit -= replacements.getRemovedLength();
+		}
+
+		int level = 0;
+		// Scan each untouched span with the same loop as a document without replacements.
+		while(pos > start) {
+			int boundary = start;
+			if(replacements != null) {
+				boundary = Math.max(start, replacements.lastReplacementEnd());
+				if(boundary > pos) {
+					throw new IllegalArgumentException("Replacement outside the input slice");
+				}
+			}
+
+			boolean truncatedString = false;
+			span:
+			while(pos > boundary) {
+				int c = bytes[--pos] & 0xff;
+				switch(c) {
+					case '}':
+					case ']':
+						if(level == squareBrackets.length) {
+							squareBrackets = Arrays.copyOf(squareBrackets, level * 2);
+						}
+						squareBrackets[level++] = c == ']';
+						// Like a comma, a closing bracket ends the previous value.
+					case ',':
+						if(pos < limit - level) {
+							return new Cut(pos, level, squareBrackets);
+						}
+						while(pos > boundary && (bytes[pos - 1] & 0xff) <= 0x20) {
+							pos--;
+						}
+						if(pos <= limit - level) {
+							if(pos == limit - level && pos > boundary) {
+								// The forward scan stops before a closing bracket exactly at the limit.
+								int previous = bytes[pos - 1] & 0xff;
+								if(previous == '}' || previous == ']') {
+									continue;
+								}
+							}
+							return new Cut(pos, level, squareBrackets);
+						}
+						break;
+					case '{':
+					case '[':
+						if(pos + 1 <= limit - level) {
+							return new Cut(pos + 1, level, squareBrackets);
+						}
+						level--;
+						break;
+					case '"':
+						// A string truncation ends just before the original closing quote.
+						if(pos == boundary) {
+							truncatedString = true;
+							break span;
+						}
+						pos = scanBackwardBeyondQuotedValue(bytes, pos);
+						break;
+				}
+			}
+			if(pos <= start) {
+				break;
+			}
+			pos = replacements.discardLastReplacement();
+			limit = originalLimit + replacements.getRemovedLength();
+			if(truncatedString) {
+				pos = scanBackwardBeyondQuotedValue(bytes, pos);
+			}
+		}
+		return new Cut(start, 0, squareBrackets);
 	}
 
-	private static int skipQuotedValue(Object input, int pos) {
-		if(input instanceof byte[] bytes) {
-			return scanBackwardBeyondQuotedValue(bytes, pos);
+	/** Find a cut directly in a compacted buffer without copying it to a character array. */
+	public static Cut findCut(StringBuilder buffer, int start, int end, int limit, boolean[] squareBrackets, Replacements replacements) {
+		if(end <= limit) {
+			return new Cut(end, 0, squareBrackets);
 		}
-		if(input instanceof char[] chars) {
-			return scanBackwardBeyondQuotedValue(chars, pos);
+		int pos = end;
+		while(pos > start && buffer.charAt(pos - 1) <= 0x20) {
+			pos--;
 		}
-		StringBuilder buffer = (StringBuilder)input;
+		if(pos < limit) {
+			// The root fits. Keep trailing whitespace up to the limit.
+			return new Cut(limit, 0, squareBrackets);
+		}
+
+		int originalLimit = limit;
+		if(replacements != null) {
+			originalLimit -= replacements.getRemovedLength();
+		}
+
+		int level = 0;
+		// Scan each untouched span with the same loop as a document without replacements.
+		while(pos > start) {
+			int boundary = start;
+			if(replacements != null) {
+				boundary = Math.max(start, replacements.lastReplacementEnd());
+				if(boundary > pos) {
+					throw new IllegalArgumentException("Replacement outside the input slice");
+				}
+			}
+
+			boolean truncatedString = false;
+			span:
+			while(pos > boundary) {
+				char c = buffer.charAt(--pos);
+				switch(c) {
+					case '}':
+					case ']':
+						if(level == squareBrackets.length) {
+							squareBrackets = Arrays.copyOf(squareBrackets, level * 2);
+						}
+						squareBrackets[level++] = c == ']';
+						// Like a comma, a closing bracket ends the previous value.
+					case ',':
+						if(pos < limit - level) {
+							return new Cut(pos, level, squareBrackets);
+						}
+						while(pos > boundary && buffer.charAt(pos - 1) <= 0x20) {
+							pos--;
+						}
+						if(pos <= limit - level) {
+							if(pos == limit - level && pos > boundary) {
+								// The forward scan stops before a closing bracket exactly at the limit.
+								char previous = buffer.charAt(pos - 1);
+								if(previous == '}' || previous == ']') {
+									continue;
+								}
+							}
+							return new Cut(pos, level, squareBrackets);
+						}
+						break;
+					case '{':
+					case '[':
+						if(pos + 1 <= limit - level) {
+							return new Cut(pos + 1, level, squareBrackets);
+						}
+						level--;
+						break;
+					case '"':
+						// A string truncation ends just before the original closing quote.
+						if(pos == boundary) {
+							truncatedString = true;
+							break span;
+						}
+						pos = skipQuotedValue(buffer, pos);
+						break;
+				}
+			}
+			if(pos <= start) {
+				break;
+			}
+			pos = replacements.discardLastReplacement();
+			limit = originalLimit + replacements.getRemovedLength();
+			if(truncatedString) {
+				pos = skipQuotedValue(buffer, pos);
+			}
+		}
+		return new Cut(start, 0, squareBrackets);
+	}
+
+	private static int skipQuotedValue(StringBuilder buffer, int pos) {
 		while(true) {
 			while(buffer.charAt(--pos) != '"') {
 				// Skip punctuation inside the string.
