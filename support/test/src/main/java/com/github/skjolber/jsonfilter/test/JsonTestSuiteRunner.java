@@ -115,7 +115,8 @@ public class JsonTestSuiteRunner {
 				String contentAsString = jsonInput.getContentAsString();
 				byte[] contentAsBytes = jsonInput.getContentAsBytes();
 				
-				JsonFilterSubject.assertThat(maxSizeFunction.getMaxSize(contentAsString.length()), maxSizeFunction.getMaxSize(contentAsBytes.length))
+				// a max size is at least 2, the size of an empty object or array
+				JsonFilterSubject.assertThat(maxSizeFunction.getMaxSize(Math.max(2, contentAsString.length())), maxSizeFunction.getMaxSize(Math.max(2, contentAsBytes.length)))
 					.withInputFile(f)
 					.withMetrics(metrics)
 					.isPassthrough();

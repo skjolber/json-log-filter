@@ -201,7 +201,7 @@ public class PathFuzzTarget {
 			break;
 		default:
 			p.entryMaxSize = c.maxSize;
-			p.processingMaxSize = c.maxSize == -1 ? -1 : 1;
+			p.processingMaxSize = c.maxSize == -1 ? -1 : 2;
 		}
 		// the messages from the bytes of the raw messages of the core case, mostly the defaults
 		p.pruneString = h[5] == 0 ? null : PRUNE_STRINGS[h[5] % PRUNE_STRINGS.length];
@@ -257,7 +257,7 @@ public class PathFuzzTarget {
 		processing.setMaxSize(p.processingMaxSize);
 		// the other direction: a decoy
 		ProcessingProperties other = new ProcessingProperties(!p.validate, WhitespaceStrategy.ALWAYS);
-		other.setMaxSize(1);
+		other.setMaxSize(2);
 		if(p.response) {
 			properties.setResponses(processing);
 			properties.setRequests(other);
