@@ -354,7 +354,7 @@ public class AnyPathMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		String json = "[{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0}]";
 		byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
 
-		AnyPathMaxSizeJsonFilter filter = new AnyPathMaxSizeJsonFilter(json.length(), -1, null, new String[]{"//id"});
+		AnyPathMaxSizeJsonFilter filter = new AnyPathMaxSizeJsonFilter(json.length(), -1, null, new String[]{"//id"}, MaxSizeMode.STRICT);
 		StringBuilder sb = new StringBuilder();
 		assertTrue(filter.process(json.toCharArray(), 0, json.length(), sb));
 		assertEquals("[{\"id\":\"[removed]\"},{\"id\":\"[removed]\"},{}]", sb.toString());
@@ -365,7 +365,7 @@ public class AnyPathMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 
 		// After the first prune, the max size limit still covers the rest of the document,
 		// so path-only mode must not be used, as the next prunes grow the output further.
-		filter = new AnyPathMaxSizeJsonFilter(60, -1, null, new String[]{"//id"});
+		filter = new AnyPathMaxSizeJsonFilter(60, -1, null, new String[]{"//id"}, MaxSizeMode.STRICT);
 		sb = new StringBuilder();
 		assertTrue(filter.process(json.toCharArray(), 0, json.length(), sb));
 		assertEquals("[{\"id\":\"[removed]\"},{\"id\":\"[removed]\"},{\"id\":\"[removed]\"}]", sb.toString());
@@ -381,7 +381,7 @@ public class AnyPathMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		// longer than the value it replaces (46 chars in, 56 chars out without max size).
 		String json = "[{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0}]";
 
-		AnyPathMaxSizeJsonFilter filter = new AnyPathMaxSizeJsonFilter(json.length(), -1, new String[]{"//id"}, null);
+		AnyPathMaxSizeJsonFilter filter = new AnyPathMaxSizeJsonFilter(json.length(), -1, new String[]{"//id"}, null, MaxSizeMode.STRICT);
 		StringBuilder sb = new StringBuilder();
 		assertTrue(filter.process(json.toCharArray(), 0, json.length(), sb));
 		assertEquals("[{\"id\":\"*\"},{\"id\":\"*\"},{\"id\":\"*\"},{\"id\":\"*\"}]", sb.toString());

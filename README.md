@@ -389,8 +389,25 @@ filter = DefaultJsonLogFilterBuilder.newBuilder()
 
 The size is measured like the output: in characters for `String` and `char[]` output, in bytes for `byte[]` output.
 
-The limit is approximate. To keep filtering fast, the output can be somewhat shorter than the limit, and in some cases slightly longer, for example when a value that does not fit is kept because there
-is no smaller valid document.
+Core path filters offer two ways to handle replacements that grow the document. Both modes filter in one pass.
+
+* `MaxSizeMode.LENIENT` (default) skips size checks once the remaining input fits. Pruning or masking short values can then push the output past the target.
+* `MaxSizeMode.STRICT` keeps checking the budget while replacements could exceed it. Use it when the output size matters more than the shortcut.
+
+```java
+import com.github.skjolber.jsonfilter.core.MaxSizeMode;
+
+JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder()
+    .withPruneKeys("id")
+    .withMaxSize(10)
+    .withMaxSizeMode(MaxSizeMode.STRICT)
+    .build();
+```
+
+For `{"id":1}`, strict mode returns `{}` because the replacement would exceed 10 characters. Lenient mode returns `{"id":"[removed]"}`.
+The same setting is available through `DefaultJsonFilterFactory.setMaxSizeMode(...)`, with or without whitespace removal.
+
+The mode applies to path replacements. A scalar root that cannot be shortened is still kept, and an object or array needs at least two characters or bytes for its brackets.
 
 ## Metrics
 

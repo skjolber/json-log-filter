@@ -133,6 +133,33 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 	}
 
 	/**
+	 * Decide once whether to track the output size. A replacement consumes at least
+	 * one input unit, so multiplying by the longest replacement bounds the result.
+	 * UTF-8 lengths also bound character lengths. String truncation only shrinks values.
+	 *
+	 * @param length input length
+	 * @param strict whether to allow for growth from path replacements
+	 * @return true if size tracking is needed
+	 */
+	protected boolean mustConstrainMaxSize(int length, boolean strict) {
+		if(mustConstrainMaxSize(length)) {
+			return true;
+		}
+		if(!strict || maxSize == Integer.MAX_VALUE) {
+			return false;
+		}
+
+		int longest = 1;
+		if(prunes.length > 0) {
+			longest = Math.max(longest, pruneJsonValueAsBytes.length);
+		}
+		if(anonymizes.length > 0) {
+			longest = Math.max(longest, anonymizeJsonValueAsBytes.length);
+		}
+		return (long) length * longest > maxSize;
+	}
+
+	/**
 	 * Validate the max path matches setting.
 	 *
 	 * @param maxPathMatches a positive number, or -1 for no limit

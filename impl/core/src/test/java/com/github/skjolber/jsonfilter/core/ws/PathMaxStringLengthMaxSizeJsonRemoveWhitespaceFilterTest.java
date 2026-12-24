@@ -17,6 +17,7 @@ import org.junit.jupiter.api.parallel.ResourceLock;
 import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.core.AnyPathMaxSizeJsonFilter;
+import com.github.skjolber.jsonfilter.core.MaxSizeMode;
 import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
 import com.github.skjolber.jsonfilter.test.DefaultJsonFilterTest;
 import com.github.skjolber.jsonfilter.test.Generator;
@@ -425,14 +426,13 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 	@Test
 	public void testPruneMessagesLongerThanValues() throws Exception {
 		// The document fits within max size, but the output does not: each prune message is longer than
-		// the value it replaces (46 chars in, 96 chars out without max size). The output is rolled back
-		// and the document is filtered again with max size.
+		// the value it replaces (46 chars in, 96 chars out without max size).
 		String json = "[{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0}]";
 		byte[] jsonBytes = json.getBytes(StandardCharsets.UTF_8);
 		String expected = "[{\"id\":\"[removed]\"},{\"id\":\"[removed]\"},{}]";
 
 		PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter filter =
-			new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, json.length(), -1, null, new String[]{"//id"});
+			new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, json.length(), -1, null, new String[]{"//id"}, MaxSizeMode.STRICT);
 
 		// output written before the document is kept
 		StringBuilder charOutput = new StringBuilder("[1,");
@@ -447,27 +447,26 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 
 	@Test
 	public void testMetricsForPruneMessagesLongerThanValues() throws Exception {
-		// The document is first filtered without max size, and again with max size if that output is too large.
-		// The metrics then include both passes.
+		// A strict scan counts the input once and reports only replacements that fit.
 		String json = "[{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0}]";
 		byte[] jsonBytes = json.getBytes(StandardCharsets.UTF_8);
 
-		// output too large, filtered again with max size: 5 pruned in the first pass, and 2 in the second
+		// Only two of the five replacements fit.
 		PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter filter =
-			new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, json.length(), -1, null, new String[]{"//id"});
+			new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, json.length(), -1, null, new String[]{"//id"}, MaxSizeMode.STRICT);
 
 		DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
 		org.junit.jupiter.api.Assertions.assertTrue(filter.process(json.toCharArray(), 0, json.length(), new StringBuilder(), metrics));
-		org.junit.jupiter.api.Assertions.assertEquals(7, metrics.getPrune());
-		org.junit.jupiter.api.Assertions.assertEquals(2 * json.length(), metrics.getInputSize());
+		org.junit.jupiter.api.Assertions.assertEquals(2, metrics.getPrune());
+		org.junit.jupiter.api.Assertions.assertEquals(json.length(), metrics.getInputSize());
 
 		metrics = new DefaultJsonFilterMetrics();
 		org.junit.jupiter.api.Assertions.assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, new ResizableByteArrayOutputStream(128), metrics));
-		org.junit.jupiter.api.Assertions.assertEquals(7, metrics.getPrune());
-		org.junit.jupiter.api.Assertions.assertEquals(2 * jsonBytes.length, metrics.getInputSize());
+		org.junit.jupiter.api.Assertions.assertEquals(2, metrics.getPrune());
+		org.junit.jupiter.api.Assertions.assertEquals(jsonBytes.length, metrics.getInputSize());
 
 		// output within max size, kept
-		filter = new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, 96, -1, null, new String[]{"//id"});
+		filter = new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, 96, -1, null, new String[]{"//id"}, MaxSizeMode.STRICT);
 
 		metrics = new DefaultJsonFilterMetrics();
 		org.junit.jupiter.api.Assertions.assertTrue(filter.process(json.toCharArray(), 0, json.length(), new StringBuilder(), metrics));

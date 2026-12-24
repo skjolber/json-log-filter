@@ -1,5 +1,7 @@
 package com.github.skjolber.jsonfilter.core;
 
+import java.util.Objects;
+
 import com.github.skjolber.jsonfilter.base.path.any.AnyPathFilters;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesSizeFilter;
@@ -8,31 +10,33 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayRangesSizeFilter;
 
 public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	
+	private final boolean strictMaxSize;
+
 	public AnyPathMaxSizeJsonFilter(int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage, String truncateMessage) {
-		super(-1, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
+		this(maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage, MaxSizeMode.LENIENT);
 	}
-	
+
+	public AnyPathMaxSizeJsonFilter(int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage, String truncateMessage, MaxSizeMode maxSizeMode) {
+		super(-1, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
+		this.strictMaxSize = Objects.requireNonNull(maxSizeMode, "maxSizeMode") == MaxSizeMode.STRICT;
+	}
+
 	public AnyPathMaxSizeJsonFilter(int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes) {
 		this(maxSize, maxPathMatches, anonymizes, prunes, FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE);
+	}
+
+	public AnyPathMaxSizeJsonFilter(int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, MaxSizeMode maxSizeMode) {
+		this(maxSize, maxPathMatches, anonymizes, prunes, FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE, maxSizeMode);
 	}
 	
 	@Override
 	public CharArrayRangesFilter ranges(final char[] chars, int offset, int length) {
-		CharArrayRangesFilter filter = mustConstrainMaxSize(length)
-				? rangesWithSize(chars, offset, length, false)
-				: super.ranges(chars, offset, length);
-		// Even an input over the limit can switch to path-only filtering after a large
-		// reduction. Only retry if later replacements grew the result past the limit.
-		if(filter == null || filter.getMaxOutputLength() <= maxSize) {
-			return filter;
+		if(!mustConstrainMaxSize(length, strictMaxSize)) {
+			return super.ranges(chars, offset, length);
 		}
-		return rangesWithSize(chars, offset, length, true);
-	}
 
-	private CharArrayRangesFilter rangesWithSize(final char[] chars, int offset, int length, boolean replacementGrowth) {
-
-		CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(-1, length);
-		filter.setReplacementGrowth(replacementGrowth);
+		final CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(-1, length);
+		filter.setReplacementGrowth(strictMaxSize);
 
 		try {
 			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
@@ -45,21 +49,12 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 
 	@Override
 	public ByteArrayRangesFilter ranges(final byte[] chars, int offset, int length) {
-		ByteArrayRangesFilter filter = mustConstrainMaxSize(length)
-				? rangesWithSize(chars, offset, length, false)
-				: super.ranges(chars, offset, length);
-		// Even an input over the limit can switch to path-only filtering after a large
-		// reduction. Only retry if later replacements grew the result past the limit.
-		if(filter == null || filter.getMaxOutputLength() <= maxSize) {
-			return filter;
+		if(!mustConstrainMaxSize(length, strictMaxSize)) {
+			return super.ranges(chars, offset, length);
 		}
-		return rangesWithSize(chars, offset, length, true);
-	}
 
-	private ByteArrayRangesFilter rangesWithSize(final byte[] chars, int offset, int length, boolean replacementGrowth) {
-
-		ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(-1, length);
-		filter.setReplacementGrowth(replacementGrowth);
+		final ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(-1, length);
+		filter.setReplacementGrowth(strictMaxSize);
 		
 		try {
 			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
@@ -249,7 +244,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 
 		// the level is also needed when the whole document was processed
 		filter.setLevel(bracketLevel);
-		if(offset < maxReadLimit) {
+		if(offset < maxReadLimit && (bracketLevel > 0 || maxSizeLimit < maxReadLimit)) {
 			// max size reached before end of document
 			filter.setMark(mark);
 			filter.setMaxSizeLimit(maxSizeLimit);
@@ -321,7 +316,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 		
 		// the level is also needed when the whole document was processed
 		filter.setLevel(bracketLevel);
-		if(offset < maxReadLimit) {
+		if(offset < maxReadLimit && (bracketLevel > 0 || maxSizeLimit < maxReadLimit)) {
 			// max size reached before end of document
 			filter.setMark(mark);
 			filter.setMaxSizeLimit(maxSizeLimit);
@@ -516,7 +511,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 
 		// the level is also needed when the whole document was processed
 		filter.setLevel(bracketLevel);
-		if(offset < maxReadLimit) {
+		if(offset < maxReadLimit && (bracketLevel > 0 || maxSizeLimit < maxReadLimit)) {
 			// max size reached before end of document
 			filter.setMark(mark);
 			filter.setMaxSizeLimit(maxSizeLimit);
@@ -586,7 +581,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 		
 		// the level is also needed when the whole document was processed
 		filter.setLevel(bracketLevel);
-		if(offset < maxReadLimit) {
+		if(offset < maxReadLimit && (bracketLevel > 0 || maxSizeLimit < maxReadLimit)) {
 			// max size reached before end of document
 			filter.setMark(mark);
 			filter.setMaxSizeLimit(maxSizeLimit);
