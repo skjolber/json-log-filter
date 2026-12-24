@@ -136,7 +136,9 @@ public class PathMaxStringLengthJsonFilter extends AbstractRangesPathJsonFilter 
 						if(pathMatches != -1) {
 							pathMatches--;
 							if(pathMatches <= 0) {
-								if(maxStringLength >= limit - offset) {
+								// the rest is too short to hold a string which must be truncated; a slice which
+								// extends beyond the input is left to the scan below, which rejects it
+								if(maxStringLength >= limit - offset && limit <= chars.length) {
 									return filter;
 								}
 								// speed up filtering by looking only at max string length
@@ -279,7 +281,9 @@ public class PathMaxStringLengthJsonFilter extends AbstractRangesPathJsonFilter 
 						if(pathMatches != -1) {
 							pathMatches--;
 							if(pathMatches <= 0) {
-								if(maxStringLength >= limit - offset) {
+								// the rest is too short to hold a string which must be truncated; a slice which
+								// extends beyond the input is left to the scan below, which rejects it
+								if(maxStringLength >= limit - offset && limit <= chars.length) {
 									return filter;
 								}
 								// speed up filtering by looking only at max string length
