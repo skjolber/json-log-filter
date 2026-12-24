@@ -88,3 +88,14 @@ test('both display paths preserve exact JSON tokens and mask a BOM-prefixed docu
 		assert.equal(response.result, expected);
 		assert.equal(response.filteredLen, '{"id":9007199254740993,"id":1e400,"x":"*"}'.length);
 	});
+
+test('a digit as indent style is the number of spaces per level, anything else is two spaces',
+	{ skip: !existsSync(bundle) && 'build the TeaVM bundle first' }, () => {
+		const engine = vm.createContext({ performance });
+		vm.runInContext(readFileSync(bundle, 'utf8'), engine);
+		for (const [style, count] of [['0', 0], ['1', 1], ['2', 2], ['3', 3], ['4', 4], ['9', 9], ['', 2], ['10', 2], ['x', 2]]) {
+			const indent = ' '.repeat(count);
+			assert.equal(engine.prettyPrintJson('{"a":{"b":1}}', style),
+				'{\n' + indent + '"a": {\n' + indent + indent + '"b": 1\n' + indent + '}\n}', 'style ' + JSON.stringify(style));
+		}
+	});
