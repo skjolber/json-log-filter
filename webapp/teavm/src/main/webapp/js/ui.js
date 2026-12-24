@@ -19,13 +19,16 @@ var WORKER_TIMEOUT_MS = 10000;
 var _workerTimer  = null;
 
 function _startFilterWorker() {
-	_filterWorker = new Worker('js/worker.js');
-	_filterWorker.onmessage = function(e) {
+	var worker = new Worker('js/worker.js');
+	_filterWorker = worker;
+	worker.onmessage = function(e) {
+		if (worker !== _filterWorker) return;
 		_workerDone();
-		_applyFilterResult(e.data.result, e.data.ms, e.data.prettyPrint, e.data.indent, e.data.inputLen);
+		_applyFilterResult(e.data.result, e.data.ms, e.data.prettyPrint, e.data.filteredLen, e.data.inputLen);
 		_dispatchPendingJob();
 	};
-	_filterWorker.onerror = function(e) {
+	worker.onerror = function(e) {
+		if (worker !== _filterWorker) return;
 		_workerDone();
 		document.getElementById('status').textContent = 'Worker error: ' + e.message;
 		_dispatchPendingJob();
@@ -78,13 +81,18 @@ function _dispatchJob(job) {
 	} catch(e) {
 		result = 'Error: ' + e.message;
 	}
-	_applyFilterResult(result, (performance.now() - t0).toFixed(2), job.prettyPrint, job.indent, job.inputLen);
+	var ms = (performance.now() - t0).toFixed(2);
+	var filteredLen = result.length;
+	if (job.prettyPrint && result && !result.startsWith('Error:')) {
+		result = prettyPrintJson(result, job.indent);
+	}
+	_applyFilterResult(result, ms, job.prettyPrint, filteredLen, job.inputLen);
 	_dispatchPendingJob();
 }
 
 function _collectArgs() {
 	return {
-		input:          val('inputJson'),
+		input:          val('inputJson').replace(/^\s*\uFEFF/, ''),
 		anonymizeKeys:  val('anonymizeKeys'),
 		pruneKeys:      val('pruneKeys'),
 		anonymizePaths: val('anonymizePaths'),
@@ -102,19 +110,10 @@ function _collectArgs() {
 	};
 }
 
-function _applyFilterResult(result, ms, prettyPrint, indent, inputLen) {
+function _applyFilterResult(result, ms, prettyPrint, filteredLen, inputLen) {
 	var out    = document.getElementById('outputJson');
 	var status = document.getElementById('status');
 	var timing = document.getElementById('filterTiming');
-
-	var filteredLen = result ? result.length : 0; /* size straight from the filter */
-
-	if (prettyPrint && result && !result.startsWith('Error:')) {
-		try {
-			var indentArg = indent === 'tab' ? '\t' : (parseInt(indent, 10) || 2);
-			result = JSON.stringify(JSON.parse(result), null, indentArg);
-		} catch(e) {}
-	}
 
 	status.textContent = '';
 	out.className      = 'code-input';
@@ -242,7 +241,6 @@ function updateOutputCount(inputLen, filteredLen, prettyLen) {
 /* ── Persistence (localStorage) ──────────────────────────── */
 var STORAGE_KEY  = 'jlf_v1';
 var PERSIST_TEXT = [
-	'inputJson',
 	'anonymizeKeys', 'anonymizePaths', 'anonymizeMessage',
 	'pruneKeys', 'prunePaths', 'pruneMessage',
 	'maxStringLength', 'maxSize', 'maxPathMatches', 'truncateMessage',
@@ -264,6 +262,11 @@ function loadSettings() {
 		var raw = localStorage.getItem(STORAGE_KEY);
 		if (!raw) return false;
 		var s = JSON.parse(raw);
+		/* Older versions stored the unfiltered document alongside the settings. */
+		if (s.inputJson !== undefined) {
+			delete s.inputJson;
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+		}
 		PERSIST_TEXT.forEach(function(id) { if (s[id] !== undefined) document.getElementById(id).value   = s[id]; });
 		PERSIST_BOOL.forEach(function(id) { if (s[id] !== undefined) document.getElementById(id).checked = s[id]; });
 		return true;
@@ -436,6 +439,12 @@ function runFilter() {
 
 	if (!val('inputJson').trim()) {
 		if (_debounceTimer) { clearTimeout(_debounceTimer); _debounceTimer = null; }
+		_pendingJob = null;
+		if (_workerBusy) {
+			_filterWorker.terminate();
+			_workerDone();
+			_startFilterWorker();
+		}
 		out.value          = '';
 		out.className      = 'code-input';
 		status.textContent = '';
@@ -580,7 +589,8 @@ function setupLiveFilter() {
 		validateInputJson();
 		updateCursorPos();
 		document.getElementById('inputSizer').textContent = inputTa.value + '\n';
-		if (liveCheckbox.checked) _scheduleLiveFilter();
+		if (!inputTa.value.trim()) runFilter();
+		else if (liveCheckbox.checked) _scheduleLiveFilter();
 	});
 	inputTa.addEventListener('keyup',    updateCursorPos);
 	inputTa.addEventListener('click',    updateCursorPos);
@@ -724,7 +734,7 @@ function setupInputContextMenu() {
 		updateInputCount();
 		updateInputHighlight();
 		validateInputJson();
-		if (document.getElementById('liveFilter').checked) runFilter();
+		if (!text.trim() || document.getElementById('liveFilter').checked) runFilter();
 		saveSettings();
 	}
 
@@ -921,7 +931,6 @@ function setupInputContextMenu() {
 		});
 		setChk('removeWhitespace', false);
 		updateFilterImpl();
-		if (document.getElementById('liveFilter').checked) runFilter();
 		saveSettings();
 	});
 }

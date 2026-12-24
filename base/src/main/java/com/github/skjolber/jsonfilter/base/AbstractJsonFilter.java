@@ -260,11 +260,14 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	 * and max size cannot cut such a document into a smaller valid document. So paths cannot match,
 	 * a string is only truncated (max string length), surrounding whitespace is optionally removed,
 	 * and max size does not apply.
+	 * <br><br>
+	 * Only the first character is checked. A document which starts with anything else, for example a byte
+	 * order mark before an object, is left to the regular scanners, so that its fields are still filtered.
 	 *
 	 * @param chars input
 	 * @param offset document offset
 	 * @param length document length
-	 * @return true if the first non-whitespace character within the document is not an opening bracket
+	 * @return true if the first non-whitespace character within the document starts a string, number, true, false or null
 	 */
 	protected static boolean isNonStructural(final char[] chars, int offset, int length) {
 		if(offset < 0) {
@@ -275,7 +278,8 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 		while(offset < limit && chars[offset] <= 0x20) {
 			offset++;
 		}
-		return offset < limit && chars[offset] != '{' && chars[offset] != '[';
+		// an object or array is the common case, so check for it first
+		return offset < limit && chars[offset] != '{' && chars[offset] != '[' && isScalarStart(chars[offset]);
 	}
 
 	/**
@@ -284,7 +288,7 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	 * @param chars input
 	 * @param offset document offset
 	 * @param length document length
-	 * @return true if the first non-whitespace character within the document is not an opening bracket
+	 * @return true if the first non-whitespace character within the document starts a string, number, true, false or null
 	 */
 	protected static boolean isNonStructural(final byte[] chars, int offset, int length) {
 		if(offset < 0) {
@@ -295,7 +299,12 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 		while(offset < limit && chars[offset] <= 0x20 && chars[offset] >= 0) {
 			offset++;
 		}
-		return offset < limit && chars[offset] != '{' && chars[offset] != '[';
+		// an object or array is the common case, so check for it first
+		return offset < limit && chars[offset] != '{' && chars[offset] != '[' && isScalarStart(chars[offset]);
+	}
+
+	private static boolean isScalarStart(int c) {
+		return c == '"' || c == '-' || (c >= '0' && c <= '9') || c == 't' || c == 'f' || c == 'n';
 	}
 
 	public static int lengthToDigits(int number) {

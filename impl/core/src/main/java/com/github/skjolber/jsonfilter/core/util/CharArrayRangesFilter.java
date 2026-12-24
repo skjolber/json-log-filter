@@ -703,6 +703,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 	 * Add the ranges for a document which is not an object or array; see AbstractJsonFilter#isNonStructural.
 	 * Paths cannot match, so a string is only truncated (max string length), and surrounding whitespace
 	 * is optionally removed.
+	 * <br><br>
+	 * The document must be a single value: only whitespace after a string, and only the characters of numbers
+	 * and literals otherwise. An object or array after the value would not be filtered.
 	 *
 	 * @param chars document
 	 * @param offset document offset
@@ -711,6 +714,7 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 	 * @param removeWhitespace remove whitespace around the value
 	 * @param filter filter to add ranges to
 	 * @return the filter
+	 * @throws IllegalArgumentException if the document is not a single value
 	 */
 
 	public static CharArrayRangesFilter addNonStructural(final char[] chars, int offset, int length, int maxStringLength, boolean removeWhitespace, CharArrayRangesFilter filter) {
@@ -731,11 +735,24 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 				filter.addMaxLength(chars, removeStart, quote, quote - removeStart);
 			}
 			end = quote + 1;
+			// only whitespace after the string
+			for(int i = end; i < limit; i++) {
+				if(chars[i] > 0x20) {
+					throw new IllegalArgumentException("Unexpected character after string");
+				}
+			}
 		} else {
 			// number, true, false or null
 			end = limit;
 			while(end > start && chars[end - 1] <= 0x20) {
 				end--;
+			}
+			// no brackets, quotes or whitespace within the value
+			for(int i = start; i < end; i++) {
+				char c = chars[i];
+				if((c < '0' || c > '9') && (c < 'a' || c > 'z') && c != '-' && c != '+' && c != '.' && c != 'E') {
+					throw new IllegalArgumentException("Unexpected character in number or literal");
+				}
 			}
 		}
 		if(removeWhitespace && end < limit) {
@@ -747,6 +764,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 	/**
 	 * Filter a document which is not an object or array; see
 	 * {@link #addNonStructural(char[], int, int, int, boolean, CharArrayRangesFilter)}.
+	 * <br><br>
+	 * Removed whitespace is recorded in the metrics as max size, like any other deleted range: telling the two
+	 * apart would cost the filtering of objects and arrays a check.
 	 *
 	 * @param chars document
 	 * @param offset document offset

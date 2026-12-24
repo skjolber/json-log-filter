@@ -378,11 +378,7 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilter extends JacksonPathMaxS
 				if(builder == null) {
 					builder = JacksonMaxStringLengthJsonFilter.newTruncationBuilder(maxStringLength, truncateStringValue);
 				}
-				JacksonMaxStringLengthJsonFilter.writeMaxStringLength(parser, generator, builder, maxStringLength, truncateStringValue);
-
-				if(metrics != null) {
-					metrics.onMaxStringLength(1);
-				}
+				JacksonMaxStringLengthJsonFilter.writeMaxStringLength(parser, generator, builder, maxStringLength, truncateStringValue, metrics);
 				
 				offset = nextOffset;
 

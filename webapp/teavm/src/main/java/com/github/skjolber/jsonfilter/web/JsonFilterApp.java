@@ -4,6 +4,8 @@ import org.teavm.jso.JSExport;
 
 import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.core.DefaultJsonLogFilterBuilder;
+import com.github.skjolber.jsonfilter.core.pp.Indent;
+import com.github.skjolber.jsonfilter.core.pp.PrettyPrintingJsonFilter;
 
 /**
  * TeaVM entry point — exported to JavaScript via {@link JSExport}.
@@ -72,6 +74,25 @@ public class JsonFilterApp {
 		} catch (Exception e) {
 			return "Error: " + e.getMessage();
 		}
+	}
+
+	/**
+	 * Format the original tokens without converting JSON numbers to JavaScript numbers.
+	 *
+	 * @param input JSON string to format
+	 * @param style "tab", or a single digit for that number of spaces per level; anything else is two spaces
+	 * @return formatted JSON string, or the input if it could not be formatted
+	 */
+	@JSExport
+	public static String prettyPrintJson(String input, String style) {
+		Indent.Builder indent = Indent.newBuilder();
+		if ("tab".equals(style)) {
+			indent.withTab();
+		} else if (style != null && style.length() == 1 && style.charAt(0) >= '0' && style.charAt(0) <= '9') {
+			indent.withSpace(style.charAt(0) - '0');
+		}
+		String formatted = new PrettyPrintingJsonFilter(indent.build()).process(input);
+		return formatted != null ? formatted : input;
 	}
 
 	/**

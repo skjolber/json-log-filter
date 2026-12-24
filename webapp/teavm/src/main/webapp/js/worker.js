@@ -19,5 +19,9 @@ self.onmessage = function(e) {
 		result = 'Error: ' + e.message;
 	}
 	var ms = (performance.now() - t0).toFixed(2);
-	self.postMessage({ result: result, ms: ms, prettyPrint: d.prettyPrint, indent: d.indent, inputLen: d.inputLen });
+	var filteredLen = result.length;
+	if (d.prettyPrint && result && !result.startsWith('Error:')) {
+		result = prettyPrintJson(result, d.indent);
+	}
+	self.postMessage({ result: result, ms: ms, prettyPrint: d.prettyPrint, filteredLen: filteredLen, inputLen: d.inputLen });
 };
