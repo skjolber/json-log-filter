@@ -143,13 +143,6 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 	
 	protected final byte[] digit = new byte[11];
 
-	protected ByteArrayRangesFilter(ByteArrayRangesFilter source) {
-		super(source);
-		this.pruneMessage = source.pruneMessage;
-		this.anonymizeMessage = source.anonymizeMessage;
-		this.truncateMessage = source.truncateMessage;
-	}
-
 	public ByteArrayRangesFilter(int initialCapacity, int length) {
 		this(initialCapacity, length, DEFAULT_FILTER_PRUNE_MESSAGE_CHARS, DEFAULT_FILTER_ANONYMIZE_MESSAGE_CHARS, DEFAULT_FILTER_TRUNCATE_MESSAGE_CHARS);
 	}

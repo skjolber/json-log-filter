@@ -51,13 +51,6 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 	protected final char[] anonymizeMessage;
 	protected final char[] truncateMessage;
 	
-	protected CharArrayRangesFilter(CharArrayRangesFilter source) {
-		super(source);
-		this.pruneMessage = source.pruneMessage;
-		this.anonymizeMessage = source.anonymizeMessage;
-		this.truncateMessage = source.truncateMessage;
-	}
-
 	public CharArrayRangesFilter(int initialCapacity, int length) {
 		this(initialCapacity, length, DEFAULT_FILTER_PRUNE_MESSAGE_CHARS, DEFAULT_FILTER_ANONYMIZE_MESSAGE_CHARS, DEFAULT_FILTER_TRUNCATE_MESSAGE_CHARS);
 	}

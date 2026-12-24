@@ -363,7 +363,8 @@ public class AnyPathMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		assertNotNull(result);
 		assertEquals("[{\"id\":\"[removed]\"},{\"id\":\"[removed]\"},{}]", new String(result, StandardCharsets.UTF_8));
 
-		// The unfiltered input fits, but the later replacements still require a cut.
+		// After the first prune, the max size limit still covers the rest of the document,
+		// so path-only mode must not be used, as the next prunes grow the output further.
 		filter = new AnyPathMaxSizeJsonFilter(60, -1, null, new String[]{"//id"});
 		sb = new StringBuilder();
 		assertTrue(filter.process(json.toCharArray(), 0, json.length(), sb));

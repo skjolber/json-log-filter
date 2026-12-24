@@ -2,9 +2,8 @@ package com.github.skjolber.jsonfilter.core.util;
 
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
-import com.github.skjolber.jsonfilter.core.MaxSizeFromEndJsonFilter;
 
-public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter implements MaxSizeFromEndJsonFilter.Replacements {
+public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter {
 
 	private boolean[] squareBrackets = new boolean[32];
 	private int mark;
@@ -16,29 +15,6 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter implements 
 		super(initialCapacity, length, pruneMessage, anonymizeMessage, truncateMessage);
 	}
 
-	/**
-	 * An initially fitting input or suffix can outgrow the limit after path filtering.
-	 * Reuse its ranges and allocate bracket storage only if a cut is needed.
-	 */
-	public static ByteArrayRangesFilter enforceMaxSize(byte[] chars, int end, int maxSize, ByteArrayRangesFilter ranges) {
-		if(ranges == null || ranges.getMaxOutputLength() <= maxSize) {
-			return ranges;
-		}
-		int excess = ranges.getMaxOutputLength() - maxSize;
-		ByteArrayRangesSizeFilter filter;
-		if(ranges instanceof ByteArrayRangesSizeFilter) {
-			filter = (ByteArrayRangesSizeFilter) ranges;
-		} else {
-			filter = new ByteArrayRangesSizeFilter(ranges);
-		}
-		filter.trimFromEnd(chars, end, end - excess);
-		return filter;
-	}
-
-	private ByteArrayRangesSizeFilter(ByteArrayRangesFilter source) {
-		super(source);
-	}
-
 	/** true if prune and anonymize messages make the output larger than the input, so that the rest of the document cannot be kept without max size checks */
 	protected boolean replacementGrowth;
 
@@ -48,20 +24,6 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter implements 
 
 	public boolean isReplacementGrowth() {
 		return replacementGrowth;
-	}
-
-	@Override
-	public int discardLastReplacement() {
-		return discardLastReplacement(pruneMessage.length, anonymizeMessage.length, truncateMessage.length);
-	}
-
-	public void trimFromEnd(byte[] chars, int end, int limit) {
-		MaxSizeFromEndJsonFilter.Cut cut = MaxSizeFromEndJsonFilter.findCut(chars, end - maxLength, end, limit, squareBrackets, this);
-		squareBrackets = cut.squareBrackets();
-		level = cut.level();
-		if(cut.mark() < end) {
-			deleteTail(cut.mark(), end);
-		}
 	}
 
 	/**

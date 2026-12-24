@@ -37,14 +37,6 @@ public abstract class AbstractRangesFilter {
 		this.filter = new int[Math.min(initialCapacity, MAX_INITIAL_ARRAY_SIZE) * 3];
 	}
 	
-	/** Take over a completed set of ranges without allocating or copying its backing array. */
-	protected AbstractRangesFilter(AbstractRangesFilter source) {
-		this.maxLength = source.maxLength;
-		this.removedLength = source.removedLength;
-		this.filter = source.filter;
-		this.filterIndex = source.filterIndex;
-	}
-
 	protected void addMaxLength(int start, int end, int length) {
 		add(start, end, -length);
 	}
@@ -92,42 +84,6 @@ public abstract class AbstractRangesFilter {
 		filterIndex -= 3;
 	}
 	
-	public int lastReplacementEnd() {
-		if(filterIndex == 0) {
-			return -1;
-		}
-		return filter[filterIndex - 2];
-	}
-
-	/**
-	 * Discard a replacement while walking the ranges backwards. Return the
-	 * original start and restore the size accounting for the remaining prefix.
-	 */
-	protected int discardLastReplacement(int pruneLength, int anonymizeLength, int truncateLength) {
-		filterIndex -= 3;
-		int start = filter[filterIndex];
-		int end = filter[filterIndex + 1];
-		int type = filter[filterIndex + 2];
-		int replacementLength;
-		if(type == FILTER_PRUNE) {
-			replacementLength = pruneLength;
-		} else if(type == FILTER_ANON) {
-			replacementLength = anonymizeLength;
-		} else {
-			replacementLength = truncateLength + lengthToDigits(-type);
-		}
-		removedLength -= end - start - replacementLength;
-		return start;
-	}
-
-	/** A truncated input slice may end inside a recorded replacement. Reject overlapping ranges before writing. */
-	protected void deleteTail(int start, int end) {
-		if(filterIndex > 0 && filter[filterIndex - 2] > start) {
-			throw new IllegalArgumentException("Cut overlaps a replacement");
-		}
-		addDelete(start, end);
-	}
-
 	// for testing
 	protected int[] getFilter() {
 		return filter;

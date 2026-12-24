@@ -391,20 +391,8 @@ filter = DefaultJsonLogFilterBuilder.newBuilder()
 
 The size is measured like the output: in characters for `String` and `char[]` output, in bytes for `byte[]` output.
 
-Core path filters match paths once, even when pruning or masking makes the JSON larger. If the input fits, the filter checks the result after the replacements. It scans backward only when the result is too large, using the recorded ranges or, when removing whitespace, the output buffer.
-
-Once the filter reaches `maxPathMatches` and only the size limit remains, it scans backward if the cut is closer to the end of the input. Otherwise it continues forward from the last match. Whitespace removal and any remaining string truncation continue forward.
-
-```java
-JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder()
-    .withPruneKeys("id")
-    .withMaxSize(10)
-    .build();
-```
-
-For `{"id":1}`, the filter returns `{}` because the replacement would exceed 10 characters.
-
-To keep filtering fast, the output can be somewhat shorter than the limit. A scalar root that cannot be shortened is still kept, and an object or array needs at least two characters or bytes for its brackets.
+The limit is approximate. To keep filtering fast, the output can be somewhat shorter than the limit, and in some cases slightly longer, for example when a value that does not fit is kept because there
+is no smaller valid document.
 
 ## Metrics
 
