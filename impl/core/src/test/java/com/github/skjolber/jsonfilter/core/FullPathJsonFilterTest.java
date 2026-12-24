@@ -105,6 +105,29 @@ public class FullPathJsonFilterTest extends DefaultJsonFilterTest {
 	}
 
 	@Test
+	public void testOnlyASingleValueIsAScalar() {
+		FullPathJsonFilter filter = new FullPathJsonFilter(-1, new String[]{"/key"}, null);
+
+		// not valid JSON, but the object is still filtered; a byte order mark is the common case
+		for(String prefix : new String[] {"\uFEFF", " \uFEFF ", "x"}) {
+			String json = prefix + "{\"key\":\"value\",\"other\":\"value\"}";
+			String expected = prefix + "{\"key\":\"*\",\"other\":\"value\"}";
+			Assertions.assertEquals(expected, filter.process(json));
+			Assertions.assertEquals(expected, new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+		}
+
+		// an object after a scalar is rejected
+		for(String json : new String[] {"1{\"key\":\"value\"}", "null{\"key\":\"value\"}", "\"a\"{\"key\":\"value\"}"}) {
+			assertNull(filter.process(json));
+			assertNull(filter.process(json.getBytes(StandardCharsets.UTF_8)));
+
+			StringBuilder chars = new StringBuilder("log");
+			assertFalse(filter.process(json.toCharArray(), 0, json.length(), chars));
+			Assertions.assertEquals("log", chars.toString());
+		}
+	}
+
+	@Test
 	public void testAnonymizeObjectValue() throws Exception {
 		assertThat(new FullPathJsonFilter(-1, new String[]{"/key"}, null)).hasAnonymized("/key").hasAnonymizeMetrics();
 		assertThat(new FullPathJsonFilter(-1, new String[]{"/a/key"}, null)).hasAnonymized("/a/key").hasAnonymizeMetrics();

@@ -133,6 +133,12 @@ public class AbstractJsonFilterTest {
 			byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
 			assertFalse(AbstractJsonFilter.isNonStructural(bytes, 0, bytes.length), json);
 		}
+		// anything else is not a scalar either, so that an object or array after it is still filtered
+		for(String json : new String[] {"\uFEFF{\"a\":\"b\"}", " \uFEFF [1]", "\uFEFF\"abc\"", "\uFEFF", "x{\"a\":\"b\"}", "\u00A0{}", ")]}',\n{}", "}", ",1", "+1", "Infinity"}) {
+			assertFalse(AbstractJsonFilter.isNonStructural(json.toCharArray(), 0, json.length()), json);
+			byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+			assertFalse(AbstractJsonFilter.isNonStructural(bytes, 0, bytes.length), json);
+		}
 	}
 
 	@Test

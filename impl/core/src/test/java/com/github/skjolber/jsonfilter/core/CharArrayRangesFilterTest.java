@@ -4,6 +4,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
@@ -88,6 +89,17 @@ public class CharArrayRangesFilterTest {
 			assertEquals(input, filterNonStructural(input, 1, false, null));
 			assertEquals(" " + input + "\n", filterNonStructural(" " + input + "\n", 1, false, null));
 			assertEquals(input, filterNonStructural(" \r\n" + input + "\t ", 1, true, null));
+		}
+	}
+
+	@Test
+	public void testFilterNonStructuralSingleValueOnly() {
+		// an object or array after the value would not be filtered
+		for(String input : new String[] {"\"a\"{\"b\":1}", "\"a\" [1]", "\"a\"\n\"b\"", "\"a\"x", "\"a\"\uFEFF", "1{\"b\":1}", "null{\"b\":1}", "-1[2]", "1 2", "true,false", "1\"a\"", "1\uFEFF"}) {
+			for(boolean removeWhitespace : new boolean[] {false, true}) {
+				assertThrows(IllegalArgumentException.class, () -> filterNonStructural(input, Integer.MAX_VALUE, removeWhitespace, null), input);
+				assertThrows(IllegalArgumentException.class, () -> filterNonStructural(" " + input + "\n", 1, removeWhitespace, null), input);
+			}
 		}
 	}
 
@@ -483,6 +495,8 @@ public class CharArrayRangesFilterTest {
 		assertThat(buffer.toString()).isEqualTo("{\"a\":[1]}");
 		assertEquals(buffer.length(), metrics.getOutputSize());
 		assertEquals(chars.length, metrics.getInputSize());
+		// the size cut counts the deleted range
+		assertEquals(chars.length - 7, metrics.getMaxSize());
 	}
 
 	@Test

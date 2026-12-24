@@ -20,7 +20,10 @@ public interface JsonFilterMetrics {
 	void onMaxStringLength(int count);
 	
 	/**
-	 * Record document truncated by max size
+	 * Record document truncated by max size.
+	 * <br>
+	 * The count is approximate, and can include whitespace which a filter removes: the core filters also record
+	 * the whitespace they remove around a document which is a single string, number, true, false or null.
 	 * 
 	 * @param count approximate size of the input left out, in characters or bytes like the input size, or -1 if unknown
 	 */
