@@ -74,7 +74,7 @@ class ReplacementGrowthTest {
 
 	@Test
 	void lastMatchLeavesOnlyASizeCut() {
-		String prefix = "  {\"s\":1,\"values\":[12345,67890,12345,67890";
+		String prefix = "{\"s\":1,\"values\":[12345,67890,12345,67890";
 		String input = prefix + ",\"\\\"},]\"]}  ";
 		String expected = prefix.replace("\"s\":1", "\"s\":\"*\"") + "]}";
 		for(String path : List.of("$.s", "$..s")) {
