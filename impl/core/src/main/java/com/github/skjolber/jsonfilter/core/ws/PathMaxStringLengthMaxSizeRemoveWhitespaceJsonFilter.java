@@ -6,6 +6,7 @@ import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.path.PathItem;
 import com.github.skjolber.jsonfilter.base.path.any.AnyPathFilters;
+import com.github.skjolber.jsonfilter.core.MaxSizeFromEndJsonFilter;
 import com.github.skjolber.jsonfilter.core.MaxSizeJsonFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayWhitespaceFilter;
@@ -110,7 +111,10 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 		int end = buffer.length();
 		try {
 			if(end - bufferLength > maxSize) {
-				CompactSizeLimit.trim(buffer::charAt, buffer::setLength, value -> buffer.append((char)value), bufferLength, end, maxSize, replacements);
+				MaxSizeFromEndJsonFilter.Cut cut = MaxSizeFromEndJsonFilter.findCut(buffer, bufferLength, end,
+						bufferLength + maxSize, new boolean[32], replacements);
+				buffer.setLength(cut.mark());
+				MaxSizeJsonFilter.closeStructure(cut.level(), cut.squareBrackets(), buffer);
 			}
 			if(metrics != null) {
 				replacements.report(metrics, length, end - bufferLength, buffer.length() - bufferLength);
@@ -564,7 +568,10 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 		int end = output.size();
 		try {
 			if(end - bufferLength > maxSize) {
-				CompactSizeLimit.trim(output::getByte, output::setSize, output::write, bufferLength, end, maxSize, replacements);
+				MaxSizeFromEndJsonFilter.Cut cut = MaxSizeFromEndJsonFilter.findCut(output.getBuffer(), bufferLength, end,
+						bufferLength + maxSize, new boolean[32], replacements);
+				output.setSize(cut.mark());
+				MaxSizeJsonFilter.closeStructure(cut.level(), cut.squareBrackets(), output);
 			}
 			if(metrics != null) {
 				replacements.report(metrics, length, end - bufferLength, output.size() - bufferLength);

@@ -221,6 +221,19 @@ class ReplacementGrowthTest {
 		}
 	}
 
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void matchesTheStandaloneBackwardFilterAfterReplacement(boolean compact) {
+		String input = "{\"s\":0,\"items\":[ { \"key\" : [ 1 , 2 ] } ] }  ";
+		DefaultJsonLogFilterBuilder builder = DefaultJsonLogFilterBuilder.newBuilder()
+				.withAnonymizeKeys("s").withAnonymizeMessage("x".repeat(48)).withRemoveWhitespace(compact);
+		String filtered = builder.build().process(input);
+		for(int limit = input.length(); limit <= filtered.length(); limit++) {
+			String expected = new MaxSizeFromEndJsonFilter(limit).process(filtered);
+			check(builder.withMaxSize(limit).build(), input, expected);
+		}
+	}
+
 	@Test
 	void canTrimJustTheTrailingWhitespace() {
 		String input = "{\"s\":0}    ";

@@ -4,13 +4,14 @@ import java.util.Arrays;
 import java.util.function.IntSupplier;
 
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
+import com.github.skjolber.jsonfilter.core.MaxSizeFromEndJsonFilter;
 
 /**
  * The compacting path filter reports each replacement just after writing it.
  * Keep the end positions for metrics and for skipping whole JSON object or
  * array replacements. Scalar replacements without metrics need no tracking.
  */
-final class CompactReplacements implements JsonFilterMetrics {
+final class CompactReplacements implements JsonFilterMetrics, MaxSizeFromEndJsonFilter.Replacements {
 
 	private static final int PRUNE = 0;
 	private static final int ANONYMIZE = 1;
@@ -28,19 +29,27 @@ final class CompactReplacements implements JsonFilterMetrics {
 		this.anonymizeLength = anonymizeLength;
 	}
 
-	/** Skip a discarded replacement, including any delimiters inside the replacement itself. */
-	int skipReplacement(int end) {
-		if(size > 0 && events[size - 3] == end) {
-			size -= 3;
-			switch(events[size + 1]) {
-				case PRUNE:
-					return end - pruneLength;
-				case ANONYMIZE:
-					return end - anonymizeLength;
-				// A truncated string still has its original prefix. Skip it as a quoted value.
-			}
+	@Override
+	public int lastReplacementEnd() {
+		if(size == 0) {
+			return -1;
 		}
-		return end;
+		return events[size - 3];
+	}
+
+	@Override
+	public int discardLastReplacement() {
+		size -= 3;
+		int end = events[size];
+		switch(events[size + 1]) {
+			case PRUNE:
+				return end - pruneLength;
+			case ANONYMIZE:
+				return end - anonymizeLength;
+			default:
+				// A truncated string still has its original prefix. Skip it as a quoted value.
+				return end;
+		}
 	}
 
 	private void record(int type, int count) {

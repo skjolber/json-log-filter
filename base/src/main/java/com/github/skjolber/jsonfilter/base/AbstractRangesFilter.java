@@ -92,6 +92,13 @@ public abstract class AbstractRangesFilter {
 		filterIndex -= 3;
 	}
 	
+	public int lastReplacementEnd() {
+		if(filterIndex == 0) {
+			return -1;
+		}
+		return filter[filterIndex - 2];
+	}
+
 	/**
 	 * Discard a replacement while walking the ranges backwards. Return the
 	 * original start and restore the size accounting for the remaining prefix.

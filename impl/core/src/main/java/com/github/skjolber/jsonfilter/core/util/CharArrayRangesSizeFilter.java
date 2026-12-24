@@ -3,7 +3,7 @@ package com.github.skjolber.jsonfilter.core.util;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.core.MaxSizeFromEndJsonFilter;
 
-public class CharArrayRangesSizeFilter extends CharArrayRangesFilter {
+public class CharArrayRangesSizeFilter extends CharArrayRangesFilter implements MaxSizeFromEndJsonFilter.Replacements {
 
 	protected boolean[] squareBrackets = new boolean[32];
 	protected int mark;
@@ -49,76 +49,18 @@ public class CharArrayRangesSizeFilter extends CharArrayRangesFilter {
 		return replacementGrowth;
 	}
 
-	/**
-	 * Locate the last complete value that fits after path filtering. The limit
-	 * is an absolute input position adjusted for the recorded replacements.
-	 * Moving past a replacement undoes its adjustment. A pruned subtree is
-	 * atomic, even if the original JSON contains potential cut points.
-	 */
+	@Override
+	public int discardLastReplacement() {
+		return discardLastReplacement(pruneMessage.length, anonymizeMessage.length, truncateMessage.length);
+	}
+
 	public void trimFromEnd(char[] chars, int end, int limit) {
-		level = 0;
-		if(end <= limit) {
-			return;
+		MaxSizeFromEndJsonFilter.Cut cut = MaxSizeFromEndJsonFilter.findCut(chars, end - maxLength, end, limit, squareBrackets, this);
+		squareBrackets = cut.squareBrackets();
+		level = cut.level();
+		if(cut.mark() < end) {
+			deleteTail(cut.mark(), end);
 		}
-
-		int pos = end;
-		int start = end - maxLength;
-		while(pos > start && chars[pos - 1] <= 0x20) {
-			pos--;
-		}
-		if(pos <= limit) {
-			// Only trailing whitespace overflows.
-			deleteTail(limit, end);
-			return;
-		}
-
-		int originalLimit = limit - removedLength;
-		int depth = 0;
-		while(pos > start) {
-			if(filterIndex > 0 && pos == filter[filterIndex - 2]) {
-				pos = discardLastReplacement(pruneMessage.length, anonymizeMessage.length, truncateMessage.length);
-				limit = originalLimit + removedLength;
-				continue;
-			}
-
-			switch(chars[--pos]) {
-				case '}':
-				case ']':
-					if(depth == squareBrackets.length) {
-						grow(squareBrackets);
-					}
-					squareBrackets[depth++] = chars[pos] == ']';
-					// Like a comma, a closing bracket ends the previous value.
-				case ',':
-					while(pos > limit - depth && chars[pos - 1] <= 0x20) {
-						pos--;
-					}
-					if(pos <= limit - depth) {
-						level = depth;
-						deleteTail(pos, end);
-						return;
-					}
-					break;
-				case '{':
-				case '[':
-					if(pos + 1 <= limit - depth) {
-						level = depth;
-						deleteTail(pos + 1, end);
-						return;
-					}
-					depth--;
-					break;
-				case '"':
-					// A string truncation ends just before the closing quote.
-					if(filterIndex > 0 && pos == filter[filterIndex - 2]) {
-						pos = discardLastReplacement(pruneMessage.length, anonymizeMessage.length, truncateMessage.length);
-						limit = originalLimit + removedLength;
-					}
-					pos = MaxSizeFromEndJsonFilter.scanBackwardBeyondQuotedValue(chars, pos);
-					break;
-			}
-		}
-		deleteTail(start, end);
 	}
 
 	/**
