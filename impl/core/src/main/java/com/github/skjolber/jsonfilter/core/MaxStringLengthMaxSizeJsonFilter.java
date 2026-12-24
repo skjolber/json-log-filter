@@ -44,7 +44,7 @@ public class MaxStringLengthMaxSizeJsonFilter extends MaxStringLengthJsonFilter 
 		int maxReadLimit = offset + length;
 
 		try {
-			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, maxSize, filter);
+			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, filter);
 			filter.setMark(start);
 			offset = rangesMaxSizeMaxStringLength(chars, start, maxReadLimit, start + maxSize, maxStringLength, filter);
 			
@@ -80,7 +80,7 @@ public class MaxStringLengthMaxSizeJsonFilter extends MaxStringLengthJsonFilter 
 		int maxReadLimit = offset + length;
 		
 		try {
-			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, maxSize, filter);
+			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, filter);
 			filter.setMark(start);
 			offset = rangesMaxSizeMaxStringLength(chars, start, maxReadLimit, start + maxSize, maxStringLength, filter);
 			

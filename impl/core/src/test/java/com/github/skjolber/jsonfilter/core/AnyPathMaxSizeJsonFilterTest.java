@@ -444,4 +444,9 @@ public class AnyPathMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		MaxSizeJsonFilterTest.assertLeadingWhitespaceWithinMaxSize(maxSize -> new AnyPathMaxSizeJsonFilter(maxSize, -1, new String[]{"$..s"}, null));
 	}
 
+	@Test
+	public void testLeadingWhitespaceWithLongerReplacement() {
+		MaxSizeJsonFilterTest.assertLeadingWhitespaceWithLongerReplacement(new AnyPathMaxSizeJsonFilter(45, -1, new String[]{"$..s"}, new String[]{"$..t"}));
+	}
+
 }

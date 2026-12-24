@@ -67,9 +67,14 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	protected static CharArrayRangesSizeFilter rangesAnyPathMaxSize(final char[] chars, int offset, int maxReadLimit, int maxSizeLimit, AnyPathFilters anyPathFilters, int pathMatches,
 			CharArrayRangesSizeFilter filter) {
 
-		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, maxSizeLimit - offset, filter);
+		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, filter);
 		maxSizeLimit += start - offset;
 		offset = start;
+		if(maxSizeLimit >= maxReadLimit) {
+			// without the whitespace before it, the document is within max size. As for other documents within
+			// max size, prune and anonymize messages can make the output too large, so check the size to the end
+			filter.setReplacementGrowth(true);
+		}
 
 		boolean[] squareBrackets = filter.getSquareBrackets();
 		int bracketLevel = filter.getLevel();
@@ -342,9 +347,14 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	protected static ByteArrayRangesSizeFilter rangesAnyPathMaxSize(final byte[] chars, int offset, int maxReadLimit, int maxSizeLimit, AnyPathFilters anyPathFilters, int pathMatches,
 			ByteArrayRangesSizeFilter filter) {
 
-		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, maxSizeLimit - offset, filter);
+		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, filter);
 		maxSizeLimit += start - offset;
 		offset = start;
+		if(maxSizeLimit >= maxReadLimit) {
+			// without the whitespace before it, the document is within max size. As for other documents within
+			// max size, prune and anonymize messages can make the output too large, so check the size to the end
+			filter.setReplacementGrowth(true);
+		}
 
 		boolean[] squareBrackets = filter.getSquareBrackets();
 		int bracketLevel = filter.getLevel();

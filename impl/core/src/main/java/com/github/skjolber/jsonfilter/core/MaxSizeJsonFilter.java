@@ -39,60 +39,41 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	/**
-	 * Find where the output starts for a document which is over max size.
+	 * Find the start of a document: skip the whitespace before it.
 	 * <br><br>
-	 * That is normally at the document offset, so that the whitespace before the object or array is kept. But
-	 * the output must also have room for an opening and a closing bracket. If the whitespace and the two
-	 * brackets are more than max size, the output starts later: one whitespace character is left out for
-	 * each character over max size.
-	 * <br><br>
-	 * For example five spaces and then <code>{"a":1}</code>, with a max size of four. Five spaces and two
-	 * brackets are seven characters, three over max size. So the output starts three characters later, and
-	 * is two spaces and <code>{}</code>.
+	 * A document which is over max size is filtered from its start, so the whitespace before it is left out.
 	 *
 	 * @param chars document
 	 * @param offset document offset
 	 * @param limit document limit (exclusive)
-	 * @param maxSize max size, at least two
-	 * @return the document offset, or a later offset within the whitespace before the object or array
+	 * @return the offset of the first character which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int startOfDocument(final char[] chars, int offset, int limit, int maxSize) {
-		// skip the whitespace, to the opening bracket of the object or array
-		int bracket = offset;
-		while(bracket < limit && chars[bracket] <= 0x20) {
-			bracket++;
+	static int startOfDocument(final char[] chars, int offset, int limit) {
+		int start = offset;
+		while(start < limit && chars[start] <= 0x20) {
+			start++;
 		}
-		if(bracket == limit) {
-			// nothing but whitespace
+		if(start == limit) {
+			// nothing but whitespace: there is no document
 			return offset;
 		}
-
-		// the smallest output: the whitespace, an opening bracket and a closing bracket
-		int smallestOutput = (bracket - offset) + 2;
-		if(smallestOutput <= maxSize) {
-			return offset;
-		}
-		// it is over max size: start that many characters later
-		int tooMany = smallestOutput - maxSize;
-		return offset + tooMany;
+		return start;
 	}
 
 	/**
-	 * Find where the output starts for a document which is over max size, see
-	 * {@link #startOfDocument(char[], int, int, int)}. If it starts later than the document offset, add the
-	 * whitespace before it to the filter as a deleted range, so that the filter leaves it out.
+	 * Find the start of a document, see {@link #startOfDocument(char[], int, int)}, and add the whitespace
+	 * before it to the filter as a deleted range, so that the filter leaves it out.
 	 *
 	 * @param chars document
 	 * @param offset document offset
 	 * @param limit document limit (exclusive)
-	 * @param maxSize max size, at least two
-	 * @param filter filter to add the left out whitespace to
-	 * @return the document offset, or a later offset within the whitespace before the object or array
+	 * @param filter filter to add the whitespace to
+	 * @return the offset of the first character which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int startOfDocument(final char[] chars, int offset, int limit, int maxSize, AbstractRangesFilter filter) {
-		int start = startOfDocument(chars, offset, limit, maxSize);
+	static int startOfDocument(final char[] chars, int offset, int limit, AbstractRangesFilter filter) {
+		int start = startOfDocument(chars, offset, limit);
 		if(start > offset) {
 			filter.addDelete(offset, start);
 		}
@@ -100,49 +81,38 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	/**
-	 * Byte variant of {@link #startOfDocument(char[], int, int, int)}.
+	 * Byte variant of {@link #startOfDocument(char[], int, int)}.
 	 *
 	 * @param chars document
 	 * @param offset document offset
 	 * @param limit document limit (exclusive)
-	 * @param maxSize max size, at least two
-	 * @return the document offset, or a later offset within the whitespace before the object or array
+	 * @return the offset of the first byte which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int startOfDocument(final byte[] chars, int offset, int limit, int maxSize) {
-		// skip the whitespace, to the opening bracket of the object or array
-		int bracket = offset;
-		while(bracket < limit && chars[bracket] <= 0x20 && chars[bracket] >= 0) {
-			bracket++;
+	static int startOfDocument(final byte[] chars, int offset, int limit) {
+		int start = offset;
+		while(start < limit && chars[start] <= 0x20 && chars[start] >= 0) {
+			start++;
 		}
-		if(bracket == limit) {
-			// nothing but whitespace
+		if(start == limit) {
+			// nothing but whitespace: there is no document
 			return offset;
 		}
-
-		// the smallest output: the whitespace, an opening bracket and a closing bracket
-		int smallestOutput = (bracket - offset) + 2;
-		if(smallestOutput <= maxSize) {
-			return offset;
-		}
-		// it is over max size: start that many characters later
-		int tooMany = smallestOutput - maxSize;
-		return offset + tooMany;
+		return start;
 	}
 
 	/**
-	 * Byte variant of {@link #startOfDocument(char[], int, int, int, AbstractRangesFilter)}.
+	 * Byte variant of {@link #startOfDocument(char[], int, int, AbstractRangesFilter)}.
 	 *
 	 * @param chars document
 	 * @param offset document offset
 	 * @param limit document limit (exclusive)
-	 * @param maxSize max size, at least two
-	 * @param filter filter to add the left out whitespace to
-	 * @return the document offset, or a later offset within the whitespace before the object or array
+	 * @param filter filter to add the whitespace to
+	 * @return the offset of the first byte which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int startOfDocument(final byte[] chars, int offset, int limit, int maxSize, AbstractRangesFilter filter) {
-		int start = startOfDocument(chars, offset, limit, maxSize);
+	static int startOfDocument(final byte[] chars, int offset, int limit, AbstractRangesFilter filter) {
+		int start = startOfDocument(chars, offset, limit);
 		if(start > offset) {
 			filter.addDelete(offset, start);
 		}
@@ -211,8 +181,15 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = buffer.length();
 		
 		try {
-			int start = startOfDocument(chars, offset, offset + length, maxSize);
-			processMaxSize(chars, start, length - (start - offset), start + maxSize, buffer);
+			// whitespace before a document which is over max size is left out
+			int start = startOfDocument(chars, offset, offset + length);
+			int remaining = length - (start - offset);
+			if(mustConstrainMaxSize(remaining)) {
+				processMaxSize(chars, start, remaining, start + maxSize, buffer);
+			} else {
+				// without that whitespace, the document is within max size
+				buffer.append(chars, start, remaining);
+			}
 			
 			if(metrics != null) {
 				metrics.onInput(length);
@@ -411,8 +388,15 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.size();
 		
 		try {
-			int start = startOfDocument(chars, offset, offset + length, maxSize);
-			processMaxSize(chars, start, length - (start - offset), start + maxSize, output);
+			// whitespace before a document which is over max size is left out
+			int start = startOfDocument(chars, offset, offset + length);
+			int remaining = length - (start - offset);
+			if(mustConstrainMaxSize(remaining)) {
+				processMaxSize(chars, start, remaining, start + maxSize, output);
+			} else {
+				// without that whitespace, the document is within max size
+				output.write(chars, start, remaining);
+			}
 			
 			if(metrics != null) {
 				metrics.onInput(length);
