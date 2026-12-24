@@ -104,7 +104,7 @@ final class JacksonOutputSize {
 
 		int size = getPrefixSize(parser, nextToken, fieldName, utf8);
 
-		int keepLength = JacksonMaxStringLengthJsonFilter.getTruncatedLength(textCharacters, textOffset, textLength, maxStringLength, truncateStringValue);
+		int keepLength = JacksonMaxStringLengthJsonFilter.getTruncatedLength(textCharacters, textOffset, textLength, maxStringLength, truncateSize);
 		if(keepLength == -1) {
 			return size + getQuotedSize(textCharacters, textOffset, textLength, utf8);
 		}
