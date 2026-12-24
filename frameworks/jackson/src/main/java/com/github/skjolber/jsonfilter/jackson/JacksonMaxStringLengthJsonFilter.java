@@ -16,6 +16,11 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 	public static void writeMaxStringLength(final JsonParser parser, JsonGenerator generator, StringBuilder builder, int maxStringLength, char[] truncateStringValue)
 			throws IOException {
 
+		writeMaxStringLength(parser, generator, builder, maxStringLength, truncateStringValue, null);
+	}
+
+	static void writeMaxStringLength(JsonParser parser, JsonGenerator generator, StringBuilder builder, int maxStringLength, char[] truncateStringValue,
+			JsonFilterMetrics metrics) throws IOException {
 		char[] textCharacters = parser.getTextCharacters();
 		int textOffset = parser.getTextOffset();
 		int textLength = parser.getTextLength();
@@ -30,6 +35,9 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 
 			generator.writeRawValue(builder.toString());
 			builder.setLength(0);
+			if(metrics != null) {
+				metrics.onMaxStringLength(1);
+			}
 		} else {
 			generator.writeString(textCharacters, textOffset, textLength);
 		}
@@ -248,11 +256,7 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 				if(builder == null) {
 					builder = newTruncationBuilder(maxStringLength, truncateStringValue);
 				}
-				writeMaxStringLength(parser, generator, builder, maxStringLength, truncateStringValue);
-				
-				if(metrics != null) {
-					metrics.onMaxStringLength(1);
-				}
+				writeMaxStringLength(parser, generator, builder, maxStringLength, truncateStringValue, metrics);
 				
 				continue;
 			}
