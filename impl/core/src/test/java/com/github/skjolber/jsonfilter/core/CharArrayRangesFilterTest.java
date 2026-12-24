@@ -495,6 +495,8 @@ public class CharArrayRangesFilterTest {
 		assertThat(buffer.toString()).isEqualTo("{\"a\":[1]}");
 		assertEquals(buffer.length(), metrics.getOutputSize());
 		assertEquals(chars.length, metrics.getInputSize());
+		// the size cut counts the deleted range
+		assertEquals(chars.length - 7, metrics.getMaxSize());
 	}
 
 	@Test

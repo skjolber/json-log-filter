@@ -954,6 +954,9 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 	/**
 	 * Filter a document which is not an object or array; see
 	 * {@link #addNonStructural(byte[], int, int, int, boolean, ByteArrayRangesFilter)}.
+	 * <br><br>
+	 * Removed whitespace is recorded in the metrics as max size, like any other deleted range: telling the two
+	 * apart would cost the filtering of objects and arrays a check.
 	 *
 	 * @param chars document
 	 * @param offset document offset

@@ -501,6 +501,8 @@ public class ByteArrayRangesFilterTest {
 		assertThat(b.toString()).isEqualTo("{\"a\":[1]}");
 		assertEquals(b.size(), metrics.getOutputSize());
 		assertEquals(bytes.length, metrics.getInputSize());
+		// the size cut counts the deleted range
+		assertEquals(bytes.length - 7, metrics.getMaxSize());
 	}
 
 	@Test
