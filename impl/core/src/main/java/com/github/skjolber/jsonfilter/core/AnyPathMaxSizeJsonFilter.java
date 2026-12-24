@@ -67,10 +67,14 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	protected static CharArrayRangesSizeFilter rangesAnyPathMaxSize(final char[] chars, int offset, int maxReadLimit, int maxSizeLimit, AnyPathFilters anyPathFilters, int pathMatches,
 			CharArrayRangesSizeFilter filter) {
 
+		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit - offset, maxSizeLimit - offset, filter);
+		maxSizeLimit += start - offset;
+		offset = start;
+
 		boolean[] squareBrackets = filter.getSquareBrackets();
 		int bracketLevel = filter.getLevel();
-		int mark = filter.getMark();
-		
+		int mark = start;
+
 		loop:
 		while(offset < maxSizeLimit) {
 			switch(chars[offset]) {
@@ -338,10 +342,14 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	protected static ByteArrayRangesSizeFilter rangesAnyPathMaxSize(final byte[] chars, int offset, int maxReadLimit, int maxSizeLimit, AnyPathFilters anyPathFilters, int pathMatches,
 			ByteArrayRangesSizeFilter filter) {
 
+		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit - offset, maxSizeLimit - offset, filter);
+		maxSizeLimit += start - offset;
+		offset = start;
+
 		boolean[] squareBrackets = filter.getSquareBrackets();
 		int bracketLevel = filter.getLevel();
-		int mark = filter.getMark();
-		
+		int mark = start;
+
 		loop:
 		while(offset < maxSizeLimit) {
 			switch(chars[offset]) {

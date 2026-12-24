@@ -42,18 +42,18 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 
 		int maxReadLimit = offset + length; // i.e. max limit
 		
-		int maxSizeLimit = offset + maxSize;
-
 		int level = 0;
 		
 		PathItem pathItem = this.pathItem;
-		
-		int mark = offset;
 		
 		boolean[] squareBrackets = filter.getSquareBrackets();
 		int bracketLevel = 0;		
 		
 		try {
+			offset = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
+			int maxSizeLimit = offset + maxSize;
+			int mark = offset;
+
 			loop:
 			while(offset < maxSizeLimit) {
 				switch(chars[offset]) {
@@ -374,18 +374,18 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 
 		int maxReadLimit = offset + length;
 		
-		int maxSizeLimit = offset + maxSize;
-
 		int level = 0;
 		
 		PathItem pathItem = this.pathItem;
-		
-		int mark = offset;
 		
 		boolean[] squareBrackets = filter.getSquareBrackets();
 		int bracketLevel = 0;		
 		
 		try {
+			offset = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
+			int maxSizeLimit = offset + maxSize;
+			int mark = offset;
+
 			loop:
 			while(offset < maxSizeLimit) {
 				switch(chars[offset]) {

@@ -40,12 +40,13 @@ public class MaxStringLengthMaxSizeJsonFilter extends MaxStringLengthJsonFilter 
 		int maxStringLength = this.maxStringLength + 2; // account for quotes
 		
 		CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(-1, length);
-		filter.setMark(offset);
 
 		int maxReadLimit = offset + length;
 
 		try {
-			offset = rangesMaxSizeMaxStringLength(chars, offset, maxReadLimit, offset + maxSize, maxStringLength, filter);
+			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
+			filter.setMark(start);
+			offset = rangesMaxSizeMaxStringLength(chars, start, maxReadLimit, start + maxSize, maxStringLength, filter);
 			
 			if(offset < maxReadLimit) {
 				// max size reached before end of document
@@ -75,12 +76,13 @@ public class MaxStringLengthMaxSizeJsonFilter extends MaxStringLengthJsonFilter 
 		int maxStringLength = this.maxStringLength + 2; // account for quotes
 		
 		ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(-1, length);
-		filter.setMark(offset);
 
 		int maxReadLimit = offset + length;
 		
 		try {
-			offset = rangesMaxSizeMaxStringLength(chars, offset, maxReadLimit, offset + maxSize, maxStringLength, filter);
+			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, length, maxSize, filter);
+			filter.setMark(start);
+			offset = rangesMaxSizeMaxStringLength(chars, start, maxReadLimit, start + maxSize, maxStringLength, filter);
 			
 			if(offset < maxReadLimit) {
 				// max size reached before end of document
