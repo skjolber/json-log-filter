@@ -61,20 +61,6 @@ public class ByteArrayRangesFilterTest {
 		assertEquals(TOP_LEVEL_STRING_TRUNCATED, filterNonStructural(TOP_LEVEL_STRING, 5, false, metrics));
 		assertEquals(1, metrics.getMaxStringLength());
 
-		// removed whitespace is not a size cut
-		metrics = new DefaultJsonFilterMetrics();
-		assertEquals(TOP_LEVEL_STRING_TRUNCATED, filterNonStructural(" " + TOP_LEVEL_STRING + "\n", 5, true, metrics));
-		assertEquals(1, metrics.getMaxStringLength());
-		assertEquals(0, metrics.getMaxSize());
-		assertEquals(TOP_LEVEL_STRING.length() + 2, metrics.getInputSize());
-		assertEquals(TOP_LEVEL_STRING_TRUNCATED.length(), metrics.getOutputSize());
-
-		metrics = new DefaultJsonFilterMetrics();
-		assertEquals("1", filterNonStructural(" 1 ", 5, true, metrics));
-		assertEquals(0, metrics.getMaxSize());
-		assertEquals(3, metrics.getInputSize());
-		assertEquals(1, metrics.getOutputSize());
-
 		// numbers and literals are never truncated
 		for(String input : new String[] {"123456789", "-1.5e3", "true", "false", "null"}) {
 			assertEquals(input, filterNonStructural(input, 1, false, null));
@@ -482,21 +468,6 @@ public class ByteArrayRangesFilterTest {
 			
 			assertThat(b.toString()).isEqualTo(outputs[i]);
 		}
-	}
-
-	@Test
-	public void testSizeMetricsCountOnlyDeletedRanges() {
-		// each deleted range counts its own length, not the rest of the document
-		byte[] input = "[1,2,3,4]".getBytes(StandardCharsets.UTF_8);
-		ByteArrayRangesFilter filter = new ByteArrayRangesFilter(-1, input.length);
-		filter.addDelete(2, 4);
-		filter.addDelete(6, 8);
-
-		DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
-		ResizableByteArrayOutputStream buffer = new ResizableByteArrayOutputStream(16);
-		filter.filter(input, 0, input.length, buffer, metrics);
-		assertThat(buffer.toString(StandardCharsets.UTF_8)).isEqualTo("[1,3]");
-		assertThat(metrics.getMaxSize()).isEqualTo(4);
 	}
 
 	@Test

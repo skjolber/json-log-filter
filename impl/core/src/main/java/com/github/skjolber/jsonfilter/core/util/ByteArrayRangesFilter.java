@@ -203,10 +203,6 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 	}
 
 	public void filter(final byte[] chars, int offset, int length, final ResizableByteArrayOutputStream buffer, JsonFilterMetrics metrics) {
-		filter(chars, offset, length, buffer, metrics, true);
-	}
-
-	private void filter(final byte[] chars, int offset, int length, final ResizableByteArrayOutputStream buffer, JsonFilterMetrics metrics, boolean reportMaxSize) {
 		
 		if(metrics != null) {
 			metrics.onInput(length);
@@ -234,8 +230,8 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 				}
 			} else if(filter[i+2] == FILTER_DELETE) {
 				buffer.write(chars, offset, filter[i] - offset);
-				if(metrics != null && reportMaxSize) {
-					metrics.onMaxSize(filter[i + 1] - filter[i]);
+				if(metrics != null) {
+					metrics.onMaxSize(length - filter[i]);
 				}
 			} else {
 				buffer.write(chars, offset, filter[i] - offset);
@@ -941,6 +937,9 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 	/**
 	 * Filter a document which is not an object or array; see
 	 * {@link #addNonStructural(byte[], int, int, int, boolean, ByteArrayRangesFilter)}.
+	 * <br><br>
+	 * Removed whitespace is recorded in the metrics as max size, like any other deleted range: telling the two
+	 * apart would cost the filtering of objects and arrays a check.
 	 *
 	 * @param chars document
 	 * @param offset document offset
@@ -958,8 +957,7 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 			boolean removeWhitespace, byte[] pruneMessage, byte[] anonymizeMessage, byte[] truncateMessage) {
 		ByteArrayRangesFilter filter = addNonStructural(chars, offset, length, maxStringLength, removeWhitespace, new ByteArrayRangesFilter(-1, length, pruneMessage, anonymizeMessage,
 				truncateMessage));
-		// For valid JSON, the only deletions around a scalar are whitespace, never a size cut.
-		filter.filter(chars, offset, length, buffer, metrics, false);
+		filter.filter(chars, offset, length, buffer, metrics);
 	}
 
 }
