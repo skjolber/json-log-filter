@@ -4,6 +4,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -66,6 +67,18 @@ public class ByteArrayRangesFilterTest {
 			assertEquals(input, filterNonStructural(input, 1, false, null));
 			assertEquals(" " + input + "\n", filterNonStructural(" " + input + "\n", 1, false, null));
 			assertEquals(input, filterNonStructural(" \r\n" + input + "\t ", 1, true, null));
+		}
+	}
+
+	@Test
+	public void testFilterNonStructuralSingleValueOnly() {
+		// an object or array after the value would not be filtered
+		for(String input : new String[] {"\"a\"{\"b\":1}", "\"a\" [1]", "\"a\"\n\"b\"", "\"a\"x", "\"a\"\uFEFF", "1{\"b\":1}", "null{\"b\":1}", "-1[2]", "1 2", "true,false", "1\"a\"", "1\uFEFF"}) {
+			for(boolean removeWhitespace : new boolean[] {false, true}) {
+				assertThrows(IllegalArgumentException.class, () -> filterNonStructural(input, 0, input.getBytes(StandardCharsets.UTF_8).length, Integer.MAX_VALUE, removeWhitespace, null), input);
+				String padded = " " + input + "\n";
+				assertThrows(IllegalArgumentException.class, () -> filterNonStructural(padded, 0, padded.getBytes(StandardCharsets.UTF_8).length, 1, removeWhitespace, null), input);
+			}
 		}
 	}
 

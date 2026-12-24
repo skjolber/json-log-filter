@@ -3,6 +3,7 @@ package com.github.skjolber.jsonfilter.core;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.Assert.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -102,6 +103,29 @@ public class AnyPathJsonFilterTest extends DefaultJsonFilterTest {
 		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
 			new AnyPathJsonFilter(-1, new String[]{"//*"}, null);
 		});
+	}
+
+	@Test
+	public void testOnlyASingleValueIsAScalar() {
+		AnyPathJsonFilter filter = new AnyPathJsonFilter(-1, new String[] {"//secret"}, null);
+
+		// not valid JSON, but the object is still filtered; a byte order mark is the common case
+		for(String prefix : new String[] {"\uFEFF", " \uFEFF ", "x"}) {
+			String json = prefix + "{\"a\":\"value\",\"b\":{\"secret\":1}}";
+			String expected = prefix + "{\"a\":\"value\",\"b\":{\"secret\":\"*\"}}";
+			assertEquals(expected, filter.process(json));
+			assertEquals(expected, new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+		}
+
+		// an object after a scalar is rejected
+		for(String json : new String[] {"1{\"secret\":1}", "null{\"secret\":1}", "\"a\"{\"secret\":1}"}) {
+			assertNull(filter.process(json));
+			assertNull(filter.process(json.getBytes(StandardCharsets.UTF_8)));
+
+			StringBuilder chars = new StringBuilder("log");
+			assertFalse(filter.process(json.toCharArray(), 0, json.length(), chars));
+			assertEquals("log", chars.toString());
+		}
 	}
 
 	@Test
