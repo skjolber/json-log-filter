@@ -260,16 +260,23 @@ public class MaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		int offset = 2;
 		int limit = chars.length - 2;
 
-		// the whitespace is kept if the brackets fit after it
+		// the smallest output is six characters: the four whitespace characters and two brackets.
+		// if that fits, the output starts at the offset
 		for(int maxSize = 6; maxSize <= 12; maxSize++) {
 			assertEquals(offset, MaxSizeJsonFilter.startOfDocument(chars, offset, limit, maxSize));
 			assertEquals(offset, MaxSizeJsonFilter.startOfDocument(bytes, offset, limit, maxSize));
 		}
-		// otherwise only the last of it, as much as fits before the brackets
+		// otherwise it starts one character later for each character over max size
 		for(int maxSize = 2; maxSize < 6; maxSize++) {
-			assertEquals(offset + 6 - maxSize, MaxSizeJsonFilter.startOfDocument(chars, offset, limit, maxSize));
-			assertEquals(offset + 6 - maxSize, MaxSizeJsonFilter.startOfDocument(bytes, offset, limit, maxSize));
+			int tooMany = 6 - maxSize;
+			assertEquals(offset + tooMany, MaxSizeJsonFilter.startOfDocument(chars, offset, limit, maxSize));
+			assertEquals(offset + tooMany, MaxSizeJsonFilter.startOfDocument(bytes, offset, limit, maxSize));
 		}
+		// the example of the documentation: five spaces, and room for four characters
+		String example = "     {\"a\":1}";
+		assertEquals(3, MaxSizeJsonFilter.startOfDocument(example.toCharArray(), 0, example.length(), 4));
+		assertEquals(3, MaxSizeJsonFilter.startOfDocument(example.getBytes(StandardCharsets.UTF_8), 0, example.length(), 4));
+		assertEquals("  {}", new MaxSizeJsonFilter(4).process(example));
 		// no whitespace
 		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(chars, offset + 4, limit, 2));
 		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(bytes, offset + 4, limit, 2));
@@ -325,8 +332,10 @@ public class MaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 			JsonFilter filter = filters.apply(maxSize);
 			for(String[] document : new String[][]{{" \n\t {\"s\":123}", "{}"}, {" \n\t []", "[]"}}) {
 				String input = document[0];
-				// the last of the four whitespace characters, as many as fit before the brackets
-				String expected = input.substring(6 - maxSize, 4) + document[1];
+				// four whitespace characters and two brackets are six characters. One whitespace character is
+				// left out for each character over max size
+				int leftOut = 6 - maxSize;
+				String expected = input.substring(leftOut, 4) + document[1];
 				String padded = "xx" + input + "yy";
 
 				assertEquals(expected, filter.process(input));
