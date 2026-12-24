@@ -83,6 +83,20 @@ public class CharArrayRangesFilterTest {
 		assertEquals(TOP_LEVEL_STRING_TRUNCATED, filterNonStructural(TOP_LEVEL_STRING, 5, false, metrics));
 		assertEquals(1, metrics.getMaxStringLength());
 
+		// removed whitespace is not a size cut
+		metrics = new DefaultJsonFilterMetrics();
+		assertEquals(TOP_LEVEL_STRING_TRUNCATED, filterNonStructural(" " + TOP_LEVEL_STRING + "\n", 5, true, metrics));
+		assertEquals(1, metrics.getMaxStringLength());
+		assertEquals(0, metrics.getMaxSize());
+		assertEquals(TOP_LEVEL_STRING.length() + 2, metrics.getInputSize());
+		assertEquals(TOP_LEVEL_STRING_TRUNCATED.length(), metrics.getOutputSize());
+
+		metrics = new DefaultJsonFilterMetrics();
+		assertEquals("1", filterNonStructural(" 1 ", 5, true, metrics));
+		assertEquals(0, metrics.getMaxSize());
+		assertEquals(3, metrics.getInputSize());
+		assertEquals(1, metrics.getOutputSize());
+
 		// numbers and literals are never truncated
 		for(String input : new String[] {"123456789", "-1.5e3", "true", "false", "null"}) {
 			assertEquals(input, filterNonStructural(input, 1, false, null));
@@ -467,13 +481,16 @@ public class CharArrayRangesFilterTest {
 
 	@Test
 	public void testSizeMetricsCountOnlyDeletedRanges() {
-		char[] input = "  [1]  ".toCharArray();
+		// each deleted range counts its own length, not the rest of the document
+		char[] input = "[1,2,3,4]".toCharArray();
 		CharArrayRangesFilter filter = new CharArrayRangesFilter(-1, input.length);
-		filter.addDelete(0, 2);
-		filter.addDelete(5, 7);
+		filter.addDelete(2, 4);
+		filter.addDelete(6, 8);
 
 		DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
-		filter.filter(input, 0, input.length, new StringBuilder(), metrics);
+		StringBuilder buffer = new StringBuilder();
+		filter.filter(input, 0, input.length, buffer, metrics);
+		assertThat(buffer.toString()).isEqualTo("[1,3]");
 		assertThat(metrics.getMaxSize()).isEqualTo(4);
 	}
 
@@ -495,6 +512,8 @@ public class CharArrayRangesFilterTest {
 		assertThat(buffer.toString()).isEqualTo("{\"a\":[1]}");
 		assertEquals(buffer.length(), metrics.getOutputSize());
 		assertEquals(chars.length, metrics.getInputSize());
+		// the size cut counts the deleted range
+		assertEquals(chars.length - 7, metrics.getMaxSize());
 	}
 
 	@Test

@@ -762,7 +762,7 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 		CharArrayRangesFilter filter = addNonStructural(chars, offset, length, maxStringLength, removeWhitespace, new CharArrayRangesFilter(-1, length, pruneMessage, anonymizeMessage,
 				truncateMessage));
 		buffer.ensureCapacity(buffer.length() + filter.getMaxOutputLength());
-		// The only deletions around a scalar are whitespace, never a size cut.
+		// For valid JSON, the only deletions around a scalar are whitespace, never a size cut.
 		filter.filter(chars, offset, length, buffer, metrics, false);
 	}
 

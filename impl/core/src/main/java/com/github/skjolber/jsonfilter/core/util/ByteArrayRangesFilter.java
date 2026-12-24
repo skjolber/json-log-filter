@@ -958,7 +958,7 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 			boolean removeWhitespace, byte[] pruneMessage, byte[] anonymizeMessage, byte[] truncateMessage) {
 		ByteArrayRangesFilter filter = addNonStructural(chars, offset, length, maxStringLength, removeWhitespace, new ByteArrayRangesFilter(-1, length, pruneMessage, anonymizeMessage,
 				truncateMessage));
-		// The only deletions around a scalar are whitespace, never a size cut.
+		// For valid JSON, the only deletions around a scalar are whitespace, never a size cut.
 		filter.filter(chars, offset, length, buffer, metrics, false);
 	}
 
