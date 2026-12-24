@@ -402,7 +402,7 @@ JsonFilter filter = DefaultJsonLogFilterBuilder.newBuilder()
 
 For `{"id":1}`, the filter returns `{}` because the replacement would exceed 10 characters.
 
-A scalar root that cannot be shortened is still kept, and an object or array needs at least two characters or bytes for its brackets.
+To keep filtering fast, the output can be somewhat shorter than the limit. A scalar root that cannot be shortened is still kept, and an object or array needs at least two characters or bytes for its brackets.
 
 ## Metrics
 
