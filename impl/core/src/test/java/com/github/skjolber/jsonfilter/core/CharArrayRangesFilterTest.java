@@ -466,6 +466,18 @@ public class CharArrayRangesFilterTest {
 	}
 
 	@Test
+	public void testSizeMetricsCountOnlyDeletedRanges() {
+		char[] input = "  [1]  ".toCharArray();
+		CharArrayRangesFilter filter = new CharArrayRangesFilter(-1, input.length);
+		filter.addDelete(0, 2);
+		filter.addDelete(5, 7);
+
+		DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
+		filter.filter(input, 0, input.length, new StringBuilder(), metrics);
+		assertThat(metrics.getMaxSize()).isEqualTo(4);
+	}
+
+	@Test
 	public void testOutputMetricsIncludeClosedStructure() {
 		// cut within an array within an object: the closing brackets added by the size filter are output too
 		String input = "{\"a\":[1,2,3]}";

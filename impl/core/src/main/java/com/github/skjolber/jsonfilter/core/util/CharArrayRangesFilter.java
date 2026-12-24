@@ -93,6 +93,10 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 	}
 
 	public void filter(final char[] chars, int offset, int length, final StringBuilder buffer, JsonFilterMetrics metrics) {
+		filter(chars, offset, length, buffer, metrics, true);
+	}
+
+	private void filter(final char[] chars, int offset, int length, final StringBuilder buffer, JsonFilterMetrics metrics, boolean reportMaxSize) {
 		
 		if(metrics != null) {
 			metrics.onInput(length);
@@ -119,8 +123,8 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 			} else if(filter[i+2] == FILTER_DELETE) {
 				buffer.append(chars, offset, filter[i] - offset);
 				
-				if(metrics != null) {
-					metrics.onMaxSize(length - filter[i]);
+				if(metrics != null && reportMaxSize) {
+					metrics.onMaxSize(filter[i + 1] - filter[i]);
 				}
 			} else {
 				buffer.append(chars, offset, filter[i] - offset);
@@ -758,7 +762,8 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 		CharArrayRangesFilter filter = addNonStructural(chars, offset, length, maxStringLength, removeWhitespace, new CharArrayRangesFilter(-1, length, pruneMessage, anonymizeMessage,
 				truncateMessage));
 		buffer.ensureCapacity(buffer.length() + filter.getMaxOutputLength());
-		filter.filter(chars, offset, length, buffer, metrics);
+		// The only deletions around a scalar are whitespace, never a size cut.
+		filter.filter(chars, offset, length, buffer, metrics, false);
 	}
 
 }

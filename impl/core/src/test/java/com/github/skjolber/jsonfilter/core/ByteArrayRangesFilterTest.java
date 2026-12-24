@@ -471,6 +471,18 @@ public class ByteArrayRangesFilterTest {
 	}
 
 	@Test
+	public void testSizeMetricsCountOnlyDeletedRanges() {
+		byte[] input = "  [1]  ".getBytes(StandardCharsets.UTF_8);
+		ByteArrayRangesFilter filter = new ByteArrayRangesFilter(-1, input.length);
+		filter.addDelete(0, 2);
+		filter.addDelete(5, 7);
+
+		DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
+		filter.filter(input, 0, input.length, new ResizableByteArrayOutputStream(16), metrics);
+		assertThat(metrics.getMaxSize()).isEqualTo(4);
+	}
+
+	@Test
 	public void testOutputMetricsIncludeClosedStructure() {
 		// cut within an array within an object: the closing brackets added by the size filter are output too
 		byte[] bytes = "{\"a\":[1,2,3]}".getBytes(StandardCharsets.UTF_8);
