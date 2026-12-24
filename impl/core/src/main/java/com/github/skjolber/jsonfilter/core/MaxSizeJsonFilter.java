@@ -38,40 +38,92 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		this(FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE, maxSize);
 	}
 
-	// Drop only as much leading whitespace as needed to fit an empty root.
-	// Preserve whitespace whenever both brackets fit, including at a slice offset.
-	static int startOfDocument(char[] chars, int offset, int length, int maxSize, AbstractRangesFilter filter) {
-		if(chars[offset] <= 0x20 && maxSize >= 2) {
-			int start = offset;
-			while(start < offset + length && chars[start] <= 0x20) {
-				start++;
-			}
-			if(start < offset + length && start - offset > maxSize - 2) {
-				start -= maxSize - 2;
-				if(filter != null) {
-					filter.addDelete(offset, start);
-				}
-				return start;
-			}
+	/**
+	 * Find where to start a document which is over max size, so that its object or array fits.
+	 * <br><br>
+	 * The brackets of the object or array take two characters. Whitespace before the document is kept if the
+	 * brackets fit after it. Otherwise only the last of that whitespace is kept, as much as fits before the brackets.
+	 *
+	 * @param chars document
+	 * @param offset document offset
+	 * @param limit document limit (exclusive)
+	 * @param maxSize max size, at least two
+	 * @return the document offset, or a later offset within the leading whitespace
+	 */
+
+	static int startOfDocument(final char[] chars, int offset, int limit, int maxSize) {
+		int start = offset;
+		while(start < limit && chars[start] <= 0x20) {
+			start++;
+		}
+		// the whitespace which fits before the brackets
+		int whitespace = maxSize - 2;
+		if(start - offset > whitespace && start < limit) {
+			return start - whitespace;
 		}
 		return offset;
 	}
 
-	static int startOfDocument(byte[] chars, int offset, int length, int maxSize, AbstractRangesFilter filter) {
-		if(chars[offset] <= 0x20 && maxSize >= 2) {
-			int start = offset;
-			while(start < offset + length && chars[start] <= 0x20) {
-				start++;
-			}
-			if(start < offset + length && start - offset > maxSize - 2) {
-				start -= maxSize - 2;
-				if(filter != null) {
-					filter.addDelete(offset, start);
-				}
-				return start;
-			}
+	/**
+	 * Find where to start a document which is over max size, and delete the whitespace before it; see
+	 * {@link #startOfDocument(char[], int, int, int)}.
+	 *
+	 * @param chars document
+	 * @param offset document offset
+	 * @param limit document limit (exclusive)
+	 * @param maxSize max size, at least two
+	 * @param filter filter to add the deleted whitespace to
+	 * @return the document offset, or a later offset within the leading whitespace
+	 */
+
+	static int startOfDocument(final char[] chars, int offset, int limit, int maxSize, AbstractRangesFilter filter) {
+		int start = startOfDocument(chars, offset, limit, maxSize);
+		if(start > offset) {
+			filter.addDelete(offset, start);
+		}
+		return start;
+	}
+
+	/**
+	 * Byte variant of {@link #startOfDocument(char[], int, int, int)}.
+	 *
+	 * @param chars document
+	 * @param offset document offset
+	 * @param limit document limit (exclusive)
+	 * @param maxSize max size, at least two
+	 * @return the document offset, or a later offset within the leading whitespace
+	 */
+
+	static int startOfDocument(final byte[] chars, int offset, int limit, int maxSize) {
+		int start = offset;
+		while(start < limit && chars[start] <= 0x20 && chars[start] >= 0) {
+			start++;
+		}
+		// the whitespace which fits before the brackets
+		int whitespace = maxSize - 2;
+		if(start - offset > whitespace && start < limit) {
+			return start - whitespace;
 		}
 		return offset;
+	}
+
+	/**
+	 * Byte variant of {@link #startOfDocument(char[], int, int, int, AbstractRangesFilter)}.
+	 *
+	 * @param chars document
+	 * @param offset document offset
+	 * @param limit document limit (exclusive)
+	 * @param maxSize max size, at least two
+	 * @param filter filter to add the deleted whitespace to
+	 * @return the document offset, or a later offset within the leading whitespace
+	 */
+
+	static int startOfDocument(final byte[] chars, int offset, int limit, int maxSize, AbstractRangesFilter filter) {
+		int start = startOfDocument(chars, offset, limit, maxSize);
+		if(start > offset) {
+			filter.addDelete(offset, start);
+		}
+		return start;
 	}
 
 	@Override
@@ -136,7 +188,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = buffer.length();
 		
 		try {
-			int start = startOfDocument(chars, offset, length, maxSize, null);
+			int start = startOfDocument(chars, offset, offset + length, maxSize);
 			processMaxSize(chars, start, length - (start - offset), start + maxSize, buffer);
 			
 			if(metrics != null) {
@@ -336,7 +388,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.size();
 		
 		try {
-			int start = startOfDocument(chars, offset, length, maxSize, null);
+			int start = startOfDocument(chars, offset, offset + length, maxSize);
 			processMaxSize(chars, start, length - (start - offset), start + maxSize, output);
 			
 			if(metrics != null) {

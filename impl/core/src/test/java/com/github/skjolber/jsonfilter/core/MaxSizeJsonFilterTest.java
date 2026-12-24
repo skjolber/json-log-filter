@@ -11,12 +11,16 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.function.IntFunction;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
+import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.DefaultJsonFilter;
+import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesFilter;
+import com.github.skjolber.jsonfilter.core.util.CharArrayRangesFilter;
 import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
 import com.github.skjolber.jsonfilter.test.DefaultJsonFilterTest;
 import com.github.skjolber.jsonfilter.test.Generator;
@@ -245,6 +249,99 @@ public class MaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 
 		ResizableByteArrayOutputStream byteOutput = new ResizableByteArrayOutputStream(512);
 		assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, byteOutput));
+	}
+
+	@Test
+	public void testStartOfDocument() {
+		// four whitespace characters before the object, within a larger array
+		String string = "xx \n\t {\"s\":123}yy";
+		char[] chars = string.toCharArray();
+		byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
+		int offset = 2;
+		int limit = chars.length - 2;
+
+		// the whitespace is kept if the brackets fit after it
+		for(int maxSize = 6; maxSize <= 12; maxSize++) {
+			assertEquals(offset, MaxSizeJsonFilter.startOfDocument(chars, offset, limit, maxSize));
+			assertEquals(offset, MaxSizeJsonFilter.startOfDocument(bytes, offset, limit, maxSize));
+		}
+		// otherwise only the last of it, as much as fits before the brackets
+		for(int maxSize = 2; maxSize < 6; maxSize++) {
+			assertEquals(offset + 6 - maxSize, MaxSizeJsonFilter.startOfDocument(chars, offset, limit, maxSize));
+			assertEquals(offset + 6 - maxSize, MaxSizeJsonFilter.startOfDocument(bytes, offset, limit, maxSize));
+		}
+		// no whitespace
+		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(chars, offset + 4, limit, 2));
+		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(bytes, offset + 4, limit, 2));
+		// nothing but whitespace
+		assertEquals(offset, MaxSizeJsonFilter.startOfDocument(chars, offset, offset + 4, 2));
+		assertEquals(offset, MaxSizeJsonFilter.startOfDocument(bytes, offset, offset + 4, 2));
+	}
+
+	@Test
+	public void testStartOfDocumentDeletesWhitespace() {
+		String string = "xx \n\t {\"s\":123}yy";
+		char[] chars = string.toCharArray();
+		byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
+		int offset = 2;
+		int length = chars.length - 4;
+
+		CharArrayRangesFilter charFilter = new CharArrayRangesFilter(-1, length);
+		assertEquals(offset + 2, MaxSizeJsonFilter.startOfDocument(chars, offset, offset + length, 4, charFilter));
+		StringBuilder builder = new StringBuilder();
+		charFilter.filter(chars, offset, length, builder);
+		assertEquals("\t {\"s\":123}", builder.toString());
+
+		ByteArrayRangesFilter byteFilter = new ByteArrayRangesFilter(-1, length);
+		assertEquals(offset + 2, MaxSizeJsonFilter.startOfDocument(bytes, offset, offset + length, 4, byteFilter));
+		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(32);
+		byteFilter.filter(bytes, offset, length, output);
+		assertEquals("\t {\"s\":123}", output.toString(StandardCharsets.UTF_8));
+
+		// nothing is deleted if the brackets fit
+		charFilter = new CharArrayRangesFilter(-1, length);
+		assertEquals(offset, MaxSizeJsonFilter.startOfDocument(chars, offset, offset + length, 6, charFilter));
+		assertEquals(0, charFilter.getFilterIndex());
+
+		byteFilter = new ByteArrayRangesFilter(-1, length);
+		assertEquals(offset, MaxSizeJsonFilter.startOfDocument(bytes, offset, offset + length, 6, byteFilter));
+		assertEquals(0, byteFilter.getFilterIndex());
+	}
+
+	@Test
+	public void testLeadingWhitespaceWithinMaxSize() {
+		assertLeadingWhitespaceWithinMaxSize(maxSize -> new MaxSizeJsonFilter(maxSize));
+	}
+
+	/**
+	 * Assert that an object or array after more whitespace than max size has room for is cut to an empty object or
+	 * array which fits, for documents at an offset and output after existing content.
+	 *
+	 * @param filters filter for a max size
+	 */
+
+	public static void assertLeadingWhitespaceWithinMaxSize(IntFunction<JsonFilter> filters) {
+		for(int maxSize : new int[]{2, 4, 5, 6}) {
+			JsonFilter filter = filters.apply(maxSize);
+			for(String[] document : new String[][]{{" \n\t {\"s\":123}", "{}"}, {" \n\t []", "[]"}}) {
+				String input = document[0];
+				// the last of the four whitespace characters, as many as fit before the brackets
+				String expected = input.substring(6 - maxSize, 4) + document[1];
+				String padded = "xx" + input + "yy";
+
+				assertEquals(expected, filter.process(input));
+				assertEquals(expected, new String(filter.process(input.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+
+				StringBuilder chars = new StringBuilder("log");
+				assertTrue(filter.process(padded.toCharArray(), 2, input.length(), chars));
+				assertEquals("log" + expected, chars.toString());
+
+				ResizableByteArrayOutputStream bytes = new ResizableByteArrayOutputStream(32);
+				bytes.write("log".getBytes(StandardCharsets.UTF_8), 0, 3);
+				assertTrue(filter.process(padded.getBytes(StandardCharsets.UTF_8), 2, input.length(), bytes));
+				assertEquals("log" + expected, bytes.toString(StandardCharsets.UTF_8));
+			}
+		}
 	}
 
 }

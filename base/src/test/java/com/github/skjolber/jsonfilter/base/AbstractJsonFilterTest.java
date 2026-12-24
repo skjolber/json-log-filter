@@ -27,7 +27,11 @@ public class AbstractJsonFilterTest {
 	private class MyAbstractJsonFilter extends AbstractJsonFilter {
 
 		public MyAbstractJsonFilter(int maxStringLength, String pruneJson, String anonymizeJson, String truncateJsonString) {
-			super(maxStringLength, -1, pruneJson, anonymizeJson, truncateJsonString);
+			this(maxStringLength, -1, pruneJson, anonymizeJson, truncateJsonString);
+		}
+
+		public MyAbstractJsonFilter(int maxStringLength, int maxSize, String pruneJson, String anonymizeJson, String truncateJsonString) {
+			super(maxStringLength, maxSize, pruneJson, anonymizeJson, truncateJsonString);
 		}
 
 		@Override
@@ -79,6 +83,13 @@ public class AbstractJsonFilterTest {
 		assertThrows(IllegalArgumentException.class, () -> {
 			new MyAbstractJsonFilter(Integer.MAX_VALUE, "pruneJson", "anonymizeJson", "truncateJsonString");
 		});
+		// max size is no limit, or at least an empty object or array
+		for(int maxSize : new int[]{-2, 0, 1}) {
+			assertThrows(IllegalArgumentException.class, () -> {
+				new MyAbstractJsonFilter(-1, maxSize, "pruneJson", "anonymizeJson", "truncateJsonString");
+			});
+		}
+		assertEquals(2, new MyAbstractJsonFilter(-1, 2, "pruneJson", "anonymizeJson", "truncateJsonString").getMaxSize());
 		
 		MyAbstractJsonFilter myAbstractJsonFilter = new MyAbstractJsonFilter(-1, "pruneJson", "anonymizeJson", "truncateJsonString");
 		assertEquals("pruneJson", new String(myAbstractJsonFilter.getPruneJsonValue()));

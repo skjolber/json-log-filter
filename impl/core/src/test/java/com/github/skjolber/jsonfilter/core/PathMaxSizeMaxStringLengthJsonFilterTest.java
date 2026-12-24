@@ -627,5 +627,9 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 		assertEquals("{\"key\":{}}", new String(byteResult, StandardCharsets.UTF_8));
 	}
 
+	@Test
+	public void testLeadingWhitespaceWithinMaxSize() {
+		MaxSizeJsonFilterTest.assertLeadingWhitespaceWithinMaxSize(maxSize -> new PathMaxSizeMaxStringLengthJsonFilter(5, maxSize, -1, new String[]{"$.s"}, null));
+	}
 
 }

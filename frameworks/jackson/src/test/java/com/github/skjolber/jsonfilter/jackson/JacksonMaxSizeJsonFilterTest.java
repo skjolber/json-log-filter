@@ -98,7 +98,7 @@ public class JacksonMaxSizeJsonFilterTest extends AbstractDefaultJacksonJsonFilt
 		when(jsonFactory.createGenerator(any(ByteArrayOutputStream.class))).thenThrow(new RuntimeException());
 		
 		testConvenienceMethods(
-			new JacksonMaxSizeJsonFilter(1) {
+			new JacksonMaxSizeJsonFilter(2) {
 				public boolean process(final JsonParser parser, JsonGenerator generator, LongSupplier offsetSupplier, LongSupplier outputSizeSupplier, int inputLength,
 						JsonFilterMetrics metrics) throws IOException {
 					return true;
@@ -107,7 +107,7 @@ public class JacksonMaxSizeJsonFilterTest extends AbstractDefaultJacksonJsonFilt
 					return true;
 				}
 			}, 
-			new JacksonMaxSizeJsonFilter(1) {
+			new JacksonMaxSizeJsonFilter(2) {
 				public boolean process(final JsonParser parser, JsonGenerator generator, LongSupplier offsetSupplier, LongSupplier outputSizeSupplier, int inputLength,
 						JsonFilterMetrics metrics) throws IOException {
 					return false;
@@ -116,7 +116,7 @@ public class JacksonMaxSizeJsonFilterTest extends AbstractDefaultJacksonJsonFilt
 					return false;
 				}
 			},
-			new JacksonMaxSizeJsonFilter(1, jsonFactory) {
+			new JacksonMaxSizeJsonFilter(2, jsonFactory) {
 				public boolean process(final JsonParser parser, JsonGenerator generator, LongSupplier offsetSupplier, LongSupplier outputSizeSupplier, int inputLength,
 						JsonFilterMetrics metrics) throws IOException {
 					throw new RuntimeException();
@@ -247,7 +247,7 @@ public class JacksonMaxSizeJsonFilterTest extends AbstractDefaultJacksonJsonFilt
 		// Verify catch block in process(byte[], ResizableByteArrayOutputStream) by using a broken factory
 		JsonFactory jsonFactory = mock(JsonFactory.class);
 		when(jsonFactory.createGenerator(any(ResizableByteArrayOutputStream.class))).thenThrow(new RuntimeException());
-		JacksonMaxSizeJsonFilter filter = new JacksonMaxSizeJsonFilter(1, jsonFactory);
+		JacksonMaxSizeJsonFilter filter = new JacksonMaxSizeJsonFilter(2, jsonFactory);
 		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(64);
 		byte[] json = "{}".getBytes(StandardCharsets.UTF_8);
 		assertFalse(filter.process(json, 0, json.length, output, null));

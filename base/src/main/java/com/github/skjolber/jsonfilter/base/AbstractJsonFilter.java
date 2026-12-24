@@ -40,6 +40,9 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 		}
 		if(maxSize == -1) {
 			this.maxSize = Integer.MAX_VALUE;
+		} else if(maxSize < 2) {
+			// an empty object or array is two characters
+			throw new IllegalArgumentException("Expected -1 or a max size of at least 2");
 		} else {
 			this.maxSize = maxSize;
 		}

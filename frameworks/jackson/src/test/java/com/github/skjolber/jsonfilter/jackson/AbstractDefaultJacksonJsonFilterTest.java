@@ -64,21 +64,22 @@ public abstract class AbstractDefaultJacksonJsonFilterTest extends DefaultJsonFi
 	}
 
 	public void testConvenienceMethods(JacksonJsonFilter successFilter, JacksonJsonFilter failureFilter, JacksonJsonFilter brokenFactory) throws IOException {
-		// returns true
-		byte[] jsonBytes = new byte[] {'{', '}'};
-		char[] jsonChars = new char[] {'{', '}'};
+		// larger than the smallest max size, so that a max size filter does not just copy the document
+		byte[] jsonBytes = new byte[] {'{', ' ', '}'};
+		char[] jsonChars = new char[] {'{', ' ', '}'};
 		
-		assertTrue(successFilter.process(jsonBytes, 0, 2, new StringBuilder()));
-		assertTrue(successFilter.process(jsonChars, 0, 2, new StringBuilder()));
+		// returns true
+		assertTrue(successFilter.process(jsonBytes, 0, 3, new StringBuilder()));
+		assertTrue(successFilter.process(jsonChars, 0, 3, new StringBuilder()));
 
 		assertTrue(successFilter.process(jsonBytes, new StringBuilder()));
 		assertTrue(successFilter.process(jsonBytes, new StringBuilder(), new DefaultJsonFilterMetrics()));
 
-		assertFalse(failureFilter.process(jsonBytes, 0, 2, new StringBuilder()));
-		assertFalse(failureFilter.process(jsonChars, 0, 2, new StringBuilder()));
+		assertFalse(failureFilter.process(jsonBytes, 0, 3, new StringBuilder()));
+		assertFalse(failureFilter.process(jsonChars, 0, 3, new StringBuilder()));
 		
-		assertFalse(brokenFactory.process(jsonBytes, 0, 2, new StringBuilder()));
-		assertFalse(brokenFactory.process(jsonChars, 0, 2, new StringBuilder()));
+		assertFalse(brokenFactory.process(jsonBytes, 0, 3, new StringBuilder()));
+		assertFalse(brokenFactory.process(jsonChars, 0, 3, new StringBuilder()));
 	}
 
 	/**

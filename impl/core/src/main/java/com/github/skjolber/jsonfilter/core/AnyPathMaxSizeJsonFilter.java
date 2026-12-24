@@ -67,7 +67,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	protected static CharArrayRangesSizeFilter rangesAnyPathMaxSize(final char[] chars, int offset, int maxReadLimit, int maxSizeLimit, AnyPathFilters anyPathFilters, int pathMatches,
 			CharArrayRangesSizeFilter filter) {
 
-		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit - offset, maxSizeLimit - offset, filter);
+		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, maxSizeLimit - offset, filter);
 		maxSizeLimit += start - offset;
 		offset = start;
 
@@ -342,7 +342,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	protected static ByteArrayRangesSizeFilter rangesAnyPathMaxSize(final byte[] chars, int offset, int maxReadLimit, int maxSizeLimit, AnyPathFilters anyPathFilters, int pathMatches,
 			ByteArrayRangesSizeFilter filter) {
 
-		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit - offset, maxSizeLimit - offset, filter);
+		int start = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, maxSizeLimit - offset, filter);
 		maxSizeLimit += start - offset;
 		offset = start;
 
