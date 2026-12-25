@@ -50,7 +50,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	 * @return the offset of the first character which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int skipLeadingWhitespace(final char[] chars, int offset, int limit) {
+	protected static int skipLeadingWhitespace(final char[] chars, int offset, int limit) {
 		int start = offset;
 		while(start < limit && chars[start] <= 0x20) {
 			start++;
@@ -73,7 +73,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	 * @return the offset of the first character which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int skipLeadingWhitespace(final char[] chars, int offset, int limit, AbstractRangesFilter filter) {
+	protected static int skipLeadingWhitespace(final char[] chars, int offset, int limit, AbstractRangesFilter filter) {
 		int start = skipLeadingWhitespace(chars, offset, limit);
 		if(start > offset) {
 			filter.addDelete(offset, start);
@@ -90,7 +90,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	 * @return the offset of the first byte which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int skipLeadingWhitespace(final byte[] chars, int offset, int limit) {
+	protected static int skipLeadingWhitespace(final byte[] chars, int offset, int limit) {
 		int start = offset;
 		while(start < limit && chars[start] <= 0x20 && chars[start] >= 0) {
 			start++;
@@ -112,7 +112,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	 * @return the offset of the first byte which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int skipLeadingWhitespace(final byte[] chars, int offset, int limit, AbstractRangesFilter filter) {
+	protected static int skipLeadingWhitespace(final byte[] chars, int offset, int limit, AbstractRangesFilter filter) {
 		int start = skipLeadingWhitespace(chars, offset, limit);
 		if(start > offset) {
 			filter.addDelete(offset, start);
