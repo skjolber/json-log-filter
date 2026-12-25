@@ -22,7 +22,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 	public CharArrayRangesFilter ranges(final char[] chars, int offset, int length) {
 		CharArrayRangesFilter filter;
 		if(mustConstrainMaxSize(length)) {
-			filter = rangesMaxSize(chars, offset, length, false);
+			filter = rangesMaxSize(chars, offset, length);
 		} else {
 			filter = super.ranges(chars, offset, length);
 		}
@@ -31,11 +31,11 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		if(filter == null || filter.getMaxOutputLength() <= maxSize) {
 			return filter;
 		}
-		// the output would be larger than the max size, so filter again, with size checks to the end
-		return rangesMaxSize(chars, offset, length, true);
+		// the output would be larger than the max size, so write it and cut it from the end
+		return rangesMaxSizeFromEnd(chars, offset, length, filter);
 	}
 
-	private CharArrayRangesFilter rangesMaxSize(final char[] chars, int offset, int length, boolean replacementGrowth) {
+	private CharArrayRangesFilter rangesMaxSize(final char[] chars, int offset, int length) {
 		AnyPathFilters anyPathFilters = this.anyPathFilters;
 		
 		int pathMatches = this.maxPathMatches;
@@ -43,7 +43,6 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		final int maxStringLength = this.maxStringLength + 2; // account for quotes
 
 		final CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(pathMatches, length);
-		filter.setReplacementGrowth(replacementGrowth);
 
 		int maxReadLimit = offset + length; // i.e. max limit
 		
@@ -360,7 +359,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 	public ByteArrayRangesFilter ranges(final byte[] chars, int offset, int length) {
 		ByteArrayRangesFilter filter;
 		if(mustConstrainMaxSize(length)) {
-			filter = rangesMaxSize(chars, offset, length, false);
+			filter = rangesMaxSize(chars, offset, length);
 		} else {
 			filter = super.ranges(chars, offset, length);
 		}
@@ -369,11 +368,11 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		if(filter == null || filter.getMaxOutputLength() <= maxSize) {
 			return filter;
 		}
-		// the output would be larger than the max size, so filter again, with size checks to the end
-		return rangesMaxSize(chars, offset, length, true);
+		// the output would be larger than the max size, so write it and cut it from the end
+		return rangesMaxSizeFromEnd(chars, offset, length, filter);
 	}
 
-	private ByteArrayRangesFilter rangesMaxSize(final byte[] chars, int offset, int length, boolean replacementGrowth) {
+	private ByteArrayRangesFilter rangesMaxSize(final byte[] chars, int offset, int length) {
 		AnyPathFilters anyPathFilters = this.anyPathFilters;
 
 		int pathMatches = this.maxPathMatches;
@@ -381,7 +380,6 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		final int maxStringLength = this.maxStringLength + 2; // account for quotes
 
 		final ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(pathMatches, length);
-		filter.setReplacementGrowth(replacementGrowth);
 
 		int maxReadLimit = offset + length;
 		

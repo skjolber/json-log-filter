@@ -394,6 +394,9 @@ The size is measured like the output: in characters for `String` and `char[]` ou
 The limit is approximate. To keep filtering fast, the output can be somewhat shorter than the limit, and in some cases slightly longer, for example when a value that does not fit is kept because there
 is no smaller valid document.
 
+Prune and anonymize messages can be longer than the values they replace. A document which grows over the limit this way is cut once it is filtered, like any other document.
+A message which is an object or array (`withPruneRawJsonValue`, `withAnonymizeRawJsonValue`) can then be cut too, so that only a part of it is in the output.
+
 ## Metrics
 
 Pass a `JsonFilterMetrics` to `process` to measure filtering impact:

@@ -521,4 +521,39 @@ public class CharArrayRangesFilterTest {
 		filter.addAnon(2, 5);
 		assertFalse(filter.isEmpty());
 	}
+
+	@Test
+	public void testRecordMetrics() {
+		// the output would be {"a":"*","b":"[removed]","c":"abc...7","d":4}
+		String input = "{\"a\":1,\"b\":2,\"c\":\"abcdefghij\",\"d\":4}";
+
+		// limit in the output, then anonymize, prune, max string length and max size
+		int[][] expected = {
+			{3, 0, 0, 0, 33}, // before the first replacement
+			{8, 1, 0, 0, 30}, // after the anonymize message
+			{13, 1, 0, 0, 25}, // where the prune message starts: it is not within the limit
+			{20, 1, 1, 0, 24}, // within the prune message: it counts, and the input continues after the pruned value
+			{24, 1, 1, 0, 24}, // after the prune message
+			{40, 1, 1, 1, 5}, // after the truncated string
+		};
+
+		for(int offset : new int[] {0, 2}) {
+			char[] chars = ("xx" + input + "yy").substring(2 - offset).toCharArray();
+
+			CharArrayRangesFilter filter = new CharArrayRangesFilter(12, input.length(), "\"[removed]\"".toCharArray(), "\"*\"".toCharArray(), "...".toCharArray());
+			filter.addAnon(offset + 5, offset + 6);
+			filter.addPrune(offset + 11, offset + 12);
+			assertTrue(filter.addMaxLength(chars, offset + 21, offset + 28, 7));
+
+			for(int[] e : expected) {
+				DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
+				filter.recordMetrics(offset, input.length(), e[0], metrics);
+
+				assertEquals(e[1], metrics.getAnonymize());
+				assertEquals(e[2], metrics.getPrune());
+				assertEquals(e[3], metrics.getMaxStringLength());
+				assertEquals(e[4], metrics.getMaxSize());
+			}
+		}
+	}
 }

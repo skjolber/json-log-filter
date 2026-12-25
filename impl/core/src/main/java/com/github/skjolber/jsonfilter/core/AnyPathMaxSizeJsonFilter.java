@@ -20,7 +20,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	public CharArrayRangesFilter ranges(final char[] chars, int offset, int length) {
 		CharArrayRangesFilter filter;
 		if(mustConstrainMaxSize(length)) {
-			filter = rangesAnyPathMaxSize(chars, offset, length, false);
+			filter = rangesAnyPathMaxSize(chars, offset, length);
 		} else {
 			filter = super.ranges(chars, offset, length);
 		}
@@ -29,14 +29,13 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 		if(filter == null || filter.getMaxOutputLength() <= maxSize) {
 			return filter;
 		}
-		// the output would be larger than the max size, so filter again, with size checks to the end
-		return rangesAnyPathMaxSize(chars, offset, length, true);
+		// the output would be larger than the max size, so write it and cut it from the end
+		return rangesMaxSizeFromEnd(chars, offset, length, filter);
 	}
 
-	private CharArrayRangesFilter rangesAnyPathMaxSize(final char[] chars, int offset, int length, boolean replacementGrowth) {
+	private CharArrayRangesFilter rangesAnyPathMaxSize(final char[] chars, int offset, int length) {
 		CharArrayRangesSizeFilter filter = getCharArrayRangesBracketFilter(-1, length);
 		filter.setMark(offset);
-		filter.setReplacementGrowth(replacementGrowth);
 
 		try {
 			return rangesAnyPathMaxSize(chars, offset, offset + length, offset + maxSize, anyPathFilters, maxPathMatches, filter);
@@ -49,7 +48,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 	public ByteArrayRangesFilter ranges(final byte[] chars, int offset, int length) {
 		ByteArrayRangesFilter filter;
 		if(mustConstrainMaxSize(length)) {
-			filter = rangesAnyPathMaxSize(chars, offset, length, false);
+			filter = rangesAnyPathMaxSize(chars, offset, length);
 		} else {
 			filter = super.ranges(chars, offset, length);
 		}
@@ -58,14 +57,13 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 		if(filter == null || filter.getMaxOutputLength() <= maxSize) {
 			return filter;
 		}
-		// the output would be larger than the max size, so filter again, with size checks to the end
-		return rangesAnyPathMaxSize(chars, offset, length, true);
+		// the output would be larger than the max size, so write it and cut it from the end
+		return rangesMaxSizeFromEnd(chars, offset, length, filter);
 	}
 
-	private ByteArrayRangesFilter rangesAnyPathMaxSize(final byte[] chars, int offset, int length, boolean replacementGrowth) {
+	private ByteArrayRangesFilter rangesAnyPathMaxSize(final byte[] chars, int offset, int length) {
 		ByteArrayRangesSizeFilter filter = getByteArrayRangesBracketFilter(-1, length);
 		filter.setMark(offset);
-		filter.setReplacementGrowth(replacementGrowth);
 		
 		try {
 			return rangesAnyPathMaxSize(chars, offset, offset + length, offset + maxSize, anyPathFilters, maxPathMatches, filter);

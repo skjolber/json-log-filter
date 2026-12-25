@@ -145,6 +145,48 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 		}
 	}
 
+	/**
+	 * Record what {@link #filter(char[], int, int, StringBuilder, JsonFilterMetrics)} records for the ranges, for an output
+	 * which was cut: the replacements which start within the given number of characters of the output, and the input
+	 * from there on as left out by max size.
+	 *
+	 * @param offset input offset
+	 * @param length input length
+	 * @param limit number of characters of the output which were kept
+	 * @param metrics metrics
+	 */
+
+	public void recordMetrics(int offset, int length, int limit, JsonFilterMetrics metrics) {
+		int inputOffset = offset;
+		int outputOffset = 0;
+
+		for(int i = 0; i < filterIndex; i += 3) {
+			// where the replacement starts in the output
+			int start = outputOffset + filter[i] - inputOffset;
+			if(start >= limit) {
+				break;
+			}
+			outputOffset = start;
+			inputOffset = filter[i + 1];
+
+			int type = filter[i + 2];
+			if(type == FILTER_ANON) {
+				outputOffset += anonymizeMessage.length;
+				metrics.onAnonymize(1);
+			} else if(type == FILTER_PRUNE) {
+				outputOffset += pruneMessage.length;
+				metrics.onPrune(1);
+			} else if(type != FILTER_DELETE) {
+				outputOffset += truncateMessage.length + lengthToDigits(-type);
+				metrics.onMaxStringLength(1);
+			}
+		}
+		// the input after the last replacement, up to the limit. There is none if the limit is within the replacement
+		inputOffset += Math.max(limit - outputOffset, 0);
+
+		metrics.onMaxSize(offset + length - inputOffset);
+	}
+
 	public void filter(final char[] chars, int offset, int length, final StringBuilder buffer) {
 		length += offset;
 		

@@ -10,7 +10,9 @@ import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import com.github.skjolber.jsonfilter.JsonFilter;
+import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
+import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
 import com.github.skjolber.jsonfilter.test.DefaultJsonFilterTest;
 import com.github.skjolber.jsonfilter.test.Generator;
 import com.github.skjolber.jsonfilter.test.cache.MaxSizeJsonFilterPair.MaxSizeJsonFilterFunction;
@@ -36,6 +38,41 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 	
 	public PathMaxSizeMaxStringLengthJsonFilterTest() throws Exception {
 		super();
+	}
+
+	/**
+	 * Filter through each entry point, and check the output and what the metrics count.
+	 */
+
+	private static void assertOutputAndMetrics(JsonFilter filter, String json, String expected, int anonymize, int prune, int maxStringLength, int maxSize) {
+		byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+		DefaultJsonFilterMetrics[] metrics = {new DefaultJsonFilterMetrics(), new DefaultJsonFilterMetrics(), new DefaultJsonFilterMetrics(), new DefaultJsonFilterMetrics()};
+
+		assertEquals(expected, filter.process(json, metrics[0]));
+		assertEquals(expected, new String(filter.process(bytes, metrics[1]), StandardCharsets.UTF_8));
+
+		StringBuilder builder = new StringBuilder();
+		assertTrue(filter.process(json.toCharArray(), 0, json.length(), builder, metrics[2]));
+		assertEquals(expected, builder.toString());
+
+		ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(32);
+		assertTrue(filter.process(bytes, 0, bytes.length, stream, metrics[3]));
+		assertEquals(expected, stream.toString());
+
+		for(DefaultJsonFilterMetrics m : metrics) {
+			assertEquals(json.length(), m.getInputSize());
+			assertEquals(expected.length(), m.getOutputSize());
+			assertEquals(anonymize, m.getAnonymize());
+			assertEquals(prune, m.getPrune());
+			assertEquals(maxStringLength, m.getMaxStringLength());
+			assertEquals(maxSize, m.getMaxSize());
+		}
+
+		// without metrics
+		assertEquals(expected, filter.process(json));
+		assertEquals(expected, filter.process(json, (JsonFilterMetrics)null));
+		assertEquals(expected, new String(filter.process(bytes), StandardCharsets.UTF_8));
+		assertEquals(expected, new String(filter.process(bytes, (JsonFilterMetrics)null), StandardCharsets.UTF_8));
 	}
 
 	@Test
@@ -558,8 +595,8 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 		// are longer than the values they replace (50 chars in, 66 chars out without max size).
 		// The growth (16 chars) is less than the max size, so for byte[] this only works if the
 		// ranges filter knows the input length.
-		// With max size 60, the max size limit still covers the rest of the document after the
-		// first match, so path-only mode must not be used, as the next matches grow the output further.
+		// The document is not filtered again: what is written is cut from the end. The same for max size 60,
+		// which is larger than the document.
 		String json = "{\"id\":1,\"a\":{\"id\":true,\"b\":[1,2]},\"c\":{\"id\":null}}";
 		byte[] jsonBytes = json.getBytes(StandardCharsets.UTF_8);
 		String expected = "{\"id\":\"*\",\"a\":{\"id\":\"[removed]\",\"b\":[1,2]},\"c\":{}}";
@@ -573,14 +610,29 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 			byte[] byteResult = filter.process(jsonBytes);
 			assertNotNull(byteResult);
 			assertEquals(expected, new String(byteResult, StandardCharsets.UTF_8));
+
+			// the metrics count the two replacements which are left, and the input from within the last object
+			assertOutputAndMetrics(filter, json, expected, 1, 1, 0, 11);
 		}
+	}
+
+	@Test
+	public void testTruncateAndPruneMessagesLongerThanValues() throws Exception {
+		// The document fits within max size, but the output does not: the prune messages are longer than
+		// the values they replace (46 chars in, 69 chars out without max size).
+		String json = "{\"a\":\"0123456789abcdefghij\",\"b\":1,\"c\":2,\"d\":3}";
+
+		PathMaxSizeMaxStringLengthJsonFilter filter =
+			new PathMaxSizeMaxStringLengthJsonFilter(5, json.length(), -1, null, new String[]{"/b", "/c", "/d"});
+		// the metrics count the truncated string and the prune which are left, and the input from there on
+		assertOutputAndMetrics(filter, json, "{\"a\":\"01234... + 15\",\"b\":\"[removed]\"}", 0, 1, 1, 13);
 	}
 
 	@Test
 	public void testPruneMessagesLongerThanValuesAfterLongValue() throws Exception {
 		// The document is over max size (46 chars). Pruning the long first value removes enough for the rest
 		// of the document to fit, so its size is no longer checked. But the next prune messages are longer than
-		// the values they replace (65 chars out without max size), so the document must be filtered again.
+		// the values they replace (65 chars out without max size), so what is written is cut from the end.
 		String json = "{\"a\":\"0123456789abcdefghij\",\"b\":1,\"c\":2,\"d\":3}";
 		String expected = "{\"a\":\"[removed]\",\"b\":\"[removed]\"}";
 
@@ -593,6 +645,9 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 		byte[] byteResult = filter.process(json.getBytes(StandardCharsets.UTF_8));
 		assertNotNull(byteResult);
 		assertEquals(expected, new String(byteResult, StandardCharsets.UTF_8));
+
+		// the metrics count the two prunes which are left, and the input from there on
+		assertOutputAndMetrics(filter, json, expected, 0, 2, 0, 13);
 	}
 
 	@Test
