@@ -14,17 +14,6 @@ public class CharArrayRangesSizeFilter extends CharArrayRangesFilter {
 		super(initialCapacity, length, pruneMessage, anonymizeMessage, truncateMessage);
 	}
 
-	/** true if prune and anonymize messages make the output larger than the input, so that the rest of the document cannot be kept without max size checks */
-	protected boolean replacementGrowth;
-
-	public void setReplacementGrowth(boolean replacementGrowth) {
-		this.replacementGrowth = replacementGrowth;
-	}
-
-	public boolean isReplacementGrowth() {
-		return replacementGrowth;
-	}
-
 	/**
 	 * A copy of {@link CharArrayRangesFilter#addMaxLength(char[], int, int, int)} for the max size scanning loop of
 	 * MaxStringLengthMaxSizeJsonFilter. HotSpot profiles branches per method, so if both that loop and the
