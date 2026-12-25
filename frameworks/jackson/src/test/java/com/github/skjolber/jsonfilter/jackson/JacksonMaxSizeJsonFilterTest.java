@@ -249,7 +249,8 @@ public class JacksonMaxSizeJsonFilterTest extends AbstractDefaultJacksonJsonFilt
 		when(jsonFactory.createGenerator(any(ResizableByteArrayOutputStream.class))).thenThrow(new RuntimeException());
 		JacksonMaxSizeJsonFilter filter = new JacksonMaxSizeJsonFilter(2, jsonFactory);
 		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(64);
-		byte[] json = "{}".getBytes(StandardCharsets.UTF_8);
+		// larger than the max size, so that the document is not just copied
+		byte[] json = "{ }".getBytes(StandardCharsets.UTF_8);
 		assertFalse(filter.process(json, 0, json.length, output, null));
 	}
 

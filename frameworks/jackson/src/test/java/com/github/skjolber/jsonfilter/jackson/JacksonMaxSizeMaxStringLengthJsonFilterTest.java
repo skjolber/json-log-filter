@@ -171,7 +171,8 @@ public class JacksonMaxSizeMaxStringLengthJsonFilterTest extends AbstractDefault
 		JacksonMaxSizeMaxStringLengthJsonFilter filter = new JacksonMaxSizeMaxStringLengthJsonFilter(512, 2, jsonFactory);
 		com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream output =
 				new com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream(64);
-		byte[] json = "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		// larger than the max size, so that the document is not just copied
+		byte[] json = "{ }".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 		assertFalse(filter.process(json, 0, json.length, output, null));
 	}
 
