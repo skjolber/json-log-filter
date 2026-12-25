@@ -1,11 +1,13 @@
 package com.github.skjolber.jsonfilter.core.ws;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.path.PathItem;
 import com.github.skjolber.jsonfilter.base.path.any.AnyPathFilters;
+import com.github.skjolber.jsonfilter.core.MaxSizeFromEndJsonFilter;
 import com.github.skjolber.jsonfilter.core.MaxSizeJsonFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayWhitespaceFilter;
@@ -18,15 +20,20 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayWhitespaceSizeFilter;
  * Filter for paths, max string length and max size, removing whitespace.
  * <br>
  * Prune and anonymize messages can be longer than the values they replace. So if the input fits within max size,
- * it is first filtered without max size, and filtered again with max size if the output turns out too large.
- * The metrics then include both passes.
+ * it is filtered without max size, and if the output turns out too large, what is written is cut from the end with
+ * {@link MaxSizeFromEndJsonFilter}. The document is not filtered again. The metrics then include both: the replacements
+ * of the whole document, and the document before it was cut as input and output too.
  */
 
 public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMaxStringLengthRemoveWhitespaceJsonFilter {
 
+	/** cuts a document which is larger than the max size once it is filtered */
+	protected final MaxSizeFromEndJsonFilter maxSizeFromEndJsonFilter;
+
 	public PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage,
 			String anonymizeMessage, String truncateMessage) {
 		super(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
+		this.maxSizeFromEndJsonFilter = new MaxSizeFromEndJsonFilter(maxSize);
 	}
 
 	public PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes) {
@@ -46,8 +53,8 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 
 		if(!mustConstrainMaxSize(length)) {
 			// prune and anonymize messages can be longer than the values they replace,
-			// so check the output size, and filter with max size if it is too large.
-			// The metrics then include both passes.
+			// so check the output size, and cut what is written from the end if it is too large.
+			// The metrics then include both.
 			int start = buffer.length();
 			if(!super.process(chars, offset, length, buffer, metrics)) {
 				return false;
@@ -55,7 +62,11 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 			if(!mustConstrainMaxSize(buffer.length() - start)) {
 				return true;
 			}
+			char[] filtered = new char[buffer.length() - start];
+			buffer.getChars(start, buffer.length(), filtered, 0);
 			buffer.setLength(start);
+
+			return maxSizeFromEndJsonFilter.process(filtered, 0, filtered.length, buffer, metrics);
 		}
 
 		int bufferLength = buffer.length();
@@ -479,8 +490,8 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 
 		if(!mustConstrainMaxSize(length)) {
 			// prune and anonymize messages can be longer than the values they replace,
-			// so check the output size, and filter with max size if it is too large.
-			// The metrics then include both passes.
+			// so check the output size, and cut what is written from the end if it is too large.
+			// The metrics then include both.
 			int start = output.size();
 			if(!super.process(chars, offset, length, output, metrics)) {
 				return false;
@@ -488,7 +499,10 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 			if(!mustConstrainMaxSize(output.size() - start)) {
 				return true;
 			}
+			byte[] filtered = Arrays.copyOfRange(output.getBuffer(), start, output.size());
 			output.setSize(start);
+
+			return maxSizeFromEndJsonFilter.process(filtered, 0, filtered.length, output, metrics);
 		}
 		
 		int bufferLength = output.size();
