@@ -118,8 +118,8 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		int bufferLength = buffer.length();
 
 		try {
-			// whitespace before a document which is over max size is left out
-			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, offset + length);
+			// the leading whitespace of a document which is over max size is left out
+			int start = MaxSizeJsonFilter.skipLeadingWhitespace(chars, offset, offset + length);
 			int remaining = length - (start - offset);
 			if(mustConstrainMaxSize(remaining)) {
 				processMaxSizeFromEnd(chars, start, remaining, start + maxSize, buffer);
@@ -254,8 +254,8 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.size();
 
 		try {
-			// whitespace before a document which is over max size is left out
-			int start = MaxSizeJsonFilter.startOfDocument(chars, offset, offset + length);
+			// the leading whitespace of a document which is over max size is left out
+			int start = MaxSizeJsonFilter.skipLeadingWhitespace(chars, offset, offset + length);
 			int remaining = length - (start - offset);
 			if(mustConstrainMaxSize(remaining)) {
 				processMaxSizeFromEnd(chars, start, remaining, start + maxSize, output);

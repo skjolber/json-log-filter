@@ -39,9 +39,10 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	/**
-	 * Find the start of a document: skip the whitespace before it.
+	 * Skip the leading whitespace of a document. If the document is nothing but whitespace, none of it is skipped.
 	 * <br><br>
-	 * A document which is over max size is filtered from its start, so the whitespace before it is left out.
+	 * A document which is over max size is filtered from its first character which is not whitespace, so its
+	 * leading whitespace is left out.
 	 *
 	 * @param chars document
 	 * @param offset document offset
@@ -49,21 +50,21 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	 * @return the offset of the first character which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int startOfDocument(final char[] chars, int offset, int limit) {
+	static int skipLeadingWhitespace(final char[] chars, int offset, int limit) {
 		int start = offset;
 		while(start < limit && chars[start] <= 0x20) {
 			start++;
 		}
 		if(start == limit) {
-			// nothing but whitespace: there is no document
+			// nothing but whitespace: skip none of it
 			return offset;
 		}
 		return start;
 	}
 
 	/**
-	 * Find the start of a document, see {@link #startOfDocument(char[], int, int)}, and add the whitespace
-	 * before it to the filter as a deleted range, so that the filter leaves it out.
+	 * Skip the leading whitespace of a document, see {@link #skipLeadingWhitespace(char[], int, int)}, and add it
+	 * to the filter as a deleted range, so that the filter leaves it out.
 	 *
 	 * @param chars document
 	 * @param offset document offset
@@ -72,8 +73,8 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	 * @return the offset of the first character which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int startOfDocument(final char[] chars, int offset, int limit, AbstractRangesFilter filter) {
-		int start = startOfDocument(chars, offset, limit);
+	static int skipLeadingWhitespace(final char[] chars, int offset, int limit, AbstractRangesFilter filter) {
+		int start = skipLeadingWhitespace(chars, offset, limit);
 		if(start > offset) {
 			filter.addDelete(offset, start);
 		}
@@ -81,7 +82,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	/**
-	 * Byte variant of {@link #startOfDocument(char[], int, int)}.
+	 * Byte variant of {@link #skipLeadingWhitespace(char[], int, int)}.
 	 *
 	 * @param chars document
 	 * @param offset document offset
@@ -89,20 +90,20 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	 * @return the offset of the first byte which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int startOfDocument(final byte[] chars, int offset, int limit) {
+	static int skipLeadingWhitespace(final byte[] chars, int offset, int limit) {
 		int start = offset;
 		while(start < limit && chars[start] <= 0x20 && chars[start] >= 0) {
 			start++;
 		}
 		if(start == limit) {
-			// nothing but whitespace: there is no document
+			// nothing but whitespace: skip none of it
 			return offset;
 		}
 		return start;
 	}
 
 	/**
-	 * Byte variant of {@link #startOfDocument(char[], int, int, AbstractRangesFilter)}.
+	 * Byte variant of {@link #skipLeadingWhitespace(char[], int, int, AbstractRangesFilter)}.
 	 *
 	 * @param chars document
 	 * @param offset document offset
@@ -111,8 +112,8 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	 * @return the offset of the first byte which is not whitespace, or the document offset if there is nothing but whitespace
 	 */
 
-	static int startOfDocument(final byte[] chars, int offset, int limit, AbstractRangesFilter filter) {
-		int start = startOfDocument(chars, offset, limit);
+	static int skipLeadingWhitespace(final byte[] chars, int offset, int limit, AbstractRangesFilter filter) {
+		int start = skipLeadingWhitespace(chars, offset, limit);
 		if(start > offset) {
 			filter.addDelete(offset, start);
 		}
@@ -181,8 +182,8 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = buffer.length();
 		
 		try {
-			// whitespace before a document which is over max size is left out
-			int start = startOfDocument(chars, offset, offset + length);
+			// the leading whitespace of a document which is over max size is left out
+			int start = skipLeadingWhitespace(chars, offset, offset + length);
 			int remaining = length - (start - offset);
 			if(mustConstrainMaxSize(remaining)) {
 				processMaxSize(chars, start, remaining, start + maxSize, buffer);
@@ -388,8 +389,8 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.size();
 		
 		try {
-			// whitespace before a document which is over max size is left out
-			int start = startOfDocument(chars, offset, offset + length);
+			// the leading whitespace of a document which is over max size is left out
+			int start = skipLeadingWhitespace(chars, offset, offset + length);
 			int remaining = length - (start - offset);
 			if(mustConstrainMaxSize(remaining)) {
 				processMaxSize(chars, start, remaining, start + maxSize, output);

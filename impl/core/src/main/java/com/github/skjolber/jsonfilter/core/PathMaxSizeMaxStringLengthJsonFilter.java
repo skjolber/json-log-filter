@@ -58,7 +58,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		int bracketLevel = 0;		
 		
 		try {
-			offset = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, filter);
+			offset = MaxSizeJsonFilter.skipLeadingWhitespace(chars, offset, maxReadLimit, filter);
 			int maxSizeLimit = offset + maxSize;
 			int mark = offset;
 
@@ -395,7 +395,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		int bracketLevel = 0;		
 		
 		try {
-			offset = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, filter);
+			offset = MaxSizeJsonFilter.skipLeadingWhitespace(chars, offset, maxReadLimit, filter);
 			int maxSizeLimit = offset + maxSize;
 			int mark = offset;
 

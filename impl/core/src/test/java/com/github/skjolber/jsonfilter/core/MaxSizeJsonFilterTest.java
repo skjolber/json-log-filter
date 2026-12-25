@@ -252,7 +252,7 @@ public class MaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	}
 
 	@Test
-	public void testStartOfDocument() {
+	public void testSkipLeadingWhitespace() {
 		// four whitespace characters before the object, within a larger array
 		String string = "xx \n\t {\"s\":123}yy";
 		char[] chars = string.toCharArray();
@@ -261,18 +261,18 @@ public class MaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		int limit = chars.length - 2;
 
 		// the whitespace is skipped
-		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(chars, offset, limit));
-		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(bytes, offset, limit));
+		assertEquals(offset + 4, MaxSizeJsonFilter.skipLeadingWhitespace(chars, offset, limit));
+		assertEquals(offset + 4, MaxSizeJsonFilter.skipLeadingWhitespace(bytes, offset, limit));
 		// no whitespace
-		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(chars, offset + 4, limit));
-		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(bytes, offset + 4, limit));
+		assertEquals(offset + 4, MaxSizeJsonFilter.skipLeadingWhitespace(chars, offset + 4, limit));
+		assertEquals(offset + 4, MaxSizeJsonFilter.skipLeadingWhitespace(bytes, offset + 4, limit));
 		// nothing but whitespace
-		assertEquals(offset, MaxSizeJsonFilter.startOfDocument(chars, offset, offset + 4));
-		assertEquals(offset, MaxSizeJsonFilter.startOfDocument(bytes, offset, offset + 4));
+		assertEquals(offset, MaxSizeJsonFilter.skipLeadingWhitespace(chars, offset, offset + 4));
+		assertEquals(offset, MaxSizeJsonFilter.skipLeadingWhitespace(bytes, offset, offset + 4));
 	}
 
 	@Test
-	public void testStartOfDocumentDeletesWhitespace() {
+	public void testSkipLeadingWhitespaceDeletesWhitespace() {
 		String string = "xx \n\t {\"s\":123}yy";
 		char[] chars = string.toCharArray();
 		byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
@@ -280,24 +280,24 @@ public class MaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		int length = chars.length - 4;
 
 		CharArrayRangesFilter charFilter = new CharArrayRangesFilter(-1, length);
-		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(chars, offset, offset + length, charFilter));
+		assertEquals(offset + 4, MaxSizeJsonFilter.skipLeadingWhitespace(chars, offset, offset + length, charFilter));
 		StringBuilder builder = new StringBuilder();
 		charFilter.filter(chars, offset, length, builder);
 		assertEquals("{\"s\":123}", builder.toString());
 
 		ByteArrayRangesFilter byteFilter = new ByteArrayRangesFilter(-1, length);
-		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(bytes, offset, offset + length, byteFilter));
+		assertEquals(offset + 4, MaxSizeJsonFilter.skipLeadingWhitespace(bytes, offset, offset + length, byteFilter));
 		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(32);
 		byteFilter.filter(bytes, offset, length, output);
 		assertEquals("{\"s\":123}", output.toString(StandardCharsets.UTF_8));
 
 		// nothing is deleted if there is no whitespace
 		charFilter = new CharArrayRangesFilter(-1, length);
-		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(chars, offset + 4, offset + length, charFilter));
+		assertEquals(offset + 4, MaxSizeJsonFilter.skipLeadingWhitespace(chars, offset + 4, offset + length, charFilter));
 		assertEquals(0, charFilter.getFilterIndex());
 
 		byteFilter = new ByteArrayRangesFilter(-1, length);
-		assertEquals(offset + 4, MaxSizeJsonFilter.startOfDocument(bytes, offset + 4, offset + length, byteFilter));
+		assertEquals(offset + 4, MaxSizeJsonFilter.skipLeadingWhitespace(bytes, offset + 4, offset + length, byteFilter));
 		assertEquals(0, byteFilter.getFilterIndex());
 	}
 
