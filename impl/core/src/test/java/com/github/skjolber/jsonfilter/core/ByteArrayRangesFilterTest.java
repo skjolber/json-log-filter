@@ -643,17 +643,24 @@ public class ByteArrayRangesFilterTest {
 			{40, 1, 1, 1, 5}, // after the truncated string
 		};
 
-		for(int offset : new int[] {0, 2}) {
-			byte[] chars = ("xx" + input + "yy").substring(2 - offset).getBytes(StandardCharsets.UTF_8);
+		// at an offset, and with whitespace before the document which is deleted: that is not in the output
+		for(int[] document : new int[][] {{0, 0}, {2, 0}, {0, 3}, {2, 3}}) {
+			int offset = document[0];
+			int start = offset + document[1];
+			int length = document[1] + input.length();
+			byte[] chars = ("xx".substring(2 - offset) + "   ".substring(3 - document[1]) + input + "yy").getBytes(StandardCharsets.UTF_8);
 
-			ByteArrayRangesFilter filter = new ByteArrayRangesFilter(12, input.length(), "\"[removed]\"".getBytes(StandardCharsets.UTF_8), "\"*\"".getBytes(StandardCharsets.UTF_8), "...".getBytes(StandardCharsets.UTF_8));
-			filter.addAnon(offset + 5, offset + 6);
-			filter.addPrune(offset + 11, offset + 12);
-			assertTrue(filter.addMaxLength(chars, offset + 21, offset + 28, 7));
+			ByteArrayRangesFilter filter = new ByteArrayRangesFilter(12, length, "\"[removed]\"".getBytes(StandardCharsets.UTF_8), "\"*\"".getBytes(StandardCharsets.UTF_8), "...".getBytes(StandardCharsets.UTF_8));
+			if(start > offset) {
+				filter.addDelete(offset, start);
+			}
+			filter.addAnon(start + 5, start + 6);
+			filter.addPrune(start + 11, start + 12);
+			assertTrue(filter.addMaxLength(chars, start + 21, start + 28, 7));
 
 			for(int[] e : expected) {
 				DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
-				filter.recordMetrics(offset, input.length(), e[0], metrics);
+				filter.recordMetrics(offset, length, e[0], metrics);
 
 				assertEquals(e[1], metrics.getAnonymize());
 				assertEquals(e[2], metrics.getPrune());
