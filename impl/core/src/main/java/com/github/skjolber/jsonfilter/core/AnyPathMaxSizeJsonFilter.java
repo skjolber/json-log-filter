@@ -233,7 +233,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 							}							
 						}
 
-						if(maxSizeLimit >= maxReadLimit && !filter.isReplacementGrowth()) {
+						if(maxSizeLimit >= maxReadLimit) {
 							// filtering only for path, i.e. keep the rest of the document
 							filter.setLevel(0);
 							
@@ -505,7 +505,7 @@ public class AnyPathMaxSizeJsonFilter extends AnyPathJsonFilter {
 							}							
 						}
 
-						if(maxSizeLimit >= maxReadLimit && !filter.isReplacementGrowth()) {
+						if(maxSizeLimit >= maxReadLimit) {
 							// filtering only for path, i.e. keep the rest of the document
 							filter.setLevel(0);
 							
