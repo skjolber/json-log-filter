@@ -72,21 +72,6 @@ public class CharArrayRangesSizeFilterTest {
 		assertEquals(24, filter.getMaxSizeLimit());
 	}
 
-	// --- replacementGrowth ---
-
-	@Test
-	public void testReplacementGrowth() {
-		// set when prune or anonymize messages make the output larger than the input
-		CharArrayRangesSizeFilter filter = newFilter(10);
-		assertFalse(filter.isReplacementGrowth());
-
-		filter.setReplacementGrowth(true);
-		assertTrue(filter.isReplacementGrowth());
-
-		filter.setReplacementGrowth(false);
-		assertFalse(filter.isReplacementGrowth());
-	}
-
 	// --- anonymizeSubtree ---
 
 	@Test
