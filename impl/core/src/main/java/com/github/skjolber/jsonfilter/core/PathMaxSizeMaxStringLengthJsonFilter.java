@@ -9,9 +9,13 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayRangesSizeFilter;
 
 public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJsonFilter {
 
+	/** cuts a document which is larger than the max size once it is filtered */
+	protected final MaxSizeFromEndJsonFilter maxSizeFromEndJsonFilter;
+
 	public PathMaxSizeMaxStringLengthJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes, String pruneMessage, String anonymizeMessage,
 			String truncateMessage) {
 		super(maxStringLength, maxSize, maxPathMatches, anonymizes, prunes, pruneMessage, anonymizeMessage, truncateMessage);
+		this.maxSizeFromEndJsonFilter = new MaxSizeFromEndJsonFilter(maxSize);
 	}
 	
 	public PathMaxSizeMaxStringLengthJsonFilter(int maxStringLength, int maxSize, int maxPathMatches, String[] anonymizes, String[] prunes) {
@@ -32,7 +36,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 			return filter;
 		}
 		// the output would be larger than the max size, so write it and cut it from the end
-		return rangesMaxSizeFromEnd(chars, offset, length, filter);
+		return rangesMaxSizeFromEnd(chars, offset, length, filter, maxSizeFromEndJsonFilter);
 	}
 
 	private CharArrayRangesFilter rangesMaxSize(final char[] chars, int offset, int length) {
@@ -369,7 +373,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 			return filter;
 		}
 		// the output would be larger than the max size, so write it and cut it from the end
-		return rangesMaxSizeFromEnd(chars, offset, length, filter);
+		return rangesMaxSizeFromEnd(chars, offset, length, filter, maxSizeFromEndJsonFilter);
 	}
 
 	private ByteArrayRangesFilter rangesMaxSize(final byte[] chars, int offset, int length) {

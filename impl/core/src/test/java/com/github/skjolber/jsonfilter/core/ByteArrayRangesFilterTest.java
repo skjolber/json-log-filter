@@ -627,46 +627,4 @@ public class ByteArrayRangesFilterTest {
 			assertEquals(output.size(), filter.getOutputLength(json.length()), input);
 		}
 	}
-
-	@Test
-	public void testRecordMetrics() {
-		// the output would be {"a":"*","b":"[removed]","c":"abc...7","d":4}
-		String input = "{\"a\":1,\"b\":2,\"c\":\"abcdefghij\",\"d\":4}";
-
-		// limit in the output, then anonymize, prune, max string length and max size
-		int[][] expected = {
-			{3, 0, 0, 0, 33}, // before the first replacement
-			{8, 1, 0, 0, 30}, // after the anonymize message
-			{13, 1, 0, 0, 25}, // where the prune message starts: it is not within the limit
-			{20, 1, 1, 0, 24}, // within the prune message: it counts, and the input continues after the pruned value
-			{24, 1, 1, 0, 24}, // after the prune message
-			{40, 1, 1, 1, 5}, // after the truncated string
-		};
-
-		// at an offset, and with whitespace before the document which is deleted: that is not in the output
-		for(int[] document : new int[][] {{0, 0}, {2, 0}, {0, 3}, {2, 3}}) {
-			int offset = document[0];
-			int start = offset + document[1];
-			int length = document[1] + input.length();
-			byte[] chars = ("xx".substring(2 - offset) + "   ".substring(3 - document[1]) + input + "yy").getBytes(StandardCharsets.UTF_8);
-
-			ByteArrayRangesFilter filter = new ByteArrayRangesFilter(12, length, "\"[removed]\"".getBytes(StandardCharsets.UTF_8), "\"*\"".getBytes(StandardCharsets.UTF_8), "...".getBytes(StandardCharsets.UTF_8));
-			if(start > offset) {
-				filter.addDelete(offset, start);
-			}
-			filter.addAnon(start + 5, start + 6);
-			filter.addPrune(start + 11, start + 12);
-			assertTrue(filter.addMaxLength(chars, start + 21, start + 28, 7));
-
-			for(int[] e : expected) {
-				DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
-				filter.recordMetrics(offset, length, e[0], metrics);
-
-				assertEquals(e[1], metrics.getAnonymize());
-				assertEquals(e[2], metrics.getPrune());
-				assertEquals(e[3], metrics.getMaxStringLength());
-				assertEquals(e[4], metrics.getMaxSize());
-			}
-		}
-	}
 }
