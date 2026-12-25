@@ -604,6 +604,10 @@ public class CoreFuzzTarget {
 		case 2: c.maxSize = n + (h[2] & 63); break;
 		default: c.maxSize = 1 + ((h[1] & 63) << 8 | h[2]) % (n + 70);
 		}
+		if(c.maxSize != -1 && c.maxSize < 2) {
+			// a max size is at least 2, the size of an empty object or array
+			c.maxSize = 2;
+		}
 		c.removeWhitespace = (h[4] & 1) != 0;
 		c.complete = (h[4] & 4) != 0;
 		c.pruneMessage = PRUNE_MESSAGES[h[5] % PRUNE_MESSAGES.length];

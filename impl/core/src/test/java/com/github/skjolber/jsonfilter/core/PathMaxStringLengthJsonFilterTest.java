@@ -153,4 +153,23 @@ public class PathMaxStringLengthJsonFilterTest extends DefaultJsonFilterTest {
 		assertThat(new PathMaxStringLengthJsonFilter(DEFAULT_MAX_STRING_LENGTH, -1, null, new String[]{"/key1"})).hasPruned("/key1");
 	}
 
+	@Test
+	public void testSliceBeyondInputAfterLastPathMatch() throws Exception {
+		// after the last path match, the rest of this document is too short to hold a string which must be truncated
+		String string = "{\"key\":\"value\",\"other\":1}";
+		PathMaxStringLengthJsonFilter filter = new PathMaxStringLengthJsonFilter(20, 1, new String[]{"/key"}, null);
+		assertEquals("{\"key\":\"*\",\"other\":1}", filter.process(string));
+
+		// a slice which extends beyond the input is rejected, without output
+		char[] chars = string.toCharArray();
+		StringBuilder builder = new StringBuilder("log");
+		assertFalse(filter.process(chars, 0, chars.length + 1, builder));
+		assertEquals("log", builder.toString());
+
+		byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
+		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(128);
+		assertFalse(filter.process(bytes, 0, bytes.length + 1, output));
+		assertEquals(0, output.size());
+	}
+
 }

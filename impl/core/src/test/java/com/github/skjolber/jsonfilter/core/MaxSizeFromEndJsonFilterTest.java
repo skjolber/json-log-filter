@@ -181,7 +181,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testFlatArray_smallMaxSize() {
 		String json = "[1,2,3]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -189,7 +189,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testFlatArray_withSpaces() {
 		String json = "[1, 2, 3]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -208,7 +208,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testNestedArray_variousMaxSizes() {
 		String json = "[[1,2],[3,4]]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -216,7 +216,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testDeeplyNestedArray() {
 		String json = "[[[1,2],[3,4]],[[5,6],[7,8]]]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -228,7 +228,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testFlatObject_variousMaxSizes() {
 		String json = "{\"a\":1,\"b\":2,\"c\":3}";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -236,7 +236,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testNestedObject_variousMaxSizes() {
 		String json = "{\"x\":{\"a\":1,\"b\":2},\"y\":3}";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -248,7 +248,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testArrayOfObjects_variousMaxSizes() {
 		String json = "[{\"a\":1},{\"b\":2},{\"c\":3}]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -260,7 +260,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testWhitespace_trailingSpacesAfterValue() {
 		String json = "[1, 2    ]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -268,7 +268,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testWhitespace_spacesAroundBrackets() {
 		String json = "[ { \"key\" : [ 1 , 2 ] } ]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -280,7 +280,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testEscapedQuotes_variousMaxSizes() {
 		String json = "[\"say \\\"hi\\\"\",\"world\"]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -293,7 +293,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 	public void testLargerDocument() {
 		String json = "[{\"id\":1,\"name\":\"Alice\",\"tags\":[\"admin\",\"user\"]},{\"id\":2,\"name\":\"Bob\",\"tags\":[\"user\"]}]";
 		// Test a representative sample of maxSizes
-		for (int maxSize = 1; maxSize <= json.length(); maxSize += 3) {
+		for (int maxSize = 2; maxSize <= json.length(); maxSize += 3) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -326,7 +326,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 			"[\"a]b\",{\"c\" : \"d}e\"} , \"f,g\"]"
 		};
 		for (String json : jsons) {
-			for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+			for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 				assertSameAsForwardFilter(json, maxSize);
 			}
 		}
@@ -359,7 +359,7 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 			"[1,2,3]      "
 		};
 		for (String json : jsons) {
-			for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+			for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 				assertSameAsForwardFilter(json, maxSize);
 			}
 		}

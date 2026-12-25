@@ -418,18 +418,18 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilterTest  extends Defau
 
 	@Test
 	public void testBracketLevelZeroAtLoopExit() throws Exception {
-		// When maxSize is zero the processing loop never runs, and the filter correctly returns an empty output.
+		// With the smallest max size, only the brackets of the root fit.
 		byte[] jsonBytes = IOUtils.toByteArray(getClass().getResourceAsStream("/json/text/shortKey/objectKV.json"));
 		String json = new String(jsonBytes, StandardCharsets.UTF_8);
 
-		MustConstrainMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter filter = new MustConstrainMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, 0);
+		MustConstrainMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter filter = new MustConstrainMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, 2);
 		StringBuilder sb = new StringBuilder();
 		assertTrue(filter.process(json.toCharArray(), 0, json.length(), sb));
-		assertEquals("", sb.toString());
+		assertEquals("{}", sb.toString());
 
 		ResizableByteArrayOutputStream byteOut = new ResizableByteArrayOutputStream(128);
 		assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, byteOut));
-		assertEquals("", byteOut.toString(StandardCharsets.UTF_8));
+		assertEquals("{}", byteOut.toString(StandardCharsets.UTF_8));
 	}
 
 	@Test

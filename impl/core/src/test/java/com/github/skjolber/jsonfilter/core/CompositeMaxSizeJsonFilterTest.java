@@ -177,7 +177,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	public void testFlatArray_allMaxSizes() {
 		// Exercises the full crossover: at length/2 the filter switches from backward to forward
 		String json = "[1,2,3,4,5]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -193,7 +193,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testNestedObject_allMaxSizes() {
 		String json = "{\"a\":{\"b\":1,\"c\":2},\"d\":3}";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -201,7 +201,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testArrayOfObjects_allMaxSizes() {
 		String json = "[{\"a\":1},{\"b\":2},{\"c\":3}]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -209,7 +209,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testLargerDocument_representativeSizes() {
 		String json = "[{\"id\":1,\"name\":\"Alice\",\"tags\":[\"admin\",\"user\"]},{\"id\":2,\"name\":\"Bob\",\"tags\":[\"user\"]}]";
-		for (int maxSize = 1; maxSize <= json.length(); maxSize += 3) {
+		for (int maxSize = 2; maxSize <= json.length(); maxSize += 3) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}
@@ -217,7 +217,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	@Test
 	public void testWhitespace() {
 		String json = "[ { \"key\" : [ 1 , 2 ] } ]";
-		for (int maxSize = 1; maxSize < json.length(); maxSize++) {
+		for (int maxSize = 2; maxSize < json.length(); maxSize++) {
 			assertSameAsForwardFilter(json, maxSize);
 		}
 	}

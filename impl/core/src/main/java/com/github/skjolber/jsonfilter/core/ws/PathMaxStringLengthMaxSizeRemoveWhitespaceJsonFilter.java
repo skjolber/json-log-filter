@@ -474,7 +474,10 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 		}
 		
 		// report a cut only if content was dropped, not just whitespace
-		return bracketLevel > 0 && MaxSizeJsonFilter.hasContent(chars, kept, maxReadLimit) ? bracketLevel : 0;
+		if(bracketLevel > 0 && MaxSizeJsonFilter.hasContent(chars, kept, maxReadLimit)) {
+			return bracketLevel;
+		}
+		return 0;
 	}
 	
 	public boolean process(final byte[] chars, int offset, int length, final ResizableByteArrayOutputStream output, JsonFilterMetrics metrics) {
@@ -905,7 +908,10 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 		}
 		
 		// report a cut only if content was dropped, not just whitespace
-		return bracketLevel > 0 && MaxSizeJsonFilter.hasContent(chars, kept, maxReadLimit) ? bracketLevel : 0;
+		if(bracketLevel > 0 && MaxSizeJsonFilter.hasContent(chars, kept, maxReadLimit)) {
+			return bracketLevel;
+		}
+		return 0;
 	}
 
 	@Override

@@ -208,7 +208,7 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilterTest extends AbstractDef
 		);
 		
 		testConvenienceMethods(
-			new JacksonPathMaxSizeMaxStringLengthJsonFilter(-1, 1, null, null) {
+			new JacksonPathMaxSizeMaxStringLengthJsonFilter(-1, 2, null, null) {
 				public boolean process(final JsonParser parser, JsonGenerator generator, JsonFilterMetrics metrics) throws IOException {
 					return true;
 				}
@@ -217,7 +217,7 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilterTest extends AbstractDef
 					return true;
 				}
 			}, 
-			new JacksonPathMaxSizeMaxStringLengthJsonFilter(-1, 1, null, null) {
+			new JacksonPathMaxSizeMaxStringLengthJsonFilter(-1, 2, null, null) {
 				public boolean process(final JsonParser parser, JsonGenerator generator, JsonFilterMetrics metrics) throws IOException {
 					return false;
 				}
@@ -226,7 +226,7 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilterTest extends AbstractDef
 					return false;
 				}
 			},
-			new JacksonPathMaxSizeMaxStringLengthJsonFilter(-1, 1, null, null) {
+			new JacksonPathMaxSizeMaxStringLengthJsonFilter(-1, 2, null, null) {
 				public boolean process(final JsonParser parser, JsonGenerator generator, JsonFilterMetrics metrics) throws IOException {
 					throw new RuntimeException();
 				}
@@ -492,7 +492,7 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilterTest extends AbstractDef
 		tools.jackson.core.json.JsonFactory jsonFactory = mock(tools.jackson.core.json.JsonFactory.class);
 		when(jsonFactory.createGenerator(any(com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream.class))).thenThrow(new RuntimeException());
 		JacksonPathMaxSizeMaxStringLengthJsonFilter filter =
-				new MustContrainJacksonMultiPathMaxSizeMaxStringLengthJsonFilter(-1, 1, null, null, jsonFactory);
+				new MustContrainJacksonMultiPathMaxSizeMaxStringLengthJsonFilter(-1, 2, null, null, jsonFactory);
 		com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream output =
 				new com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream(64);
 		byte[] json = "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8);

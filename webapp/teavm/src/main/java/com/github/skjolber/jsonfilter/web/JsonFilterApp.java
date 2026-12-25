@@ -140,7 +140,8 @@ public class JsonFilterApp {
 		if (pPaths.length    > 0) builder.withPrunePaths(pPaths);
 
 		if (maxStringLength > 0) builder.withMaxStringLength(maxStringLength);
-		if (maxSize > 0)         builder.withMaxSize(maxSize);
+		// -1 is no limit; the builder rejects any other size below 2, which is shown as an error
+		if (maxSize != -1)       builder.withMaxSize(maxSize);
 		if (removeWhitespace)    builder.withRemoveWhitespace(true);
 		if (maxPathMatches > 0)  builder.withMaxPathMatches(maxPathMatches);
 

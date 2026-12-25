@@ -388,6 +388,9 @@ filter = DefaultJsonLogFilterBuilder.newBuilder()
 ## Max size
 
 `withMaxSize(size)` limits the size of the output document. Content beyond the limit is dropped, and open objects and arrays are closed, so the output is still valid JSON.
+The size must be at least 2, the size of an empty object or array.
+
+With the core filters, the leading whitespace of a document counts towards the limit, so a document with as much leading whitespace as the limit gives only whitespace. `withRemoveWhitespace(true)` leaves it out.
 
 The size is measured like the output: in characters for `String` and `char[]` output, in bytes for `byte[]` output.
 

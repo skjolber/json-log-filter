@@ -161,11 +161,12 @@ public class MaxSizeJsonFilterAssertion extends AbstractJsonFilterSymmetryAssert
 	}
 
 	/**
-	 * Filter with every max size, from 1 up to past the length of both the input and the output without max size.
+	 * Filter with every max size, from the smallest one (2) up to past the length of both the input and the output without max size.
 	 * <br><br>
 	 * Each output must be a single JSON value, which is a prefix of the output without max size: see
 	 * {@link #getPrefixMismatch(List, List)}. So a value which is anonymized or pruned without max size cannot
-	 * appear as-is. The output can only be empty when the max size is too small for an empty object or array.
+	 * appear as-is. The output can only be empty when the max size is too small for the leading whitespace of the
+	 * input and an empty object or array.
 	 * <br><br>
 	 * Max size is not exact: the output can be larger than the max size, or leave out values which would fit.
 	 * So the size of the output is not checked, and the output only has to be the output without max size
@@ -182,7 +183,7 @@ public class MaxSizeJsonFilterAssertion extends AbstractJsonFilterSymmetryAssert
 			fail("Expected a single JSON value without max size for " + source + "\n" + expectedOutput);
 		}
 		int minimumSize = getLeadingWhitespace(input) + 2;
-		for(int maxSize = 1; maxSize <= Math.max(input.length(), expectedOutput.length()) + 1; maxSize++) {
+		for(int maxSize = 2; maxSize <= Math.max(input.length(), expectedOutput.length()) + 1; maxSize++) {
 			assertMaxSize(source, input, expectedOutput, expected, maxSize, minimumSize, false);
 		}
 		assertMaxSize(source, input, expectedOutput, expected, input.length() + expectedOutput.length(), minimumSize, true);
@@ -202,7 +203,7 @@ public class MaxSizeJsonFilterAssertion extends AbstractJsonFilterSymmetryAssert
 			fail("Expected a single JSON value without max size for " + source + "\n" + new String(expectedOutput, StandardCharsets.UTF_8));
 		}
 		int minimumSize = getLeadingWhitespace(input) + 2;
-		for(int maxSize = 1; maxSize <= Math.max(input.length, expectedOutput.length) + 1; maxSize++) {
+		for(int maxSize = 2; maxSize <= Math.max(input.length, expectedOutput.length) + 1; maxSize++) {
 			assertMaxSize(source, input, expectedOutput, expected, maxSize, minimumSize, false);
 		}
 		assertMaxSize(source, input, expectedOutput, expected, input.length + expectedOutput.length, minimumSize, true);
@@ -222,7 +223,7 @@ public class MaxSizeJsonFilterAssertion extends AbstractJsonFilterSymmetryAssert
 	 *
 	 * @param output output with max size
 	 * @param maxSize max size
-	 * @param minimumSize smallest max size which fits an empty object or array
+	 * @param minimumSize smallest max size which fits the leading whitespace of the input and an empty object or array
 	 * @param expected tokens of the output without max size
 	 * @param complete whether the output must be the output without max size
 	 * @return null if the output is as expected, otherwise a description of the problem

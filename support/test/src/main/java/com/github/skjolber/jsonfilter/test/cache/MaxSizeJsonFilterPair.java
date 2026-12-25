@@ -24,13 +24,17 @@ public class MaxSizeJsonFilterPair {
 	}
 	
 	public JsonFilter getMaxSizeJsonFilter(int size) {
+		// a max size is at least 2, the size of an empty object or array
+		if(size < 2) {
+			size = 2;
+		}
 		JsonFilter[] filter = this.filter; // defensive copy
 		if(size < filter.length) {
 			return filter[size];
 		}
 		JsonFilter[] nextFilter = new JsonFilter[size + 1];
 		System.arraycopy(filter, 0, nextFilter, 0, filter.length);
-		for(int i = filter.length; i < nextFilter.length; i++) {
+		for(int i = Math.max(filter.length, 2); i < nextFilter.length; i++) {
 			nextFilter[i] = delegate.getMaxSize(i);
 		}
 		this.filter = nextFilter;

@@ -92,7 +92,7 @@ public class JacksonMaxSizeMaxStringLengthJsonFilterTest extends AbstractDefault
 		when(jsonFactory.createGenerator(any(ByteArrayOutputStream.class))).thenThrow(new RuntimeException());
 		
 		testConvenienceMethods(
-			new JacksonMaxSizeMaxStringLengthJsonFilter(512, 1) {
+			new JacksonMaxSizeMaxStringLengthJsonFilter(512, 2) {
 				public boolean process(final JsonParser parser, JsonGenerator generator, LongSupplier offsetSupplier, LongSupplier outputSizeSupplier, int inputLength,
 						JsonFilterMetrics metrics) throws IOException {
 					return true;
@@ -101,7 +101,7 @@ public class JacksonMaxSizeMaxStringLengthJsonFilterTest extends AbstractDefault
 					return true;
 				}
 			}, 
-			new JacksonMaxSizeMaxStringLengthJsonFilter(512, 1) {
+			new JacksonMaxSizeMaxStringLengthJsonFilter(512, 2) {
 				public boolean process(final JsonParser parser, JsonGenerator generator, LongSupplier offsetSupplier, LongSupplier outputSizeSupplier, int inputLength,
 						JsonFilterMetrics metrics) throws IOException {
 					return false;
@@ -110,7 +110,7 @@ public class JacksonMaxSizeMaxStringLengthJsonFilterTest extends AbstractDefault
 					return false;
 				}
 			},
-			new JacksonMaxSizeMaxStringLengthJsonFilter(512, 1) {
+			new JacksonMaxSizeMaxStringLengthJsonFilter(512, 2) {
 				public boolean process(final JsonParser parser, JsonGenerator generator, LongSupplier offsetSupplier, LongSupplier outputSizeSupplier, int inputLength,
 						JsonFilterMetrics metrics) throws IOException {
 					throw new RuntimeException();
@@ -168,10 +168,11 @@ public class JacksonMaxSizeMaxStringLengthJsonFilterTest extends AbstractDefault
 		// Verify catch block in process(byte[], ResizableByteArrayOutputStream) via broken factory
 		JsonFactory jsonFactory = mock(JsonFactory.class);
 		when(jsonFactory.createGenerator(any(com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream.class))).thenThrow(new RuntimeException());
-		JacksonMaxSizeMaxStringLengthJsonFilter filter = new JacksonMaxSizeMaxStringLengthJsonFilter(512, 1, jsonFactory);
+		JacksonMaxSizeMaxStringLengthJsonFilter filter = new JacksonMaxSizeMaxStringLengthJsonFilter(512, 2, jsonFactory);
 		com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream output =
 				new com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream(64);
-		byte[] json = "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		// larger than the max size, so that the document is not just copied
+		byte[] json = "{ }".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 		assertFalse(filter.process(json, 0, json.length, output, null));
 	}
 

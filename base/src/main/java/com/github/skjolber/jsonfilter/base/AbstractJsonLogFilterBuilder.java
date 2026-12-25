@@ -120,7 +120,7 @@ public abstract class AbstractJsonLogFilterBuilder<B extends AbstractJsonLogFilt
 	 * and in bytes for {@code byte[]} output. The limit is approximate: to keep filtering
 	 * fast, the output can be somewhat shorter, and in some cases slightly longer.
 	 *
-	 * @param maxSize maximum output size, in characters or bytes
+	 * @param maxSize maximum output size, in characters or bytes; at least 2, the size of an empty object or array
 	 * @return this builder
 	 */
 	public B withMaxSize(int maxSize) {
