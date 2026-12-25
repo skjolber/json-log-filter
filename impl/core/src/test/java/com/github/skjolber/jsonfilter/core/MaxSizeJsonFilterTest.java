@@ -362,7 +362,7 @@ public class MaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	 */
 
 	public static void assertLeadingWhitespaceWithLongerReplacement(JsonFilter filter) {
-		// 43 characters, and 48 when filtered
+		// 42 characters, and 48 when filtered
 		String document = "{\"s\":1,\"t\":[1,2,3],\"u\":\"abcdefghijklmnop\"}";
 		String input = " \n\t " + document;
 		String expected = "{\"s\":\"*\",\"t\":\"[removed]\"}";
