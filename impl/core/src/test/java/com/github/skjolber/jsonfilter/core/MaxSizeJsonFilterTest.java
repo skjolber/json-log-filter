@@ -371,6 +371,12 @@ public class MaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		assertEquals(expected, filter.process(document));
 		assertEquals(expected, filter.process(input));
 		assertEquals(expected, new String(filter.process(input.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+
+		// 44 characters: within max size as input, and too large once filtered. It is cut like any other
+		// document which does not fit, so its leading whitespace is left out too
+		String within = "  " + document;
+		assertEquals(expected, filter.process(within));
+		assertEquals(expected, new String(filter.process(within.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
 	}
 
 }
