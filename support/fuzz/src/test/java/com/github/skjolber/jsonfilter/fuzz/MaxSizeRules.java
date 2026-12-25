@@ -15,13 +15,18 @@ public class MaxSizeRules extends MaxSizeJsonFilterAssertion {
 	}
 
 	/** @return null, or what is wrong with the output */
-	public static String failure(byte[] output, List<String> expected, boolean complete) {
-		return getMaxSizeFailure(output, expected, complete);
+	public static String failure(byte[] output, int maxSize, byte[] input, List<String> expected, boolean complete) {
+		return getMaxSizeFailure(output, maxSize, getLeadingWhitespace(input) + 2, expected, complete);
 	}
 
 	/** @return null, or what is wrong with the output */
-	public static String failure(String output, List<String> expected, boolean complete) {
-		return getMaxSizeFailure(output, expected, complete);
+	public static String failure(String output, int maxSize, String input, List<String> expected, boolean complete) {
+		return getMaxSizeFailure(output, maxSize, getLeadingWhitespace(input) + 2, expected, complete);
+	}
+
+	/** @return the size below which the output with max size may be empty: the leading whitespace and the smallest value */
+	public static int minimumSize(byte[] input) {
+		return getLeadingWhitespace(input) + 2;
 	}
 
 	/** @return the tokens (type and text), or null if not a single JSON value */

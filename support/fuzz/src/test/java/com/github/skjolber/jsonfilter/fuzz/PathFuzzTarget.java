@@ -468,13 +468,13 @@ public class PathFuzzTarget {
 			// also invalid UTF-8. Otherwise it rejects invalid UTF-8, overlong encodings included (since Jackson 3.3).
 			String jacksonLeniency = CoreFuzzTarget.contains(document, (byte)0) ? "NUL" : null;
 			STATISTICS.ran("validated-output");
-			if(bytesResult && !isValidatedOutput(bytesOut, bytesOutString, document)) {
+			if(bytesResult && !isValidatedOutput(bytesOut, bytesOutString, document, p)) {
 				if(jacksonLeniency == null) {
 					return found("validated-output", filterClass, "byte[]: " + bytesOutString);
 				}
 				STATISTICS.tolerated("validated-output: Jackson accepts " + jacksonLeniency + " in byte[], and the output keeps it");
 			}
-			if(charsResult && !isValidatedOutput(null, charsOut, document)) {
+			if(charsResult && !isValidatedOutput(null, charsOut, document, p)) {
 				return found("validated-output", filterClass, "char[]: " + charsOut);
 			}
 			STATISTICS.ran("validated-invalid");
@@ -544,9 +544,9 @@ public class PathFuzzTarget {
 			String unlimitedChars = unlimited.process(documentString);
 			if(unlimitedBytes != null && unlimitedChars != null) {
 				STATISTICS.ran("max-size");
-				String failure = MaxSizeRules.failure(bytesOut, MaxSizeRules.tokens(unlimitedBytes), false);
+				String failure = MaxSizeRules.failure(bytesOut, p.maxSize(), document, MaxSizeRules.tokens(unlimitedBytes), false);
 				if(failure == null) {
-					failure = MaxSizeRules.failure(charsOut, MaxSizeRules.tokens(unlimitedChars), false);
+					failure = MaxSizeRules.failure(charsOut, p.maxSize(), documentString, MaxSizeRules.tokens(unlimitedChars), false);
 				}
 				if(failure != null) {
 					return found("max-size", filterClass, failure + " against " + unlimited.getClass().getSimpleName() + "\nwith max size:    byte[] " + bytesOutString
@@ -595,14 +595,19 @@ public class PathFuzzTarget {
 	}
 
 	/**
-	 * The output of a validating filter which returned true: a single JSON value (in valid UTF-8 for byte[]), or nothing for an empty document.
+	 * The output of a validating filter which returned true: a single JSON value (in valid UTF-8 for byte[]), or nothing for an empty document
+	 * or a max size below the minimum (as in {@link MaxSizeRules}).
 	 *
 	 * @param bytes the output for byte[], or null for char[]
 	 */
-	private static boolean isValidatedOutput(byte[] bytes, String output, byte[] document) {
+	private static boolean isValidatedOutput(byte[] bytes, String output, byte[] document, PathCase p) {
 		if(output.isBlank()) {
 			if(isBlank(document)) {
 				STATISTICS.tolerated("validated-output: nothing for an empty document");
+				return true;
+			}
+			if(p.maxSizeActive() && p.maxSize() < MaxSizeRules.minimumSize(document)) {
+				STATISTICS.tolerated("validated-output: nothing for a max size below the minimum");
 				return true;
 			}
 			return false;

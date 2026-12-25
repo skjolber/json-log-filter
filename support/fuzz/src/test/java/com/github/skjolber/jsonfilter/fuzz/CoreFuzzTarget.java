@@ -336,14 +336,14 @@ public class CoreFuzzTarget {
 				}
 				STATISTICS.ran("max-size");
 				List<String> expectedBytes = MaxSizeRules.tokens(unlimitedBytes);
-				String failure = MaxSizeRules.failure(bytesOut, expectedBytes, false);
+				String failure = MaxSizeRules.failure(bytesOut, c.maxSize, document, expectedBytes, false);
 				if(failure == null) {
 					List<String> expectedChars = MaxSizeRules.tokens(unlimitedChars);
-					failure = MaxSizeRules.failure(charsOut, expectedChars, false);
+					failure = MaxSizeRules.failure(charsOut, c.maxSize, documentString, expectedChars, false);
 				}
 				if(failure == null && c.complete) {
 					int size = document.length + unlimitedBytes.length;
-					failure = MaxSizeRules.failure(core(c, size, c.removeWhitespace).process(document), expectedBytes, true);
+					failure = MaxSizeRules.failure(core(c, size, c.removeWhitespace).process(document), size, document, expectedBytes, true);
 				}
 				if(failure != null) {
 					return found("max-size", filterClass, failure + "\nwith max size:    " + bytesOutString + "\nwithout max size: "

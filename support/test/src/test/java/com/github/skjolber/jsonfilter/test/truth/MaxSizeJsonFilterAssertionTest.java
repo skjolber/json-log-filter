@@ -49,22 +49,22 @@ public class MaxSizeJsonFilterAssertionTest {
 
 	@Test
 	public void testGetMaxSizeFailure() {
-		assertEquals("no output", MaxSizeJsonFilterAssertion.getMaxSizeFailure((String)null, EXPECTED, false));
-		assertEquals("no output", MaxSizeJsonFilterAssertion.getMaxSizeFailure((byte[])null, EXPECTED, false));
+		assertEquals("no output", MaxSizeJsonFilterAssertion.getMaxSizeFailure((String)null, 10, 2, EXPECTED, false));
+		assertEquals("no output", MaxSizeJsonFilterAssertion.getMaxSizeFailure((byte[])null, 10, 2, EXPECTED, false));
 
-		// never empty output: the smallest max size has room for an empty object or array
-		assertEquals("empty output", MaxSizeJsonFilterAssertion.getMaxSizeFailure("", EXPECTED, false));
-		assertEquals("empty output", MaxSizeJsonFilterAssertion.getMaxSizeFailure(new byte[0], EXPECTED, false));
-		assertEquals("empty output", MaxSizeJsonFilterAssertion.getMaxSizeFailure(" ", EXPECTED, false));
-		assertEquals("empty output", MaxSizeJsonFilterAssertion.getMaxSizeFailure(" ".getBytes(StandardCharsets.UTF_8), EXPECTED, false));
+		// empty output only when there is no room for an empty object or array
+		assertNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure("", 1, 2, EXPECTED, false));
+		assertNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure(new byte[0], 1, 2, EXPECTED, false));
+		assertEquals("empty output", MaxSizeJsonFilterAssertion.getMaxSizeFailure(" ", 2, 2, EXPECTED, false));
+		assertEquals("empty output", MaxSizeJsonFilterAssertion.getMaxSizeFailure(" ".getBytes(StandardCharsets.UTF_8), 2, 2, EXPECTED, false));
 
-		assertEquals("output which is not a single JSON value", MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1]}]}", EXPECTED, false));
-		assertNotNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1,2],\"b\":\"secret\"}", EXPECTED, false));
-		assertNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1]}", EXPECTED, false));
-		assertNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1]}".getBytes(StandardCharsets.UTF_8), EXPECTED, false));
+		assertEquals("output which is not a single JSON value", MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1]}]}", 10, 2, EXPECTED, false));
+		assertNotNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1,2],\"b\":\"secret\"}", 30, 2, EXPECTED, false));
+		assertNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1]}", 10, 2, EXPECTED, false));
+		assertNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1]}".getBytes(StandardCharsets.UTF_8), 10, 2, EXPECTED, false));
 
 		// with room for the input and the output without max size, the output must be complete
-		assertEquals("other output than without max size", MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1]}", EXPECTED, true));
-		assertNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\" : [1, 2], \"b\" : \"*\"}", EXPECTED, true));
+		assertEquals("other output than without max size", MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\":[1]}", 30, 2, EXPECTED, true));
+		assertNull(MaxSizeJsonFilterAssertion.getMaxSizeFailure("{\"a\" : [1, 2], \"b\" : \"*\"}", 30, 2, EXPECTED, true));
 	}
 }
