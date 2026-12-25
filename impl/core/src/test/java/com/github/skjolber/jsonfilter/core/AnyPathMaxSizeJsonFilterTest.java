@@ -513,14 +513,4 @@ public class AnyPathMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		assertEquals("{\"k\":\"*\"}", new String(result, StandardCharsets.UTF_8));
 	}
 
-	@Test
-	public void testLeadingWhitespaceWithinMaxSize() {
-		MaxSizeJsonFilterTest.assertLeadingWhitespaceWithinMaxSize(maxSize -> new AnyPathMaxSizeJsonFilter(maxSize, -1, new String[]{"$..s"}, null));
-	}
-
-	@Test
-	public void testLeadingWhitespaceWithLongerReplacement() {
-		MaxSizeJsonFilterTest.assertLeadingWhitespaceWithLongerReplacement(new AnyPathMaxSizeJsonFilter(45, -1, new String[]{"$..s"}, new String[]{"$..t"}));
-	}
-
 }

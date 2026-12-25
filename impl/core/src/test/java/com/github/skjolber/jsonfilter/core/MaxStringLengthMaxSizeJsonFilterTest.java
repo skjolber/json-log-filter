@@ -239,9 +239,5 @@ public class MaxStringLengthMaxSizeJsonFilterTest extends DefaultJsonFilterTest 
 		assertEquals("{}", new String(byteResult2, StandardCharsets.UTF_8));
 	}
 
-	@Test
-	public void testLeadingWhitespaceWithinMaxSize() {
-		MaxSizeJsonFilterTest.assertLeadingWhitespaceWithinMaxSize(maxSize -> new MaxStringLengthMaxSizeJsonFilter(5, maxSize));
-	}
 
 }

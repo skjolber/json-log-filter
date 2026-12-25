@@ -24,7 +24,6 @@ import java.io.OutputStream;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.AbstractJsonFilter;
-import com.github.skjolber.jsonfilter.base.AbstractRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.CharArrayRangesFilter;
 
@@ -36,88 +35,6 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 
 	public MaxSizeJsonFilter(int maxSize) {
 		this(FILTER_PRUNE_MESSAGE_JSON, FILTER_ANONYMIZE_JSON, FILTER_TRUNCATE_MESSAGE, maxSize);
-	}
-
-	/**
-	 * Skip the leading whitespace of a document. If the document is nothing but whitespace, none of it is skipped.
-	 * <br><br>
-	 * A document which is over max size is filtered from its first character which is not whitespace, so its
-	 * leading whitespace is left out.
-	 *
-	 * @param chars document
-	 * @param offset document offset
-	 * @param limit document limit (exclusive)
-	 * @return the offset of the first character which is not whitespace, or the document offset if there is nothing but whitespace
-	 */
-
-	protected static int skipLeadingWhitespace(final char[] chars, int offset, int limit) {
-		int start = offset;
-		while(start < limit && chars[start] <= 0x20) {
-			start++;
-		}
-		if(start == limit) {
-			// nothing but whitespace: skip none of it
-			return offset;
-		}
-		return start;
-	}
-
-	/**
-	 * Skip the leading whitespace of a document, see {@link #skipLeadingWhitespace(char[], int, int)}, and add it
-	 * to the filter as a deleted range, so that the filter leaves it out.
-	 *
-	 * @param chars document
-	 * @param offset document offset
-	 * @param limit document limit (exclusive)
-	 * @param filter filter to add the whitespace to
-	 * @return the offset of the first character which is not whitespace, or the document offset if there is nothing but whitespace
-	 */
-
-	protected static int skipLeadingWhitespace(final char[] chars, int offset, int limit, AbstractRangesFilter filter) {
-		int start = skipLeadingWhitespace(chars, offset, limit);
-		if(start > offset) {
-			filter.addDelete(offset, start);
-		}
-		return start;
-	}
-
-	/**
-	 * Byte variant of {@link #skipLeadingWhitespace(char[], int, int)}.
-	 *
-	 * @param chars document
-	 * @param offset document offset
-	 * @param limit document limit (exclusive)
-	 * @return the offset of the first byte which is not whitespace, or the document offset if there is nothing but whitespace
-	 */
-
-	protected static int skipLeadingWhitespace(final byte[] chars, int offset, int limit) {
-		int start = offset;
-		while(start < limit && chars[start] <= 0x20 && chars[start] >= 0) {
-			start++;
-		}
-		if(start == limit) {
-			// nothing but whitespace: skip none of it
-			return offset;
-		}
-		return start;
-	}
-
-	/**
-	 * Byte variant of {@link #skipLeadingWhitespace(char[], int, int, AbstractRangesFilter)}.
-	 *
-	 * @param chars document
-	 * @param offset document offset
-	 * @param limit document limit (exclusive)
-	 * @param filter filter to add the whitespace to
-	 * @return the offset of the first byte which is not whitespace, or the document offset if there is nothing but whitespace
-	 */
-
-	protected static int skipLeadingWhitespace(final byte[] chars, int offset, int limit, AbstractRangesFilter filter) {
-		int start = skipLeadingWhitespace(chars, offset, limit);
-		if(start > offset) {
-			filter.addDelete(offset, start);
-		}
-		return start;
 	}
 
 	@Override
@@ -182,15 +99,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = buffer.length();
 		
 		try {
-			// the leading whitespace of a document which is over max size is left out
-			int start = skipLeadingWhitespace(chars, offset, offset + length);
-			int remaining = length - (start - offset);
-			if(mustConstrainMaxSize(remaining)) {
-				processMaxSize(chars, start, remaining, start + maxSize, buffer);
-			} else {
-				// without that whitespace, the document is within max size
-				buffer.append(chars, start, remaining);
-			}
+			processMaxSize(chars, offset, length, offset + maxSize, buffer);
 			
 			if(metrics != null) {
 				metrics.onInput(length);
@@ -389,15 +298,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.size();
 		
 		try {
-			// the leading whitespace of a document which is over max size is left out
-			int start = skipLeadingWhitespace(chars, offset, offset + length);
-			int remaining = length - (start - offset);
-			if(mustConstrainMaxSize(remaining)) {
-				processMaxSize(chars, start, remaining, start + maxSize, output);
-			} else {
-				// without that whitespace, the document is within max size
-				output.write(chars, start, remaining);
-			}
+			processMaxSize(chars, offset, length, offset + maxSize, output);
 			
 			if(metrics != null) {
 				metrics.onInput(length);

@@ -432,10 +432,4 @@ public class MaxSizeFromEndJsonFilterTest extends DefaultJsonFilterTest {
 		assertFalse(filter.process(new char[]{}, 0, string.length(), new StringBuilder()));
 		assertFalse(filter.process(new byte[]{}, 0, string.length(), new ResizableByteArrayOutputStream(128)));
 	}
-
-	@Test
-	public void testLeadingWhitespaceWithinMaxSize() {
-		MaxSizeJsonFilterTest.assertLeadingWhitespaceWithinMaxSize(maxSize -> new MaxSizeFromEndJsonFilter(maxSize));
-	}
-
 }
