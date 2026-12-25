@@ -60,11 +60,6 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		try {
 			offset = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, filter);
 			int maxSizeLimit = offset + maxSize;
-			if(maxSizeLimit >= maxReadLimit) {
-				// without the whitespace before it, the document is within max size. As for other documents within
-				// max size, prune and anonymize messages can make the output too large, so check the size to the end
-				filter.setReplacementGrowth(true);
-			}
 			int mark = offset;
 
 			loop:
@@ -402,11 +397,6 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 		try {
 			offset = MaxSizeJsonFilter.startOfDocument(chars, offset, maxReadLimit, filter);
 			int maxSizeLimit = offset + maxSize;
-			if(maxSizeLimit >= maxReadLimit) {
-				// without the whitespace before it, the document is within max size. As for other documents within
-				// max size, prune and anonymize messages can make the output too large, so check the size to the end
-				filter.setReplacementGrowth(true);
-			}
 			int mark = offset;
 
 			loop:
