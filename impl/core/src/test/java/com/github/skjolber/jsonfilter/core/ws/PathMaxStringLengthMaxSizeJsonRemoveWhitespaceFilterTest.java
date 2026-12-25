@@ -239,8 +239,8 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 		byte[] jsonBytes = IOUtils.toByteArray(getClass().getResourceAsStream(resource));
 		String json = new String(jsonBytes, StandardCharsets.UTF_8);
 
-		org.junit.jupiter.api.Assertions.assertEquals(expected, filter.process(json));
-		org.junit.jupiter.api.Assertions.assertEquals(expected, new String(filter.process(jsonBytes), StandardCharsets.UTF_8));
+		assertEquals(expected, filter.process(json));
+		assertEquals(expected, new String(filter.process(jsonBytes), StandardCharsets.UTF_8));
 	}
 
 	@Test
@@ -292,12 +292,12 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 		PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter filter = new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, 10, -1, new String[]{"/zz"}, null);
 
 		String json = "[\"" + "v".repeat(200) + "\"" + " ".repeat(300) + "]";
-		org.junit.jupiter.api.Assertions.assertEquals("[]", filter.process(json));
-		org.junit.jupiter.api.Assertions.assertEquals("[]", new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+		assertEquals("[]", filter.process(json));
+		assertEquals("[]", new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
 
 		json = "[\"vvvvvv\"" + " ".repeat(300) + "]";
-		org.junit.jupiter.api.Assertions.assertEquals("[\"vvvvvv\"]", filter.process(json));
-		org.junit.jupiter.api.Assertions.assertEquals("[\"vvvvvv\"]", new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+		assertEquals("[\"vvvvvv\"]", filter.process(json));
+		assertEquals("[\"vvvvvv\"]", new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
 	}
 
 	@Test
@@ -311,10 +311,10 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 			new MustContrainMultiPathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(5, 400, -1, new String[]{"//targetKey"}, null);
 
 		StringBuilder charOutput = new StringBuilder();
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(json.toCharArray(), 0, json.length(), charOutput));
+		assertTrue(filter.process(json.toCharArray(), 0, json.length(), charOutput));
 
 		ResizableByteArrayOutputStream byteOutput = new ResizableByteArrayOutputStream(128);
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, byteOutput));
+		assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, byteOutput));
 	}
 
 	@Test
@@ -425,8 +425,8 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 	@Test
 	public void testPruneMessagesLongerThanValues() throws Exception {
 		// The document fits within max size, but the output does not: each prune message is longer than
-		// the value it replaces (46 chars in, 96 chars out without max size). The output is rolled back
-		// and the document is filtered again with max size.
+		// the value it replaces (46 chars in, 96 chars out without max size). The document is not filtered
+		// again: what is written is cut from the end.
 		String json = "[{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0}]";
 		byte[] jsonBytes = json.getBytes(StandardCharsets.UTF_8);
 		String expected = "[{\"id\":\"[removed]\"},{\"id\":\"[removed]\"},{}]";
@@ -436,50 +436,69 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 
 		// output written before the document is kept
 		StringBuilder charOutput = new StringBuilder("[1,");
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(json.toCharArray(), 0, json.length(), charOutput));
-		org.junit.jupiter.api.Assertions.assertEquals("[1," + expected, charOutput.toString());
+		assertTrue(filter.process(json.toCharArray(), 0, json.length(), charOutput));
+		assertEquals("[1," + expected, charOutput.toString());
 
 		ResizableByteArrayOutputStream byteOutput = new ResizableByteArrayOutputStream(128);
 		byteOutput.write("[1,".getBytes(StandardCharsets.UTF_8));
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, byteOutput));
-		org.junit.jupiter.api.Assertions.assertEquals("[1," + expected, byteOutput.toString(StandardCharsets.UTF_8));
+		assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, byteOutput));
+		assertEquals("[1," + expected, byteOutput.toString(StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void testRawJsonPruneMessageLongerThanValuesIsCut() throws Exception {
+		// The document fits within max size, but the output does not (33 chars in, 79 chars out without max size).
+		// What is written is cut from the end as any other document, so an object or array as message can be cut too:
+		// here the second message is left with one of its three numbers, and with none of them for a max size one lower.
+		String json = "[ {\"id\":0}, {\"id\":0}, {\"id\":0} ]";
+		String[] expected = {"[{\"id\":{\"hidden\":[1,2,3]}},{\"id\":{\"hidden\":[1]}}]", "[{\"id\":{\"hidden\":[1,2,3]}},{\"id\":{\"hidden\":[]}}]"};
+
+		for(String e : expected) {
+			PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter filter =
+				new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, e.length(), -1, null, new String[]{"//id"}, "{\"hidden\":[1,2,3]}", "\"*\"", "...");
+			assertEquals(e, filter.process(json));
+			assertEquals(e, new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+		}
 	}
 
 	@Test
 	public void testMetricsForPruneMessagesLongerThanValues() throws Exception {
-		// The document is first filtered without max size, and again with max size if that output is too large.
-		// The metrics then include both passes.
+		// The document is filtered without max size, and what is written is cut from the end if it is too large.
+		// The metrics then include both, so they are not exact. They do show that the document was cut.
 		String json = "[{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0},{\"id\":0}]";
 		byte[] jsonBytes = json.getBytes(StandardCharsets.UTF_8);
+		String expected = "[{\"id\":\"[removed]\"},{\"id\":\"[removed]\"},{}]";
 
-		// output too large, filtered again with max size: 5 pruned in the first pass, and 2 in the second
+		// output too large, cut from the end
 		PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter filter =
 			new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, json.length(), -1, null, new String[]{"//id"});
 
 		DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(json.toCharArray(), 0, json.length(), new StringBuilder(), metrics));
-		org.junit.jupiter.api.Assertions.assertEquals(7, metrics.getPrune());
-		org.junit.jupiter.api.Assertions.assertEquals(2 * json.length(), metrics.getInputSize());
+		StringBuilder charOutput = new StringBuilder();
+		assertTrue(filter.process(json.toCharArray(), 0, json.length(), charOutput, metrics));
+		assertEquals(expected, charOutput.toString());
+		assertTrue(metrics.getMaxSize() > 0);
 
 		metrics = new DefaultJsonFilterMetrics();
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, new ResizableByteArrayOutputStream(128), metrics));
-		org.junit.jupiter.api.Assertions.assertEquals(7, metrics.getPrune());
-		org.junit.jupiter.api.Assertions.assertEquals(2 * jsonBytes.length, metrics.getInputSize());
+		ResizableByteArrayOutputStream byteOutput = new ResizableByteArrayOutputStream(128);
+		assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, byteOutput, metrics));
+		assertEquals(expected, byteOutput.toString(StandardCharsets.UTF_8));
+		assertTrue(metrics.getMaxSize() > 0);
 
 		// output within max size, kept
 		filter = new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, 96, -1, null, new String[]{"//id"});
 
 		metrics = new DefaultJsonFilterMetrics();
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(json.toCharArray(), 0, json.length(), new StringBuilder(), metrics));
-		org.junit.jupiter.api.Assertions.assertEquals(5, metrics.getPrune());
-		org.junit.jupiter.api.Assertions.assertEquals(json.length(), metrics.getInputSize());
-		org.junit.jupiter.api.Assertions.assertEquals(96, metrics.getOutputSize());
+		assertTrue(filter.process(json.toCharArray(), 0, json.length(), new StringBuilder(), metrics));
+		assertEquals(5, metrics.getPrune());
+		assertEquals(json.length(), metrics.getInputSize());
+		assertEquals(96, metrics.getOutputSize());
 
 		metrics = new DefaultJsonFilterMetrics();
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, new ResizableByteArrayOutputStream(128), metrics));
-		org.junit.jupiter.api.Assertions.assertEquals(5, metrics.getPrune());
-		org.junit.jupiter.api.Assertions.assertEquals(jsonBytes.length, metrics.getInputSize());
-		org.junit.jupiter.api.Assertions.assertEquals(96, metrics.getOutputSize());
+		assertTrue(filter.process(jsonBytes, 0, jsonBytes.length, new ResizableByteArrayOutputStream(128), metrics));
+		assertEquals(5, metrics.getPrune());
+		assertEquals(jsonBytes.length, metrics.getInputSize());
+		assertEquals(96, metrics.getOutputSize());
 	}
 
 	@Test
@@ -493,7 +512,7 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 
 		DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
 		StringBuilder output = new StringBuilder();
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(pretty.toCharArray(), 0, pretty.length(), output, metrics));
+		assertTrue(filter.process(pretty.toCharArray(), 0, pretty.length(), output, metrics));
 		assertEquals(compact, output.toString());
 		assertEquals(0, metrics.getMaxSize());
 		assertEquals(pretty.length(), metrics.getInputSize());
@@ -501,7 +520,7 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 
 		metrics = new DefaultJsonFilterMetrics();
 		ResizableByteArrayOutputStream byteOutput = new ResizableByteArrayOutputStream(128);
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(prettyBytes, 0, prettyBytes.length, byteOutput, metrics));
+		assertTrue(filter.process(prettyBytes, 0, prettyBytes.length, byteOutput, metrics));
 		assertEquals(compact, byteOutput.toString(StandardCharsets.UTF_8));
 		assertEquals(0, metrics.getMaxSize());
 		assertEquals(prettyBytes.length, metrics.getInputSize());
@@ -512,12 +531,12 @@ public class PathMaxStringLengthMaxSizeJsonRemoveWhitespaceFilterTest extends De
 
 		metrics = new DefaultJsonFilterMetrics();
 		output.setLength(0);
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(pretty.toCharArray(), 0, pretty.length(), output, metrics));
+		assertTrue(filter.process(pretty.toCharArray(), 0, pretty.length(), output, metrics));
 		assertEquals(pretty.length() - output.length(), metrics.getMaxSize());
 
 		metrics = new DefaultJsonFilterMetrics();
 		byteOutput.reset();
-		org.junit.jupiter.api.Assertions.assertTrue(filter.process(prettyBytes, 0, prettyBytes.length, byteOutput, metrics));
+		assertTrue(filter.process(prettyBytes, 0, prettyBytes.length, byteOutput, metrics));
 		assertEquals(prettyBytes.length - byteOutput.size(), metrics.getMaxSize());
 	}
 

@@ -16,20 +16,30 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 	public static void writeMaxStringLength(final JsonParser parser, JsonGenerator generator, StringBuilder builder, int maxStringLength, char[] truncateStringValue)
 			throws IOException {
 
+		writeMaxStringLength(parser, generator, builder, maxStringLength, truncateStringValue, null);
+	}
+
+	static void writeMaxStringLength(JsonParser parser, JsonGenerator generator, StringBuilder builder, int maxStringLength, char[] truncateStringValue,
+			JsonFilterMetrics metrics) throws IOException {
 		char[] textCharacters = parser.getTextCharacters();
 		int textOffset = parser.getTextOffset();
 		int textLength = parser.getTextLength();
 
-		int keepLength = getTruncatedLength(textCharacters, textOffset, textLength, maxStringLength, truncateStringValue);
+		// for UTF-8 output the truncate message counts in bytes, so that truncation never makes the value longer
+		boolean utf8 = JacksonOutputSize.isUtf8(generator);
+		int keepLength = getTruncatedLength(textCharacters, textOffset, textLength, maxStringLength, JacksonOutputSize.getRawSize(truncateStringValue, utf8));
 		if(keepLength != -1) {
 			builder.append('"');
-			quoteKept(textCharacters, textOffset, textOffset + keepLength, builder, JacksonOutputSize.isUtf8(generator));
+			quoteKept(textCharacters, textOffset, textOffset + keepLength, builder, utf8);
 			builder.append(truncateStringValue);
 			builder.append(textLength - keepLength);
 			builder.append('"');
 
 			generator.writeRawValue(builder.toString());
 			builder.setLength(0);
+			if(metrics != null) {
+				metrics.onMaxStringLength(1);
+			}
 		} else {
 			generator.writeString(textCharacters, textOffset, textLength);
 		}
@@ -98,6 +108,23 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 	 */
 
 	public static int getTruncatedLength(char[] textCharacters, int textOffset, int textLength, int maxStringLength, char[] truncateStringValue) {
+		return getTruncatedLength(textCharacters, textOffset, textLength, maxStringLength, truncateStringValue.length);
+	}
+
+	/**
+	 * Number of characters to keep when truncating a string value longer than max string length, for a truncate
+	 * message of the given size. For UTF-8 output the size is in bytes: a removed character is at least one byte,
+	 * so the truncated value is never longer than the value it replaces, which the max size filters rely on.
+	 *
+	 * @param textCharacters characters of the string value
+	 * @param textOffset offset of the string value
+	 * @param textLength length of the string value, more than max string length
+	 * @param maxStringLength max string length
+	 * @param truncateSize size of the truncate message, in bytes (UTF-8) or characters
+	 * @return characters to keep, or -1 if the value is kept as it is, as the truncate message and digits would not make it shorter
+	 */
+
+	static int getTruncatedLength(char[] textCharacters, int textOffset, int textLength, int maxStringLength, int truncateSize) {
 		// A high surrogate precedes a low surrogate.
 		// check last include character
 
@@ -111,7 +138,7 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 		int removeLength = textLength - keepLength;
 
 		// if truncate message + digits is smaller than the actual payload, trim it.
-		if(removeLength - truncateStringValue.length - lengthToDigits(removeLength) > 0) {
+		if(removeLength - truncateSize - lengthToDigits(removeLength) > 0) {
 			return keepLength;
 		}
 		return -1;
@@ -248,11 +275,7 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 				if(builder == null) {
 					builder = newTruncationBuilder(maxStringLength, truncateStringValue);
 				}
-				writeMaxStringLength(parser, generator, builder, maxStringLength, truncateStringValue);
-				
-				if(metrics != null) {
-					metrics.onMaxStringLength(1);
-				}
+				writeMaxStringLength(parser, generator, builder, maxStringLength, truncateStringValue, metrics);
 				
 				continue;
 			}

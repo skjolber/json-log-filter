@@ -20,8 +20,10 @@ import tools.jackson.core.json.JsonFactory;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
+import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
+import com.github.skjolber.jsonfilter.base.DefaultJsonFilterMetrics;
 
 public class JacksonMaxStringLengthJsonFilterTest extends AbstractDefaultJacksonJsonFilterTest {
 
@@ -138,6 +140,52 @@ public class JacksonMaxStringLengthJsonFilterTest extends AbstractDefaultJackson
 		// keep as is, as the truncate message and digits would not make the value shorter
 		text = "xxabcdefghijkxx".toCharArray();
 		assertEquals(-1, JacksonMaxStringLengthJsonFilter.getTruncatedLength(text, 2, 11, 5, truncate));
+
+		// three characters removed: shorter with a message of one character, but not if that character is three bytes
+		text = "xxabcdefghijklmnopqrstuvwxx".toCharArray();
+		assertEquals(20, JacksonMaxStringLengthJsonFilter.getTruncatedLength(text, 2, 23, 20, 1));
+		assertEquals(-1, JacksonMaxStringLengthJsonFilter.getTruncatedLength(text, 2, 23, 20, 3));
+	}
+
+	@Test
+	public void testMultibyteTruncateMessageDoesNotMakeUtf8ValueLonger() {
+		// the message is one character but three bytes, and three characters are removed:
+		// the value gets shorter in characters, but longer in bytes, so in bytes it is kept as it is
+		String json = "{\"x\":\"abcdefghijklmnopqrstuvw\",\"y\":1}";
+		String truncated = "{\"x\":\"abcdefghijklmnopqrst…3\",\"y\":1}";
+		for(JsonFilter filter : new JsonFilter[] {
+				new JacksonMaxStringLengthJsonFilter(20, "prune", "anon", "…"),
+				new JacksonAnyPathMaxStringLengthJsonFilter(20, new String[]{"$..z"}, null, "prune", "anon", "…"),
+				new JacksonPathMaxStringLengthJsonFilter(20, new String[]{"$.z"}, null, "prune", "anon", "…")}) {
+			DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
+			assertEquals(truncated, filter.process(json, metrics));
+			assertEquals(1, metrics.getMaxStringLength());
+
+			metrics = new DefaultJsonFilterMetrics();
+			assertEquals(json, new String(filter.process(json.getBytes(StandardCharsets.UTF_8), metrics), StandardCharsets.UTF_8));
+			assertEquals(0, metrics.getMaxStringLength());
+		}
+	}
+
+	@Test
+	public void testMetricsCountOnlyTruncatedValues() {
+		// "ab" is longer than max string length, but kept as it is, as the truncate message would make it longer
+		String json = "[\"ab\",\"abcdefghijk\"]";
+		String truncated = "[\"ab\",\"a... + 10\"]";
+		for(JsonFilter filter : new JsonFilter[] {
+				new JacksonMaxStringLengthJsonFilter(1),
+				new JacksonMaxSizeMaxStringLengthJsonFilter(1, 20),
+				new JacksonAnyPathMaxStringLengthJsonFilter(1, new String[]{"$..x"}, null),
+				new JacksonPathMaxStringLengthJsonFilter(1, new String[]{"$.x"}, null),
+				new JacksonPathMaxSizeMaxStringLengthJsonFilter(1, 20, new String[]{"$.x"}, null)}) {
+			DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
+			assertEquals(truncated, filter.process(json, metrics));
+			assertEquals(1, metrics.getMaxStringLength());
+
+			metrics = new DefaultJsonFilterMetrics();
+			assertEquals(truncated, new String(filter.process(json.getBytes(StandardCharsets.UTF_8), metrics), StandardCharsets.UTF_8));
+			assertEquals(1, metrics.getMaxStringLength());
+		}
 	}
 
 	@Test

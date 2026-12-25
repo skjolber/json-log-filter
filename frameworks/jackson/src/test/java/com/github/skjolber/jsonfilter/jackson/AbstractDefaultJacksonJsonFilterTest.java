@@ -2,6 +2,7 @@ package com.github.skjolber.jsonfilter.jackson;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doCallRealMethod;
@@ -61,6 +62,44 @@ public abstract class AbstractDefaultJacksonJsonFilterTest extends DefaultJsonFi
 			assertTrue(filter.process(json.toCharArray(), 0, json.length(), output), json);
 			assertEquals(expected, output.toString(), json);
 		}
+	}
+
+	@FunctionalInterface
+	public interface TruncateMessageMaxSizeFilterFunction {
+		JacksonJsonFilter getFilter(int maxStringLength, int maxSize, String truncateMessage);
+	}
+
+	/**
+	 * A truncate message can take more bytes than characters. For UTF-8 output a value is kept as it is if truncating it
+	 * would make it longer, so that a document within max size is not cut, and the input size holds as the estimate.
+	 *
+	 * @param function filter for a max string length, max size and truncate message
+	 */
+
+	public void assertMultibyteTruncateMessageWithinMaxSize(TruncateMessageMaxSizeFilterFunction function) {
+		// ten characters, 30 bytes: the 28 byte document would be 41 bytes with the value truncated
+		String message = "界".repeat(10);
+		String json = "{\"x\":\"12345678901234567890\"}";
+		String truncated = "{\"x\":\"1" + message + "19\"}";
+		for(int maxSize : new int[] {27, 28, 40, 41}) {
+			JacksonJsonFilter filter = function.getFilter(1, maxSize, message);
+
+			DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
+			assertEquals(maxSize < 28 ? "{}" : json, new String(filter.process(json.getBytes(StandardCharsets.UTF_8), metrics), StandardCharsets.UTF_8), "max size " + maxSize);
+			assertEquals(0, metrics.getMaxStringLength(), "max size " + maxSize);
+
+			assertEquals(truncated, filter.process(json), "max size " + maxSize);
+		}
+
+		// one character, three bytes: the document fits as it is, and nothing after the value is left out
+		json = "{\"x\":\"abcdefghijklmnopqrstuvw\",\"y\":1}";
+		byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+		JacksonJsonFilter filter = function.getFilter(20, bytes.length, "…");
+		assertEquals(json, new String(filter.process(bytes), StandardCharsets.UTF_8));
+		assertEquals("{\"x\":\"abcdefghijklmnopqrst…3\",\"y\":1}", filter.process(json));
+
+		// and an incomplete document is rejected
+		assertNull(function.getFilter(20, bytes.length - 1, "…").process(json.substring(0, json.length() - 1).getBytes(StandardCharsets.UTF_8)));
 	}
 
 	public void testConvenienceMethods(JacksonJsonFilter successFilter, JacksonJsonFilter failureFilter, JacksonJsonFilter brokenFactory) throws IOException {
