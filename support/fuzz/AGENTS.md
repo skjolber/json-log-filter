@@ -130,8 +130,7 @@ which the module escapes. The size passed to the module is the length of the doc
 Rules of the path target (see `PathFuzzTestInputs.txt` for examples):
 
 - `validated-invalid`, `validated-output`: an empty document is accepted, with an empty output (an empty body). With max size, a
-  validating filter reads the document only up to the max size: what follows is not validated, and the output may be empty when the
-  max size is below the minimum.
+  validating filter reads the document only up to the max size: what follows is not validated.
 - `validated-invalid`, `validated-output`: Jackson's byte parser accepts NUL in some places, and invalid UTF-8 next to it; the filter
   which passes the document through (`DefaultJacksonJsonFilter`) keeps them in the output. Otherwise it rejects invalid UTF-8, overlong
   encodings included (since Jackson 3.3).
