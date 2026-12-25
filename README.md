@@ -397,6 +397,7 @@ is no smaller valid document.
 Prune and anonymize messages can be longer than the values they replace. A document which grows over the limit this way is cut once it is filtered, like any other document.
 A message which is an object or array (`withPruneRawJsonValue`, `withAnonymizeRawJsonValue`) can then be cut too, so that only a part of it is in the output.
 The [metrics](#metrics) are not exact for such a document: they have its input and output size, and count one pruned value in place of what was replaced and left out.
+With `withRemoveWhitespace(true)`, they count the replacements of the whole document, and the document before it was cut as input and output too.
 
 ## Metrics
 
