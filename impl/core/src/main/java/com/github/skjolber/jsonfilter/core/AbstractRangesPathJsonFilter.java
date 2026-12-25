@@ -161,7 +161,68 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 	}
 	
 	protected abstract ByteArrayRangesFilter ranges(final byte[] chars, int offset, int length);
-	
+
+	/**
+	 * Cut a document which is larger than the max size once it is filtered, as prune and anonymize messages can be
+	 * longer than the values they replace. The document is not filtered again: it is written, and what is written
+	 * is cut from the end with {@link MaxSizeFromEndJsonFilter}.
+	 *
+	 * @param chars input
+	 * @param offset input offset
+	 * @param length input length
+	 * @param filter ranges for the whole document
+	 * @param maxSizeFromEndJsonFilter filter which cuts what is written
+	 * @return ranges which replace the whole document with the cut document, or null if the document could not be cut
+	 */
+
+	CharArrayRangesFilter rangesMaxSizeFromEnd(final char[] chars, int offset, int length, CharArrayRangesFilter filter, MaxSizeFromEndJsonFilter maxSizeFromEndJsonFilter) {
+		StringBuilder buffer = new StringBuilder(filter.getMaxOutputLength());
+		filter.filter(chars, offset, length, buffer);
+		char[] filtered = new char[buffer.length()];
+		buffer.getChars(0, filtered.length, filtered, 0);
+
+		buffer.setLength(0);
+		if(!maxSizeFromEndJsonFilter.process(filtered, 0, filtered.length, buffer)) {
+			return null;
+		}
+		char[] output = new char[buffer.length()];
+		buffer.getChars(0, output.length, output, 0);
+
+		// the output is written as a single replacement of the whole document
+		CharArrayRangesFilter result = new CharArrayRangesFilter(1, length, output, anonymizeJsonValue, truncateStringValue);
+		result.addPrune(offset, offset + length);
+		return result;
+	}
+
+	/**
+	 * Cut a document which is larger than the max size once it is filtered, as prune and anonymize messages can be
+	 * longer than the values they replace. The document is not filtered again: it is written, and what is written
+	 * is cut from the end with {@link MaxSizeFromEndJsonFilter}.
+	 *
+	 * @param chars input
+	 * @param offset input offset
+	 * @param length input length
+	 * @param filter ranges for the whole document
+	 * @param maxSizeFromEndJsonFilter filter which cuts what is written
+	 * @return ranges which replace the whole document with the cut document, or null if the document could not be cut
+	 */
+
+	ByteArrayRangesFilter rangesMaxSizeFromEnd(final byte[] chars, int offset, int length, ByteArrayRangesFilter filter, MaxSizeFromEndJsonFilter maxSizeFromEndJsonFilter) {
+		ResizableByteArrayOutputStream buffer = new ResizableByteArrayOutputStream(filter.getOutputLength(length));
+		filter.filter(chars, offset, length, buffer);
+		byte[] filtered = buffer.toByteArray();
+
+		buffer.reset();
+		if(!maxSizeFromEndJsonFilter.process(filtered, 0, filtered.length, buffer)) {
+			return null;
+		}
+		byte[] output = buffer.toByteArray();
+
+		// the output is written as a single replacement of the whole document
+		ByteArrayRangesFilter result = new ByteArrayRangesFilter(1, length, output, anonymizeJsonValueAsBytes, truncateStringValueAsBytes);
+		result.addPrune(offset, offset + length);
+		return result;
+	}
 
 	protected CharArrayRangesFilter nonStructuralRanges(final char[] chars, int offset, int length) {
 		try {
