@@ -87,6 +87,17 @@ test('a configured match limit can only be exported with the Core builder', () =
 	}
 });
 
+test('a max size which Apply rejects cannot be exported', () => {
+	const settings = { anonymizeKeys: 'email', pruneKeys: '', anonymizePaths: '', prunePaths: '' };
+	for (const language of ['java', 'kotlin']) {
+		for (const maxSize of [0, 1, -5]) {
+			assert.throws(() => buildFilterCode({ ...settings, maxSize }, 'core', language), /Max size must be at least 2/);
+		}
+		assert.match(buildFilterCode({ ...settings, maxSize: 2 }, 'core', language), /\.withMaxSize\(2\)/);
+		assert.doesNotMatch(buildFilterCode({ ...settings, maxSize: -1 }, 'core', language), /withMaxSize/);
+	}
+});
+
 test('punctuation, whitespace, errors and invalid output do not offer path actions', () => {
 	for (const json of ['', 'Error: invalid JSON', '{"a":', '{"a":true} trailing']) {
 		assert.equal(jsonPathAtOffset(json, 1), null);

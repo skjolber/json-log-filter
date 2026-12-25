@@ -380,6 +380,10 @@ function buildFilterCode(settings, backend, language) {
 		if (value > 0) addCall(method, [value]);
 	}
 	addLimit('withMaxStringLength', settings.maxStringLength);
+	// -1 is no limit; the builder rejects any other size below 2, which Apply shows as an error
+	if (settings.maxSize < 2 && settings.maxSize !== -1) {
+		throw new Error('Max size must be at least 2. Change or clear the limit to export.');
+	}
 	addLimit('withMaxSize', settings.maxSize);
 	if (settings.removeWhitespace) addCall('withRemoveWhitespace', ['true']);
 	addLimit('withMaxPathMatches', settings.maxPathMatches);
