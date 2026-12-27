@@ -26,6 +26,8 @@ public class StarMultiPathItem extends PathItem {
 	public StarMultiPathItem(String[] fieldNames, int level, PathItem parent) {
 		super(level, parent);
 		
+		fieldNames = fieldNames.clone();
+		
 		this.fieldNames = fieldNames;
 		this.fieldNameBytes = new byte[fieldNames.length][];
 		this.fieldNameChars = new char[fieldNames.length][];

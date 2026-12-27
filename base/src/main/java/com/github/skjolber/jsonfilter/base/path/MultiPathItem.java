@@ -27,6 +27,8 @@ public class MultiPathItem extends PathItem {
 		
 		// note: always expect two or more field names
 		
+		fieldNames = fieldNames.clone();
+		
 		this.fieldNames = fieldNames;
 		this.fieldNameBytes = new byte[fieldNames.length][];
 		this.fieldNameChars = new char[fieldNames.length][];

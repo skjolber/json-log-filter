@@ -104,5 +104,18 @@ public class MultiPathItemTest {
 		assertSame(item, item.matchPath(0, noMatchEscBytes, 0, noMatchEscBytes.length));
 		assertSame(item, item.matchPath(0, noMatchEscChars, 0, noMatchEscChars.length));
 	}
-}
 
+	@Test
+	public void testFieldNamesAreCopied() {
+		String[] fieldNames = {"secret", "other"};
+		MultiPathItem item = new MultiPathItem(fieldNames, 1, null);
+		EndPathItem next = new EndPathItem(2, item, null);
+		item.setNext(next, 0);
+		
+		fieldNames[0] = "changed";
+		
+		assertSame(next, item.matchPath(1, "secret"));
+		assertSame(next, item.matchPath(1, "secret".toCharArray(), 0, 6));
+		assertSame(next, item.matchPath(1, "secret".getBytes(StandardCharsets.UTF_8), 0, 6));
+	}
+}
