@@ -107,6 +107,14 @@ public class ExpressionNodeFactory {
 					continue;
 				}
 				
+				ExpressionNode starNode = current.find(AbstractPathJsonFilter.STAR);
+				if(starNode.hasFilterType()) {
+					// covers everything below its siblings
+					cover(currentChildren, starNode);
+					nextNodes.addAll(currentChildren);
+					continue;
+				}
+
 				ExpressionNode merged = current.copy();
 				int count = mergeStars(merged, maxStarCopies - copies);
 				if(count == -1) {
@@ -120,6 +128,14 @@ public class ExpressionNodeFactory {
 			nodes = nextNodes;
 		}
 		return root;
+	}
+
+	private static void cover(List<ExpressionNode> siblings, ExpressionNode starNode) {
+		for(ExpressionNode targetNode : siblings) {
+			if(starNode != targetNode) {
+				targetNode.cover(starNode.getFilterType());
+			}
+		}
 	}
 
 	/**
@@ -140,13 +156,11 @@ public class ExpressionNodeFactory {
 				List<ExpressionNode> currentChildren = current.getChildren();
 				
 				ExpressionNode starNode = current.find(AbstractPathJsonFilter.STAR);
-				if(starNode != null) {
+				if(starNode != null && starNode.hasFilterType()) {
+					cover(currentChildren, starNode);
+				} else if(starNode != null) {
 					for(ExpressionNode targetNode : currentChildren) {
 						if(starNode == targetNode) {
-							continue;
-						}
-						if(starNode.hasFilterType()) {
-							targetNode.cover(starNode.getFilterType());
 							continue;
 						}
 						for(ExpressionNode child : starNode.getChildren()) {

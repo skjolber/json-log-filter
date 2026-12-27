@@ -29,9 +29,14 @@ public class StarMultiPathItem extends PathItem {
 	public StarMultiPathItem(PathNames names, int level, PathItem parent) {
 		super(level, parent);
 		
-		this.fieldNames = names.fieldNames;
-		this.fieldNameBytes = names.fieldNameBytes;
-		this.fieldNameChars = names.fieldNameChars;
+		// these are public, so only share the lookup tables
+		this.fieldNames = names.fieldNames.clone();
+		this.fieldNameBytes = new byte[names.size()][];
+		this.fieldNameChars = new char[names.size()][];
+		for(int i = 0; i < fieldNames.length; i++) {
+			fieldNameBytes[i] = names.fieldNameBytes[i].clone();
+			fieldNameChars[i] = names.fieldNameChars[i].clone();
+		}
 		this.next = new PathItem[names.size()];
 		this.byteDispatch = names.byteDispatch;
 		this.charDispatch = names.charDispatch;

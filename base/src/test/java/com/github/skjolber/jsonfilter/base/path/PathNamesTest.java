@@ -2,11 +2,9 @@ package com.github.skjolber.jsonfilter.base.path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -21,11 +19,11 @@ public class PathNamesTest {
 		Arrays.fill(types, FilterType.ANON);
 		ExpressionNode root = new ExpressionNodeFactory().toExpressionNode(expressions, types);
 
-		Map<List<String>, PathNames> pathNames = new HashMap<>();
-		PathItem item = new PathItemFactory().create(null, root, 1, pathNames);
-		
-		// a, b, c at the first level, then x, y (two times) and y, x
-		assertEquals(3, pathNames.size());
+		PathItem item = new PathItemFactory().create(root);
+
+		// a and b have x, y; and c has y, x
+		assertSame(root.find("a").getPathNames(), root.find("b").getPathNames());
+		assertNotSame(root.find("a").getPathNames(), root.find("c").getPathNames());
 
 		// each item still has its own position 
 		PathItem a = item.matchPath(1, "a");
@@ -38,5 +36,23 @@ public class PathNamesTest {
 			assertEquals(FilterType.ANON, end.getType(), expression);
 			assertEquals(parent, end.constrain(2), expression);
 		}
+	}
+
+	@Test
+	public void testPublicArraysAreNotShared() {
+		String[] expressions = {"/a/*/id", "/a/x", "/a/y", "/b/x", "/b/y"};
+		FilterType[] types = new FilterType[expressions.length];
+		Arrays.fill(types, FilterType.PRUNE);
+		PathItem item = new PathItemFactory().create(new ExpressionNodeFactory().toExpressionNode(expressions, types));
+
+		StarMultiPathItem a = (StarMultiPathItem)item.matchPath(1, "a");
+		a.fieldNames[0] = "z";
+		a.fieldNameBytes[0][0] = 'z';
+		a.fieldNameChars[0][0] = 'z';
+
+		PathItem b = item.matchPath(1, "b");
+		assertEquals(FilterType.PRUNE, b.matchPath(2, "x").getType());
+		assertEquals(FilterType.PRUNE, b.matchPath(2, new char[] {'x'}, 0, 1).getType());
+		assertEquals(FilterType.PRUNE, b.matchPath(2, new byte[] {'x'}, 0, 1).getType());
 	}
 }

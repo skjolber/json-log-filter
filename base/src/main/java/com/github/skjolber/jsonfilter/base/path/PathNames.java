@@ -1,6 +1,7 @@
 package com.github.skjolber.jsonfilter.base.path;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -10,14 +11,14 @@ import java.util.List;
 
 public class PathNames {
 
-	protected final String[] fieldNames;
-	protected final byte[][] fieldNameBytes;
-	protected final char[][] fieldNameChars;
+	final String[] fieldNames;
+	final byte[][] fieldNameBytes;
+	final char[][] fieldNameChars;
 
 	/** {@code byteDispatch[b]} lists the indices {@code i} where {@code fieldNameBytes[i][0] & 0xFF == b}. */
-	protected final int[][] byteDispatch;
+	final int[][] byteDispatch;
 	/** {@code charDispatch[c]} lists the indices {@code i} where {@code fieldNameChars[i][0] & 0xFF == c}. */
-	protected final int[][] charDispatch;
+	final int[][] charDispatch;
 
 	public PathNames(List<String> fieldNames) {
 		this(fieldNames.toArray(new String[fieldNames.size()]));
@@ -33,6 +34,14 @@ public class PathNames {
 		}
 		this.byteDispatch = PathItem.buildByteDispatch(fieldNameBytes);
 		this.charDispatch = PathItem.buildCharDispatch(fieldNameChars);
+	}
+
+	/**
+	 * Check whether these are the names, in the same order.
+	 */
+
+	boolean isNames(List<String> names) {
+		return names.equals(Arrays.asList(fieldNames));
 	}
 
 	public int size() {

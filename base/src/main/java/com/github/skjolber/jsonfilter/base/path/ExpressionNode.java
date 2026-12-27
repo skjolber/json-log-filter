@@ -1,6 +1,8 @@
 package com.github.skjolber.jsonfilter.base.path;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter.FilterType;
@@ -10,6 +12,8 @@ public class ExpressionNode {
 	private String path;
 	private int index;
 	private boolean overlap;
+	/** names of the children, shared with other nodes; or null */
+	private PathNames pathNames;
 	private FilterType filterType;
 	private List<ExpressionNode> children = new ArrayList<>();
 	
@@ -84,14 +88,33 @@ public class ExpressionNode {
 	}
 
 	public ExpressionNode copy() {
+		// not recursive, so that long paths do not overflow the stack
+		ExpressionNode root = copyWithoutChildren();
+
+		Deque<ExpressionNode> sources = new ArrayDeque<>();
+		Deque<ExpressionNode> targets = new ArrayDeque<>();
+		sources.add(this);
+		targets.add(root);
+		while(!sources.isEmpty()) {
+			ExpressionNode source = sources.removeLast();
+			ExpressionNode target = targets.removeLast();
+			for (ExpressionNode child : source.children) {
+				ExpressionNode childCopy = child.copyWithoutChildren();
+				target.children.add(childCopy);
+
+				sources.add(child);
+				targets.add(childCopy);
+			}
+		}
+		return root;
+	}
+
+	private ExpressionNode copyWithoutChildren() {
 		ExpressionNode copy = new ExpressionNode();
 		copy.path = path;
 		copy.index = index;
 		copy.overlap = overlap;
 		copy.filterType = filterType;
-		for (ExpressionNode child : children) {
-			copy.children.add(child.copy());
-		}
 		return copy;
 	}
 	
@@ -129,9 +152,14 @@ public class ExpressionNode {
 	 */
 
 	public int size() {
-		int size = 1;
-		for (ExpressionNode child : children) {
-			size += child.size();
+		// not recursive, so that long paths do not overflow the stack
+		int size = 0;
+		Deque<ExpressionNode> nodes = new ArrayDeque<>();
+		nodes.add(this);
+		while(!nodes.isEmpty()) {
+			ExpressionNode node = nodes.removeLast();
+			size++;
+			nodes.addAll(node.children);
 		}
 		return size;
 	}
@@ -149,6 +177,14 @@ public class ExpressionNode {
 
 	public void setOverlap(boolean overlap) {
 		this.overlap = overlap;
+	}
+
+	PathNames getPathNames() {
+		return pathNames;
+	}
+
+	void setPathNames(PathNames pathNames) {
+		this.pathNames = pathNames;
 	}
 
 	public boolean hasFilterType() {

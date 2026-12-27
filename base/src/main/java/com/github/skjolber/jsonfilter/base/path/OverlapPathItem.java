@@ -3,7 +3,6 @@ package com.github.skjolber.jsonfilter.base.path;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter;
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter.FilterType;
@@ -36,11 +35,11 @@ public class OverlapPathItem extends PathItem {
 		/** node for any field name, or null */
 		private final Node star;
 
-		private Node(ExpressionNode node, Map<List<String>, PathNames> pathNames) {
+		private Node(ExpressionNode node) {
 			this.filterType = node.getFilterType();
 
 			ExpressionNode starNode = node.find(AbstractPathJsonFilter.STAR);
-			this.star = starNode != null ? new Node(starNode, pathNames) : null;
+			this.star = starNode != null ? new Node(starNode) : null;
 
 			List<ExpressionNode> children = new ArrayList<>(node.getChildren());
 			children.remove(starNode);
@@ -49,11 +48,11 @@ public class OverlapPathItem extends PathItem {
 			this.next = new Node[children.size()];
 			for(int i = 0; i < next.length; i++) {
 				names.add(children.get(i).getPath());
-				next[i] = new Node(children.get(i), pathNames);
+				next[i] = new Node(children.get(i));
 			}
 
 			if(next.length > MAX_NAMES_WITHOUT_TABLES) {
-				PathNames shared = pathNames.computeIfAbsent(names, PathNames::new);
+				PathNames shared = PathItemFactory.toPathNames(node, names);
 				this.fieldNames = shared.fieldNames;
 				this.fieldNameBytes = shared.fieldNameBytes;
 				this.fieldNameChars = shared.fieldNameChars;
@@ -128,8 +127,8 @@ public class OverlapPathItem extends PathItem {
 	private final Node[] nodes;
 	private final int count;
 
-	public OverlapPathItem(int level, PathItem parent, ExpressionNode node, Map<List<String>, PathNames> pathNames) {
-		this(level, parent, new Node[] {new Node(node, pathNames)}, 1);
+	public OverlapPathItem(int level, PathItem parent, ExpressionNode node) {
+		this(level, parent, new Node[] {new Node(node)}, 1);
 	}
 
 	private OverlapPathItem(int level, PathItem parent, Node[] nodes, int count) {

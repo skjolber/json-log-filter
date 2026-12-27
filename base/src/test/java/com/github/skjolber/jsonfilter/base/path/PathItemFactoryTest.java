@@ -178,4 +178,19 @@ public class PathItemFactoryTest extends AbstractPathTest {
 		assertEquals(FilterType.PRUNE, type);
 	}
 
+	@Test
+	public void testSubclassCreatesAllItems() {
+		int[] count = new int[1];
+		PathItemFactory factory = new PathItemFactory() {
+			@Override
+			protected PathItem create(PathItem parent, ExpressionNode node, int level) {
+				count[0]++;
+				return super.create(parent, node, level);
+			}
+		};
+		FilterType[] types = {FilterType.ANON, FilterType.ANON, FilterType.ANON};
+		factory.create(new ExpressionNodeFactory().toExpressionNode(new String[] {"/a/x", "/a/y", "/b/*/z"}, types));
+		// root, a, x, y, b, star, z
+		assertEquals(7, count[0]);
+	}
 }

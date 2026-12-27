@@ -243,4 +243,17 @@ public class ExpressionNodeFactoryTest {
 		assertFalse(root.find("a").isOverlap());
 		assertFalse(root.find("r").isOverlap());
 	}
+
+	@Test
+	public void testLongPath() {
+		FilterType[] types = {FilterType.ANON, FilterType.ANON};
+
+		// covered by the star
+		ExpressionNode root = expressionNodeFactory.toExpressionNode(new String[] {"/*", "/a".repeat(20000)}, types);
+		assertEquals(3, root.size());
+
+		// not covered
+		root = expressionNodeFactory.toExpressionNode(new String[] {"/*/x", "/a".repeat(20000)}, types);
+		assertEquals(1 + 2 + 20000 + 1, root.size());
+	}
 }

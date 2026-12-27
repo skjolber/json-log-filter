@@ -1,6 +1,8 @@
 package com.github.skjolber.jsonfilter.base.path;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,15 +13,56 @@ public class PathItemFactory {
 
 	public PathItem create(ExpressionNode root) {
 		// index 1 ... n so that easier to use in filters
-		return create(null, root, 1, new HashMap<>());
+		sharePathNames(root);
+		return create(null, root, 1);
+	}
+
+	/**
+	 * Merged star nodes give many nodes with the same names below, so share the lookup tables.
+	 */
+
+	private static void sharePathNames(ExpressionNode root) {
+		Map<List<String>, PathNames> pathNames = new HashMap<>();
+		
+		Deque<ExpressionNode> nodes = new ArrayDeque<>();
+		nodes.add(root);
+		while(!nodes.isEmpty()) {
+			ExpressionNode node = nodes.removeLast();
+			List<String> names = new ArrayList<>();
+			for(ExpressionNode child : node.getChildren()) {
+				if(!child.getPath().equals(AbstractPathJsonFilter.STAR)) {
+					names.add(child.getPath());
+				}
+				nodes.add(child);
+			}
+			if(names.size() > 1 || !names.isEmpty() && names.size() < node.getChildren().size()) {
+				node.setPathNames(pathNames.computeIfAbsent(names, PathNames::new));
+			}
+		}
+	}
+
+	/**
+	 * Get the names below a node.
+	 *
+	 * @param node node
+	 * @param names names of the children, except star
+	 * @return shared names if possible, otherwise new
+	 */
+
+	static PathNames toPathNames(ExpressionNode node, List<String> names) {
+		PathNames pathNames = node.getPathNames();
+		if(pathNames != null && pathNames.isNames(names)) {
+			return pathNames;
+		}
+		return new PathNames(names);
 	}
 	
-	protected PathItem create(PathItem parent, ExpressionNode node, int level, Map<List<String>, PathNames> pathNames) {
+	protected PathItem create(PathItem parent, ExpressionNode node, int level) {
 		if(node.hasFilterType()) {
 			return new EndPathItem(level, parent, node.getFilterType());
 		}
 		if(node.isOverlap()) {
-			return new OverlapPathItem(level, parent, node, pathNames);
+			return new OverlapPathItem(level, parent, node);
 		}
 		List<ExpressionNode> nodeChildren = node.getChildren();
 
@@ -29,19 +72,18 @@ public class PathItemFactory {
 			if(childNode.getPath().equals(AbstractPathJsonFilter.STAR)) {
 				StarPathItem anyPathItem = new StarPathItem(level, parent);
 				
-				PathItem childPathItem = create(anyPathItem, childNode, level + 1, pathNames);
+				PathItem childPathItem = create(anyPathItem, childNode, level + 1);
 				anyPathItem.setNext(childPathItem);
 				
 				return anyPathItem;
 			}
 			SinglePathItem singlePathItem = new SinglePathItem(level, childNode.getPath(), parent);
 			
-			PathItem childPathItem = create(singlePathItem, childNode, level + 1, pathNames);
+			PathItem childPathItem = create(singlePathItem, childNode, level + 1);
 			singlePathItem.setNext(childPathItem);
 			
 			return singlePathItem;
 		}
-		// merged star nodes give many items with the same names, so share the lookup tables
 		List<String> keys = new ArrayList<>();
 		for(ExpressionNode child : node.getChildren()) {
 			keys.add(child.getPath());
@@ -68,14 +110,14 @@ public class PathItemFactory {
 			
 			ExpressionNode anyNode = nodeChildren.remove(anyIndex);
 
-			StarMultiPathItem multiPathItem = new StarMultiPathItem(pathNames.computeIfAbsent(keys, PathNames::new), level, parent);
+			StarMultiPathItem multiPathItem = new StarMultiPathItem(toPathNames(node, keys), level, parent);
 
-			PathItem anyPathItem = create(multiPathItem, anyNode, level + 1, pathNames);
+			PathItem anyPathItem = create(multiPathItem, anyNode, level + 1);
 
 			for(int k = 0; k < nodeChildren.size(); k++) {
 				ExpressionNode childNode = nodeChildren.get(k);
 				
-				PathItem childPathItem = create(multiPathItem, childNode, level + 1, pathNames);
+				PathItem childPathItem = create(multiPathItem, childNode, level + 1);
 				
 				multiPathItem.setNext(childPathItem, k);
 			}
@@ -86,11 +128,11 @@ public class PathItemFactory {
 			
 		}
 		
-		MultiPathItem multiPathItem = new MultiPathItem(pathNames.computeIfAbsent(keys, PathNames::new), level, parent);
+		MultiPathItem multiPathItem = new MultiPathItem(toPathNames(node, keys), level, parent);
 		for(int k = 0; k < nodeChildren.size(); k++) {
 			ExpressionNode childNode = nodeChildren.get(k);
 			
-			PathItem childPathItem = create(multiPathItem, childNode, level + 1, pathNames);
+			PathItem childPathItem = create(multiPathItem, childNode, level + 1);
 			
 			multiPathItem.setNext(childPathItem, k);
 		}
