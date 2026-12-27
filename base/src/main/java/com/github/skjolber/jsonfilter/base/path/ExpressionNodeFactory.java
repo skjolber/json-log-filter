@@ -127,7 +127,7 @@ public class ExpressionNodeFactory {
 	 *
 	 * @param node top node
 	 * @param maxCopies maximum number of nodes to add
-	 * @return (upper bound of) the number of nodes added, or -1 if above the limit, in which case the node is partially merged
+	 * @return the number of nodes added, or -1 if above the limit, in which case the node is partially merged
 	 */
 
 	private static int mergeStars(ExpressionNode node, int maxCopies) {
@@ -141,22 +141,20 @@ public class ExpressionNodeFactory {
 				
 				ExpressionNode starNode = current.find(AbstractPathJsonFilter.STAR);
 				if(starNode != null) {
-					// nodes below the star are copied to each sibling
-					long count = (long)(starNode.size() - 1) * (currentChildren.size() - 1);
-					if(copies + count > maxCopies) {
-						return -1;
-					}
-					copies += count;
-					
 					for(ExpressionNode targetNode : currentChildren) {
-						if(starNode != targetNode) {
-							if(starNode.hasFilterType()) {
-								targetNode.cover(starNode.getFilterType());
-							} else {
-								for(ExpressionNode child : starNode.getChildren()) {
-									targetNode.append(child);
-								}
+						if(starNode == targetNode) {
+							continue;
+						}
+						if(starNode.hasFilterType()) {
+							targetNode.cover(starNode.getFilterType());
+							continue;
+						}
+						for(ExpressionNode child : starNode.getChildren()) {
+							copies += targetNode.countAppend(child);
+							if(copies > maxCopies) {
+								return -1;
 							}
+							targetNode.append(child);
 						}
 					}
 				}

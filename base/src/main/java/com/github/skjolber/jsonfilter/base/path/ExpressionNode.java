@@ -47,6 +47,31 @@ public class ExpressionNode {
 	}
 
 	/**
+	 * Count the nodes which {@linkplain #append(ExpressionNode)} would add.
+	 *
+	 * @param node node to merge
+	 * @return number of nodes
+	 */
+
+	public int countAppend(ExpressionNode node) {
+		if(filterType != null) {
+			return 0;
+		}
+		ExpressionNode preexisting = find(node.path);
+		if(preexisting == null) {
+			return node.size();
+		}
+		if(node.filterType != null) {
+			return 0;
+		}
+		int count = 0;
+		for (ExpressionNode child : node.children) {
+			count += preexisting.countAppend(child);
+		}
+		return count;
+	}
+
+	/**
 	 * Filter this node as a whole. Rules below this node are dropped, as they are covered by this node.
 	 * If this node already has a filter type, the strongest type wins.
 	 *

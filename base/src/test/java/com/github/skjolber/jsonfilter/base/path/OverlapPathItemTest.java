@@ -28,10 +28,29 @@ public class OverlapPathItemTest {
 		PathItem overlap = create(0);
 		assertTrue(overlap instanceof OverlapPathItem);
 		
-		assertSameMatches(create(1000), overlap, 1, new ArrayList<>());
+		assertSameMatches(create(1000), overlap, 1, new ArrayList<>(), NAMES);
 	}
 
-	private void assertSameMatches(PathItem expected, PathItem actual, int level, List<String> path) {
+	@Test
+	public void testManyNames() {
+		// more names than are compared one by one, some of them with the same first character
+		String[] names = {"a", "ab", "abc", "b", "bc", "\u00e5", "\u01e5", "x"};
+		String[] expressions = new String[2 * names.length];
+		FilterType[] types = new FilterType[expressions.length];
+		for(int i = 0; i < names.length; i++) {
+			expressions[2 * i] = "/" + names[i] + "/" + names[(i + 1) % names.length];
+			expressions[2 * i + 1] = "/*/" + names[i] + "/x";
+			types[2 * i] = FilterType.PRUNE;
+			types[2 * i + 1] = FilterType.ANON;
+		}
+		PathItem merged = new PathItemFactory().create(new ExpressionNodeFactory(1000).toExpressionNode(expressions, types));
+		PathItem overlap = new PathItemFactory().create(new ExpressionNodeFactory(0).toExpressionNode(expressions, types));
+		assertTrue(overlap instanceof OverlapPathItem);
+
+		assertSameMatches(merged, overlap, 1, new ArrayList<>(), "", "a", "ab", "abc", "ac", "b", "bc", "\u00e5", "\u01e5", "\u02e5", "x", "y", "\\u0061", "\\u0061b");
+	}
+
+	private void assertSameMatches(PathItem expected, PathItem actual, int level, List<String> path, String... names) {
 		String message = path.toString();
 		assertEquals(expected.getLevel(), actual.getLevel(), message);
 		assertEquals(expected.hasType(), actual.hasType(), message);
@@ -39,16 +58,16 @@ public class OverlapPathItemTest {
 		if(expected.hasType() || expected.getLevel() != level) {
 			return;
 		}
-		for(String name : NAMES) {
+		for(String name : names) {
 			path.add(name);
-			assertSameMatches(expected.matchPath(level, name), actual.matchPath(level, name), level + 1, path);
+			assertSameMatches(expected.matchPath(level, name), actual.matchPath(level, name), level + 1, path, names);
 			
 			char[] chars = name.toCharArray();
-			assertSameMatches(expected.matchPath(level, chars, 0, chars.length), actual.matchPath(level, chars, 0, chars.length), level + 1, path);
+			assertSameMatches(expected.matchPath(level, chars, 0, chars.length), actual.matchPath(level, chars, 0, chars.length), level + 1, path, names);
 
 			byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
 			PathItem next = actual.matchPath(level, bytes, 0, bytes.length);
-			assertSameMatches(expected.matchPath(level, bytes, 0, bytes.length), next, level + 1, path);
+			assertSameMatches(expected.matchPath(level, bytes, 0, bytes.length), next, level + 1, path, names);
 			assertSame(actual, next.constrain(level));
 			path.remove(path.size() - 1);
 		}

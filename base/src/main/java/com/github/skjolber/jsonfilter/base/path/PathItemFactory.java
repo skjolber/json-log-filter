@@ -19,7 +19,7 @@ public class PathItemFactory {
 			return new EndPathItem(level, parent, node.getFilterType());
 		}
 		if(node.isOverlap()) {
-			return new OverlapPathItem(level, parent, node);
+			return new OverlapPathItem(level, parent, node, pathNames);
 		}
 		List<ExpressionNode> nodeChildren = node.getChildren();
 
