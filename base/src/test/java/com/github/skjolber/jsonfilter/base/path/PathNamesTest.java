@@ -39,6 +39,16 @@ public class PathNamesTest {
 	}
 
 	@Test
+	public void testNamesAreCopied() {
+		String[] names = {"secret", "other"};
+		PathNames pathNames = new PathNames(names);
+		
+		names[0] = "changed";
+		
+		assertEquals("secret", pathNames.fieldNames[0]);
+	}
+
+	@Test
 	public void testPublicArraysAreNotShared() {
 		String[] expressions = {"/a/*/id", "/a/x", "/a/y", "/b/x", "/b/y"};
 		FilterType[] types = new FilterType[expressions.length];

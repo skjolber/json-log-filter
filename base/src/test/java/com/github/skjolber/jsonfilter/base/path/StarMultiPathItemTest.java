@@ -104,18 +104,4 @@ public class StarMultiPathItemTest extends AbstractPathTest {
 		assertSame(star, item.matchPath(0, noMatchBytes,   0, noMatchBytes.length));
 		assertSame(star, item.matchPath(0, noMatchChars,   0, noMatchChars.length));
 	}
-
-	@Test
-	public void testFieldNamesAreCopied() {
-		String[] fieldNames = {"secret", "other"};
-		StarMultiPathItem item = new StarMultiPathItem(fieldNames, 1, null);
-		EndPathItem next = new EndPathItem(2, item, null);
-		item.setNext(next, 0);
-		
-		fieldNames[0] = "changed";
-		
-		assertSame(next, item.matchPath(1, "secret"));
-		assertSame(next, item.matchPath(1, "secret".toCharArray(), 0, 6));
-		assertSame(next, item.matchPath(1, "secret".getBytes(StandardCharsets.UTF_8), 0, 6));
-	}
 }
