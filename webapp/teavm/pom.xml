@@ -8,11 +8,14 @@
 	<parent>
 		<groupId>com.github.skjolber.json-log-filter</groupId>
 		<artifactId>parent</artifactId>
-		<version>7.0.2-SNAPSHOT</version>
+		<!-- Any version, i.e. the one in the root POM. This module is only in the webapp profile, so releases do not update it. -->
+		<version>[7,)</version>
 		<relativePath>../../pom.xml</relativePath>
 	</parent>
 
 	<artifactId>teavm-webapp</artifactId>
+	<!-- required with a version range for the parent; this module is not published -->
+	<version>1.0.0-SNAPSHOT</version>
 	<packaging>war</packaging>
 	<name>teavm-webapp</name>
 	<description>Interactive JSON log filter demo compiled to JavaScript via TeaVM, served as a static GitHub Pages site</description>
@@ -63,17 +66,17 @@
 		<dependency>
 			<groupId>com.github.skjolber.json-log-filter</groupId>
 			<artifactId>api</artifactId>
-			<version>${project.version}</version>
+			<version>${project.parent.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>com.github.skjolber.json-log-filter</groupId>
 			<artifactId>base</artifactId>
-			<version>${project.version}</version>
+			<version>${project.parent.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>com.github.skjolber.json-log-filter</groupId>
 			<artifactId>core</artifactId>
-			<version>${project.version}</version>
+			<version>${project.parent.version}</version>
 		</dependency>
 	</dependencies>
 
