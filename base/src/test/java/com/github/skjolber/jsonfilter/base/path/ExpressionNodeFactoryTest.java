@@ -1,8 +1,11 @@
 package com.github.skjolber.jsonfilter.base.path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 
@@ -170,7 +173,22 @@ public class ExpressionNodeFactoryTest {
 		}
 		assertEquals(size, new ExpressionNodeFactory(0).toExpressionNode(expressions, types).size());
 		
-		int bounded = expressionNodeFactory.toExpressionNode(expressions, types).size();
-		assertTrue(bounded <= size + ExpressionNodeFactory.MAX_STAR_COPIES, Integer.toString(bounded));
+		// does not fit, so nothing is merged 
+		assertEquals(size, expressionNodeFactory.toExpressionNode(expressions, types).size());
+	}
+
+	@Test
+	public void testOverlapsAreMergedSeparately() {
+		String[] expressions = {"/a/b/c", "/a/*/d", "/r/x/y", "/r/*/x/y", "/r/*/*/x/y"};
+		FilterType[] types = new FilterType[expressions.length];
+		Arrays.fill(types, FilterType.ANON);
+		
+		ExpressionNode root = new ExpressionNodeFactory(3).toExpressionNode(expressions, types);
+		
+		assertFalse(root.find("a").isOverlap());
+		assertEquals(2, root.find("a").find("b").getChildren().size());
+		
+		assertTrue(root.find("r").isOverlap());
+		assertEquals(1, root.find("r").find("x").getChildren().size());
 	}
 }

@@ -12,7 +12,10 @@ import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter.FilterType;
 
 public class ExpressionNodeFactory {
 
-	/** Default limit for the number of nodes added by merging star nodes into their siblings */
+	/** 
+	 * Default limit for the number of nodes added by merging star nodes into their siblings. Larger trees are 
+	 * faster as long as they are in the CPU caches, but much slower when they are not. 
+	 */
 	public static final int MAX_STAR_COPIES = 1024;
 
 	private final int maxStarCopies;
@@ -88,48 +91,70 @@ public class ExpressionNodeFactory {
 		//
 		// so a star leaf covers its non-star siblings as a whole.
 		//
-		// The number of nodes can double for each level with a star, so there is a limit. Beyond
-		// the limit, nodes are left as is, and the overlap is resolved when filtering.
+		// The number of nodes can double for each level with a star, so there is a limit. If all the nodes 
+		// below an overlap do not fit, none of them are merged, and the overlap is resolved when filtering. 
+		// A partially merged tree would be slower, as it both takes more memory and must resolve overlaps.
 		
 		int copies = 0;
 		List<ExpressionNode> nodes = new ArrayList<>();
 		nodes.add(root);
 		while(!nodes.isEmpty()) {
 			List<ExpressionNode> nextNodes = new ArrayList<>();
-			for(int i = 0; i < nodes.size(); i++) {
-				
-				ExpressionNode current = nodes.get(i);
-				
+			for(ExpressionNode current : nodes) {
 				List<ExpressionNode> currentChildren = current.getChildren();
-				
-				ExpressionNode starNode = null;
-				for (int j = 0; j < currentChildren.size(); j++) {
-					ExpressionNode childNode =currentChildren.get(j);
-					if(childNode.getPath().equals("*")) {
-						starNode = childNode;
-						
-						break;
-					}
+				if(currentChildren.size() == 1 || current.find(AbstractPathJsonFilter.STAR) == null) {
+					nextNodes.addAll(currentChildren);
+					continue;
 				}
 				
+				ExpressionNode merged = current.copy();
+				int count = mergeStars(merged, maxStarCopies - copies);
+				if(count == -1) {
+					current.setOverlap(true);
+				} else {
+					copies += count;
+					currentChildren.clear();
+					currentChildren.addAll(merged.getChildren());
+				}
+			}
+			nodes = nextNodes;
+		}
+		return root;
+	}
+
+	/**
+	 * Merge star nodes into their siblings, for all levels below a node.
+	 *
+	 * @param node top node
+	 * @param maxCopies maximum number of nodes to add
+	 * @return (upper bound of) the number of nodes added, or -1 if above the limit, in which case the node is partially merged
+	 */
+
+	private static int mergeStars(ExpressionNode node, int maxCopies) {
+		int copies = 0;
+		List<ExpressionNode> nodes = new ArrayList<>();
+		nodes.add(node);
+		while(!nodes.isEmpty()) {
+			List<ExpressionNode> nextNodes = new ArrayList<>();
+			for(ExpressionNode current : nodes) {
+				List<ExpressionNode> currentChildren = current.getChildren();
+				
+				ExpressionNode starNode = current.find(AbstractPathJsonFilter.STAR);
 				if(starNode != null) {
 					// nodes below the star are copied to each sibling
 					long count = (long)(starNode.size() - 1) * (currentChildren.size() - 1);
-					if(copies + count > maxStarCopies) {
-						current.setOverlap(true);
-						continue;
+					if(copies + count > maxCopies) {
+						return -1;
 					}
 					copies += count;
 					
-					for (int j = 0; j < currentChildren.size(); j++) {
-						ExpressionNode targetNode = currentChildren.get(j);
+					for(ExpressionNode targetNode : currentChildren) {
 						if(starNode != targetNode) {
 							if(starNode.hasFilterType()) {
 								targetNode.cover(starNode.getFilterType());
 							} else {
-								List<ExpressionNode> starNodeChildren = starNode.getChildren();
-								for (int l = 0; l < starNodeChildren.size(); l++) {
-									targetNode.append(starNodeChildren.get(l));
+								for(ExpressionNode child : starNode.getChildren()) {
+									targetNode.append(child);
 								}
 							}
 						}
@@ -139,7 +164,7 @@ public class ExpressionNodeFactory {
 			}
 			nodes = nextNodes;
 		}
-		return root;
+		return copies;
 	}
 	
 
