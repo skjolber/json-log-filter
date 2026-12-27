@@ -89,6 +89,11 @@ public class OverlappingPathFilterBenchmark {
 		for(int i = 0; i < DOCUMENTS; i++) {
 			documents[i] = paths.nextDocument().toCharArray();
 		}
+
+		// flushing the caches takes so long that there are too few calls during warmup for the filter to be compiled
+		for(int i = 0; i < 200 * DOCUMENTS; i++) {
+			filterNext();
+		}
 	}
 
 	private int filterNext() {
