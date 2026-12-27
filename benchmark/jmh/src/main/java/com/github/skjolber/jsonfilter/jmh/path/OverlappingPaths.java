@@ -8,7 +8,9 @@ import java.util.Random;
 
 class OverlappingPaths {
 
+	/** number of object names above the deepest and most shallow keys */
 	private final int depth;
+	private final int minDepth;
 	private final String[] expressions;
 	/** field names for objects, by level */
 	private final String[][] names;
@@ -25,6 +27,7 @@ class OverlappingPaths {
 		int count = Integer.parseInt(parts[1]);
 		switch(parts[0]) {
 		case "deep" :
+			minDepth = 2;
 			depth = count + 2;
 			expressions = new String[count];
 			for(int i = 0; i < count; i++) {
@@ -36,6 +39,7 @@ class OverlappingPaths {
 			}
 			break;
 		case "keys" :
+			minDepth = 0;
 			depth = Integer.parseInt(parts[2]) - 1;
 			expressions = new String[count * (depth + 1)];
 			for(int i = 0; i < expressions.length; i++) {
@@ -47,6 +51,7 @@ class OverlappingPaths {
 			}
 			break;
 		case "sections" :
+			minDepth = 1;
 			depth = 1;
 			expressions = new String[2 * count];
 			names = new String[][] {new String[count]};
@@ -64,13 +69,14 @@ class OverlappingPaths {
 		return expressions;
 	}
 
-	/** Field names from the root and down to a value */
+	/** Field names from the root and down to a value, at a random level */
 	String[] nextPath() {
-		String[] path = new String[depth + 1];
-		for(int i = 0; i < depth; i++) {
+		int length = minDepth + random.nextInt(depth - minDepth + 1);
+		String[] path = new String[length + 1];
+		for(int i = 0; i < length; i++) {
 			path[i] = pick(names[i]);
 		}
-		path[depth] = nextKey();
+		path[length] = nextKey();
 		return path;
 	}
 

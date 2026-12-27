@@ -64,6 +64,10 @@ public class OverlappingPathBenchmark {
 				names[i][k] = path[k].toCharArray();
 			}
 		}
+		int hits = match();
+		if(hits < PATHS / 10 || hits > PATHS * 9 / 10) {
+			throw new IllegalStateException("Expected both hits and misses, got " + hits + " hits for " + PATHS + " paths");
+		}
 	}
 
 	/** One operation is PATHS random paths, from the root and down. */
