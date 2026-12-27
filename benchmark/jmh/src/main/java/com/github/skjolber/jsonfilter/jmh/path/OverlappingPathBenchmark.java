@@ -1,7 +1,6 @@
 package com.github.skjolber.jsonfilter.jmh.path;
 
 import java.util.Arrays;
-import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
 import org.openjdk.jmh.annotations.Benchmark;
@@ -36,48 +35,49 @@ import com.github.skjolber.jsonfilter.base.path.PathItemFactory;
 @Fork(3)
 public class OverlappingPathBenchmark {
 
-	private static final int DOCUMENTS = 4096;
+	private static final int PATHS = 4096;
 
-	/** Number of expressions, i.e. the depth of the deepest is one or two more. */
-	@Param(value={"6", "8", "10", "12", "14"})
-	private int paths;
+	/** See {@linkplain OverlappingPaths} */
+	@Param(value={"deep-6", "deep-10", "deep-14", "keys-10-5", "sections-40"})
+	private String set;
 
 	@Param(value={"0", "1024", "65536"})
 	private int maxStarCopies;
 
 	private PathItem root;
-	private char[][] names;
+	private char[][][] names;
 
 	@Setup
 	public void init() {
-		String[] expressions = OverlappingPathFilterBenchmark.toExpressions(paths);
+		OverlappingPaths paths = new OverlappingPaths(set);
+		String[] expressions = paths.getExpressions();
 		FilterType[] types = new FilterType[expressions.length];
 		Arrays.fill(types, FilterType.ANON);
 
 		root = new PathItemFactory().create(new ExpressionNodeFactory(maxStarCopies).toExpressionNode(expressions, types));
 
-		Random random = new Random(1);
-		names = new char[DOCUMENTS * paths][];
+		names = new char[PATHS][][];
 		for(int i = 0; i < names.length; i++) {
-			names[i] = new char[] {random.nextBoolean() ? 'x' : 'y'};
+			String[] path = paths.nextPath();
+			names[i] = new char[path.length][];
+			for(int k = 0; k < path.length; k++) {
+				names[i][k] = path[k].toCharArray();
+			}
 		}
 	}
 
-	/** One operation is DOCUMENTS random paths, from the root and down. */
+	/** One operation is PATHS random paths, from the root and down. */
 	@Benchmark
 	public int match() {
 		int count = 0;
-		int offset = 0;
-		for(int i = 0; i < DOCUMENTS; i++) {
-			PathItem item = root.matchPath(1, new char[]{'r'}, 0, 1);
-			for(int k = 0; k < paths; k++) {
-				char[] name = names[offset++];
-				// each name is at the next level
-				PathItem next = item.matchPath(k + 2, name, 0, 1);
-				if(next.getLevel() > k + 2) {
+		for(char[][] path : names) {
+			PathItem item = root;
+			for(int k = 0; k < path.length; k++) {
+				item = item.matchPath(k + 1, path[k], 0, path[k].length);
+				if(item.hasType()) {
 					count++;
+					break;
 				}
-				item = next;
 			}
 		}
 		return count;

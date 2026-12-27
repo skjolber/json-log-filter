@@ -1,6 +1,7 @@
 package com.github.skjolber.jsonfilter.jmh.path;
 
-import java.util.Random;
+import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 
 import org.openjdk.jmh.annotations.Benchmark;
@@ -17,14 +18,18 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 
 import com.github.skjolber.jsonfilter.JsonFilter;
+import com.github.skjolber.jsonfilter.base.AbstractMultiPathJsonFilter;
+import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter.FilterType;
+import com.github.skjolber.jsonfilter.base.path.ExpressionNodeFactory;
+import com.github.skjolber.jsonfilter.base.path.PathItemFactory;
 import com.github.skjolber.jsonfilter.core.DefaultJsonFilterFactory;
 
 /**
- * Filters with wildcards at different depths, on varied documents, so that all parts of the path tree are visited.
+ * Filters with overlapping wildcards, on varied documents, so that all parts of the path tree are visited.
  * <br><br>
  * In a service, filtering is a small part of the work, so the path tree is often no longer in the CPU caches when the
  * next document is filtered. The cold benchmark does the same, by reading a large array before each document. Compare
- * results for the same benchmark and number of paths only; the documents grow with the number of paths.
+ * results for the same benchmark and set only, the documents differ between sets.
  */
 
 @State(Scope.Thread)
@@ -37,9 +42,13 @@ public class OverlappingPathFilterBenchmark {
 
 	private static final int DOCUMENTS = 512;
 
-	/** Number of expressions, i.e. the depth of the deepest is one or two more. */
-	@Param(value={"4", "8", "10", "12", "14"})
-	private int paths;
+	/** See {@linkplain OverlappingPaths} */
+	@Param(value={"deep-6", "deep-10", "deep-14", "keys-10-5", "sections-40"})
+	private String set;
+
+	/** Limit for merging wildcards, i.e. zero is never and 65536 is always. The filters use 1024. */
+	@Param(value={"1024", "65536"})
+	private int maxStarCopies;
 
 	private JsonFilter filter;
 	private char[][] documents;
@@ -60,44 +69,26 @@ public class OverlappingPathFilterBenchmark {
 		}
 	}
 
-	/** The same name at different depths */
-	static String[] toExpressions(int count) {
-		String[] expressions = new String[count];
-		StringBuilder prefix = new StringBuilder("$.r");
-		for(int i = 0; i < count; i++) {
-			expressions[i] = prefix + ".x.id";
-			prefix.append(".*");
-		}
-		return expressions;
-	}
-
 	@Setup
-	public void init() {
+	public void init() throws Exception {
+		OverlappingPaths paths = new OverlappingPaths(set);
+		String[] expressions = paths.getExpressions();
+
 		DefaultJsonFilterFactory factory = new DefaultJsonFilterFactory();
-		factory.setAnonymize(toExpressions(paths));
+		factory.setAnonymize(expressions);
 		filter = factory.newJsonFilter();
 
-		Random random = new Random(1);
+		// the limit is not configurable for filters
+		FilterType[] types = new FilterType[expressions.length];
+		Arrays.fill(types, FilterType.ANON);
+		Field field = AbstractMultiPathJsonFilter.class.getDeclaredField("pathItem");
+		field.setAccessible(true);
+		field.set(filter, new PathItemFactory().create(new ExpressionNodeFactory(maxStarCopies).toExpressionNode(expressions, types)));
+
 		documents = new char[DOCUMENTS][];
 		for(int i = 0; i < DOCUMENTS; i++) {
-			StringBuilder builder = new StringBuilder();
-			builder.append("{\"r\":");
-			appendDocument(random, builder, 0, paths + 1);
-			builder.append('}');
-			documents[i] = builder.toString().toCharArray();
+			documents[i] = paths.nextDocument().toCharArray();
 		}
-	}
-
-	private static void appendDocument(Random random, StringBuilder builder, int level, int depth) {
-		builder.append("{\"id\":\"1\"");
-		if(level < depth) {
-			int count = random.nextInt(3) == 0 ? 2 : 1;
-			for(int i = 0; i < count; i++) {
-				builder.append(",\"").append(random.nextBoolean() ? 'x' : 'y').append("\":");
-				appendDocument(random, builder, level + 1, depth);
-			}
-		}
-		builder.append('}');
 	}
 
 	private int filterNext() {
