@@ -12,6 +12,19 @@ import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter.FilterType;
 
 public class ExpressionNodeFactory {
 
+	/** Default limit for the number of nodes added by merging star nodes into their siblings */
+	public static final int MAX_STAR_COPIES = 1024;
+
+	private final int maxStarCopies;
+
+	public ExpressionNodeFactory() {
+		this(MAX_STAR_COPIES);
+	}
+
+	public ExpressionNodeFactory(int maxStarCopies) {
+		this.maxStarCopies = maxStarCopies;
+	}
+
 	// /one/two/three/five
 	// /one/two/*/three1
 	// /one/two/*/three1
@@ -74,7 +87,11 @@ public class ExpressionNodeFactory {
 		// /one/two/* (anonymize)
 		//
 		// so a star leaf covers its non-star siblings as a whole.
+		//
+		// The number of nodes can double for each level with a star, so there is a limit. Beyond
+		// the limit, nodes are left as is, and the overlap is resolved when filtering.
 		
+		int copies = 0;
 		List<ExpressionNode> nodes = new ArrayList<>();
 		nodes.add(root);
 		while(!nodes.isEmpty()) {
@@ -84,7 +101,6 @@ public class ExpressionNodeFactory {
 				ExpressionNode current = nodes.get(i);
 				
 				List<ExpressionNode> currentChildren = current.getChildren();
-				nextNodes.addAll(currentChildren);
 				
 				ExpressionNode starNode = null;
 				for (int j = 0; j < currentChildren.size(); j++) {
@@ -97,6 +113,14 @@ public class ExpressionNodeFactory {
 				}
 				
 				if(starNode != null) {
+					// nodes below the star are copied to each sibling
+					long count = (long)(starNode.size() - 1) * (currentChildren.size() - 1);
+					if(copies + count > maxStarCopies) {
+						current.setOverlap(true);
+						continue;
+					}
+					copies += count;
+					
 					for (int j = 0; j < currentChildren.size(); j++) {
 						ExpressionNode targetNode = currentChildren.get(j);
 						if(starNode != targetNode) {
@@ -111,6 +135,7 @@ public class ExpressionNodeFactory {
 						}
 					}
 				}
+				nextNodes.addAll(currentChildren);
 			}
 			nodes = nextNodes;
 		}

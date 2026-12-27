@@ -16,6 +16,9 @@ public class PathItemFactory {
 		if(node.hasFilterType()) {
 			return new EndPathItem(level, parent, node.getFilterType());
 		}
+		if(node.isOverlap()) {
+			return new OverlapPathItem(level, parent, node);
+		}
 		List<ExpressionNode> nodeChildren = node.getChildren();
 
 		if(nodeChildren.size() == 1) {

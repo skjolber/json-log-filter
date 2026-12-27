@@ -9,6 +9,7 @@ public class ExpressionNode {
 	
 	private String path;
 	private int index;
+	private boolean overlap;
 	private FilterType filterType;
 	private List<ExpressionNode> children = new ArrayList<>();
 	
@@ -61,6 +62,7 @@ public class ExpressionNode {
 		ExpressionNode copy = new ExpressionNode();
 		copy.path = path;
 		copy.index = index;
+		copy.overlap = overlap;
 		copy.filterType = filterType;
 		for (ExpressionNode child : children) {
 			copy.children.add(child.copy());
@@ -93,6 +95,35 @@ public class ExpressionNode {
 		for (ExpressionNode expressionNode : children) {
 			expressionNode.print(builder);
 		}
+	}
+
+	/**
+	 * Count this node and all nodes below it.
+	 *
+	 * @return number of nodes
+	 */
+
+	public int size() {
+		int size = 1;
+		for (ExpressionNode child : children) {
+			size += child.size();
+		}
+		return size;
+	}
+
+	/**
+	 * Check whether a field can match both a star child and another child of this node, 
+	 * i.e. the star child was not merged into its siblings.
+	 *
+	 * @return true if so
+	 */
+
+	public boolean isOverlap() {
+		return overlap;
+	}
+
+	public void setOverlap(boolean overlap) {
+		this.overlap = overlap;
 	}
 
 	public boolean hasFilterType() {

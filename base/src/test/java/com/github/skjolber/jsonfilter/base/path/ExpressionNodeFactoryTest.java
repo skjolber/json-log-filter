@@ -152,4 +152,25 @@ public class ExpressionNodeFactoryTest {
 		assertEquals("a\n b (PRUNE)", expressionNodeFactory.toExpressionNode(new String[] {"/a/b", "/a/b"}, anonymizeFirst).print());
 		assertEquals("a\n b (PRUNE)", expressionNodeFactory.toExpressionNode(new String[] {"$.a.b", "$.a.b"}, pruneFirst).print());
 	}
+
+	@Test
+	public void testOverlappingWildcardsAreBounded() {
+		String[] expressions = new String[17];
+		FilterType[] types = new FilterType[expressions.length];
+		StringBuilder prefix = new StringBuilder("/r");
+		int size = 2; // root and r
+		for(int i = 0; i < expressions.length; i++) {
+			expressions[i] = prefix + "/x/id";
+			types[i] = FilterType.ANON;
+			prefix.append("/*");
+			size += 2; // x and id
+			if(i > 0) {
+				size++; // star
+			}
+		}
+		assertEquals(size, new ExpressionNodeFactory(0).toExpressionNode(expressions, types).size());
+		
+		int bounded = expressionNodeFactory.toExpressionNode(expressions, types).size();
+		assertTrue(bounded <= size + ExpressionNodeFactory.MAX_STAR_COPIES, Integer.toString(bounded));
+	}
 }
