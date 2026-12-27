@@ -42,7 +42,7 @@ public class PathItemFactory {
 			}
 			if(overlap) {
 				// there are no lookup tables for a few names
-				if(names.size() > OverlapPathItem.MAX_NAMES_WITHOUT_TABLES) {
+				if(names.size() > OverlappingStarPathItem.MAX_NAMES_WITHOUT_TABLES) {
 					node.setPathNames(pathNames.computeIfAbsent(names, PathNames::new));
 				}
 			} else if(names.size() > 1 || !names.isEmpty() && names.size() < node.getChildren().size()) {
@@ -72,7 +72,7 @@ public class PathItemFactory {
 			return new EndPathItem(level, parent, node.getFilterType());
 		}
 		if(node.isOverlap()) {
-			return new OverlapPathItem(level, parent, node);
+			return new OverlappingStarPathItem(level, parent, node);
 		}
 		List<ExpressionNode> nodeChildren = node.getChildren();
 

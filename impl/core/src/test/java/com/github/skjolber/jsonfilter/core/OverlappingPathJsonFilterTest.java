@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter.FilterType;
 import com.github.skjolber.jsonfilter.base.path.ExpressionNodeFactory;
-import com.github.skjolber.jsonfilter.base.path.OverlapPathItem;
+import com.github.skjolber.jsonfilter.base.path.OverlappingStarPathItem;
 import com.github.skjolber.jsonfilter.base.path.PathItem;
 import com.github.skjolber.jsonfilter.base.path.PathItemFactory;
 
@@ -83,7 +83,7 @@ public class OverlappingPathJsonFilterTest {
 		if(paths[0].startsWith("$.r")) {
 			item = item.matchPath(1, "r");
 		}
-		assertEquals(OverlapPathItem.class, item.getClass());
+		assertEquals(OverlappingStarPathItem.class, item.getClass());
 	}
 
 	private void assertFiltered(String[] paths, String document, String expected) {

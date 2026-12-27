@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter.FilterType;
 
-public class OverlapPathItemTest {
+public class OverlappingStarPathItemTest {
 
 	private static final String[] NAMES = {"a", "b", "x", "\u00e5", "abc"};
 
@@ -26,7 +26,7 @@ public class OverlapPathItemTest {
 	@Test
 	public void testSameAsMergedStars() {
 		PathItem overlap = create(0);
-		assertTrue(overlap instanceof OverlapPathItem);
+		assertTrue(overlap instanceof OverlappingStarPathItem);
 		
 		assertSameMatches(create(1000), overlap, 1, new ArrayList<>(), NAMES);
 	}
@@ -45,7 +45,7 @@ public class OverlapPathItemTest {
 		}
 		PathItem merged = new PathItemFactory().create(new ExpressionNodeFactory(1000).toExpressionNode(expressions, types));
 		PathItem overlap = new PathItemFactory().create(new ExpressionNodeFactory(0).toExpressionNode(expressions, types));
-		assertTrue(overlap instanceof OverlapPathItem);
+		assertTrue(overlap instanceof OverlappingStarPathItem);
 
 		assertSameMatches(merged, overlap, 1, new ArrayList<>(), "", "a", "ab", "abc", "ac", "b", "bc", "\u00e5", "\u01e5", "\u02e5", "x", "y", "\\u0061", "\\u0061b");
 	}
@@ -110,7 +110,7 @@ public class OverlapPathItemTest {
 		thread.start();
 		thread.join();
 
-		assertTrue(result[0] instanceof OverlapPathItem);
+		assertTrue(result[0] instanceof OverlappingStarPathItem);
 		assertEquals(FilterType.ANON, result[0].matchPath(1, "a").matchPath(2, "a").getType());
 		assertEquals(FilterType.ANON, result[0].matchPath(1, "c").matchPath(2, "d").getType());
 	}
