@@ -1,7 +1,9 @@
 package com.github.skjolber.jsonfilter.base.path;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter;
@@ -15,10 +17,10 @@ import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter.FilterType;
 
 public class OverlapPathItem extends PathItem {
 
-	private static final class Node {
+	/** Lookup tables take about 1 KB each, and are not worth it for a few names */
+	static final int MAX_NAMES_WITHOUT_TABLES = 4;
 
-		/** Lookup tables take about 1 KB each, and are not worth it for a few names */
-		private static final int MAX_NAMES_WITHOUT_TABLES = 4;
+	private static final class Node {
 
 		private final FilterType filterType;
 
@@ -32,24 +34,47 @@ public class OverlapPathItem extends PathItem {
 
 		/** nodes for the field names */
 		private final Node[] next;
-		/** node for any field name, or null */
-		private final Node star;
+		/** node for any field name, or null. Not modified after {@linkplain #create(ExpressionNode)}. */
+		private Node star;
 
+		private static Node create(ExpressionNode expressionNode) {
+			// not recursive, so that long paths do not overflow the stack
+			Node root = new Node(expressionNode);
+
+			Deque<ExpressionNode> sources = new ArrayDeque<>();
+			Deque<Node> targets = new ArrayDeque<>();
+			sources.add(expressionNode);
+			targets.add(root);
+			while(!sources.isEmpty()) {
+				ExpressionNode source = sources.removeLast();
+				Node target = targets.removeLast();
+
+				int count = 0;
+				for(ExpressionNode child : source.getChildren()) {
+					Node node = new Node(child);
+					if(child.getPath().equals(AbstractPathJsonFilter.STAR)) {
+						target.star = node;
+					} else {
+						target.next[count++] = node;
+					}
+					sources.add(child);
+					targets.add(node);
+				}
+			}
+			return root;
+		}
+
+		/** Create a node without the nodes below it */
 		private Node(ExpressionNode node) {
 			this.filterType = node.getFilterType();
 
-			ExpressionNode starNode = node.find(AbstractPathJsonFilter.STAR);
-			this.star = starNode != null ? new Node(starNode) : null;
-
-			List<ExpressionNode> children = new ArrayList<>(node.getChildren());
-			children.remove(starNode);
-
-			List<String> names = new ArrayList<>(children.size());
-			this.next = new Node[children.size()];
-			for(int i = 0; i < next.length; i++) {
-				names.add(children.get(i).getPath());
-				next[i] = new Node(children.get(i));
+			List<String> names = new ArrayList<>(node.getChildren().size());
+			for(ExpressionNode child : node.getChildren()) {
+				if(!child.getPath().equals(AbstractPathJsonFilter.STAR)) {
+					names.add(child.getPath());
+				}
 			}
+			this.next = new Node[names.size()];
 
 			if(next.length > MAX_NAMES_WITHOUT_TABLES) {
 				PathNames shared = PathItemFactory.toPathNames(node, names);
@@ -128,7 +153,7 @@ public class OverlapPathItem extends PathItem {
 	private final int count;
 
 	public OverlapPathItem(int level, PathItem parent, ExpressionNode node) {
-		this(level, parent, new Node[] {new Node(node)}, 1);
+		this(level, parent, new Node[] {Node.create(node)}, 1);
 	}
 
 	private OverlapPathItem(int level, PathItem parent, Node[] nodes, int count) {

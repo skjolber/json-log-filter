@@ -25,17 +25,27 @@ public class PathItemFactory {
 		Map<List<String>, PathNames> pathNames = new HashMap<>();
 		
 		Deque<ExpressionNode> nodes = new ArrayDeque<>();
+		Deque<ExpressionNode> overlapNodes = new ArrayDeque<>(); // overlaps, and all nodes below them
 		nodes.add(root);
-		while(!nodes.isEmpty()) {
-			ExpressionNode node = nodes.removeLast();
+		while(!nodes.isEmpty() || !overlapNodes.isEmpty()) {
+			boolean overlap = nodes.isEmpty();
+			ExpressionNode node = overlap ? overlapNodes.removeLast() : nodes.removeLast();
+			if(node.isOverlap()) {
+				overlap = true;
+			}
 			List<String> names = new ArrayList<>();
 			for(ExpressionNode child : node.getChildren()) {
 				if(!child.getPath().equals(AbstractPathJsonFilter.STAR)) {
 					names.add(child.getPath());
 				}
-				nodes.add(child);
+				(overlap ? overlapNodes : nodes).add(child);
 			}
-			if(names.size() > 1 || !names.isEmpty() && names.size() < node.getChildren().size()) {
+			if(overlap) {
+				// there are no lookup tables for a few names
+				if(names.size() > OverlapPathItem.MAX_NAMES_WITHOUT_TABLES) {
+					node.setPathNames(pathNames.computeIfAbsent(names, PathNames::new));
+				}
+			} else if(names.size() > 1 || !names.isEmpty() && names.size() < node.getChildren().size()) {
 				node.setPathNames(pathNames.computeIfAbsent(names, PathNames::new));
 			}
 		}

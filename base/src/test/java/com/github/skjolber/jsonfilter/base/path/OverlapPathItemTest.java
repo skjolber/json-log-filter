@@ -96,4 +96,22 @@ public class OverlapPathItemTest {
 		assertSame(item, item.matchPath(2, new byte[]{'a'}, 0, 1));
 	}
 
+	@Test
+	public void testLongPathsDoNotOverflowStack() throws Exception {
+		// the long path is covered by /a/*, but still in the tree, since the wildcards are not merged
+		String[] expressions = {"/a/*", "/a".repeat(20_000), "/*" + "/b".repeat(515), "/c/d"};
+		FilterType[] types = {FilterType.ANON, FilterType.ANON, FilterType.ANON, FilterType.ANON};
+
+		PathItem[] result = new PathItem[1];
+		// use a fixed stack size, as the default differs between platforms
+		Thread thread = new Thread(null, () -> {
+			result[0] = new PathItemFactory().create(new ExpressionNodeFactory().toExpressionNode(expressions, types));
+		}, "small-stack", 512 * 1024);
+		thread.start();
+		thread.join();
+
+		assertTrue(result[0] instanceof OverlapPathItem);
+		assertEquals(FilterType.ANON, result[0].matchPath(1, "a").matchPath(2, "a").getType());
+		assertEquals(FilterType.ANON, result[0].matchPath(1, "c").matchPath(2, "d").getType());
+	}
 }
