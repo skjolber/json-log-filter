@@ -121,6 +121,28 @@ public class JacksonMaxStringLengthJsonFilterTest extends AbstractDefaultJackson
 	}
 
 	@Test
+	public void testUnpairedLowSurrogateAtTruncationBoundary() {
+		// first in the value
+		assertTruncated(0, "[\"\\uDC00abcdefghijklmnopqrstuvwx\"]", "[\"... + 25\"]");
+		// after a character which is not a high surrogate, and so must be kept
+		assertTruncated(1, "[\"A\\uDC00abcdefghijklmnopqrstuvwx\"]", "[\"A... + 25\"]");
+		// a pair is not split
+		assertTruncated(1, "[\"\\uD83D\\uDE00abcdefghijklmnopqrstuvwx\"]", "[\"... + 26\"]");
+		assertTruncated(2, "[\"A\\uD83D\\uDE00abcdefghijklmnopqrstuvwx\"]", "[\"A... + 26\"]");
+	}
+
+	private static void assertTruncated(int maxStringLength, String input, String expected) {
+		byte[] bytes = input.getBytes(StandardCharsets.UTF_8);
+		for(JsonFilter filter : new JsonFilter[] {
+				JacksonJsonLogFilterBuilder.newBuilder().withMaxStringLength(maxStringLength).build(),
+				JacksonJsonLogFilterBuilder.newBuilder().withMaxStringLength(maxStringLength).withMaxSize(16).build()
+			}) {
+			assertEquals(expected, filter.process(input), filter.getClass().getSimpleName());
+			assertEquals(expected, new String(filter.process(bytes), StandardCharsets.UTF_8), filter.getClass().getSimpleName());
+		}
+	}
+
+	@Test
 	public void testSizeMetrics() throws Exception {
 		assertSizeMetrics(new JacksonMaxStringLengthJsonFilter(3), "{\"a\":\"secret\",\"b\":1,\"c\":{\"d\":true},\"e\":[1,2]}");
 	}

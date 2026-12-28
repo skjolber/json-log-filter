@@ -125,11 +125,12 @@ public class JacksonMaxStringLengthJsonFilter extends AbstractJsonFilter impleme
 	 */
 
 	static int getTruncatedLength(char[] textCharacters, int textOffset, int textLength, int maxStringLength, int truncateSize) {
-		// A high surrogate precedes a low surrogate.
-		// check last include character
+		// A high surrogate precedes a low surrogate. Do not split such a pair.
+		// An unpaired low surrogate (which an escape in the input can give) can also be the first character.
 
 		int keepLength;
-		if(Character.isLowSurrogate(textCharacters[textOffset + maxStringLength])) {
+		int cut = textOffset + maxStringLength;
+		if(maxStringLength > 0 && Character.isLowSurrogate(textCharacters[cut]) && Character.isHighSurrogate(textCharacters[cut - 1])) {
 			keepLength = maxStringLength - 1;
 		} else {
 			keepLength = maxStringLength;
