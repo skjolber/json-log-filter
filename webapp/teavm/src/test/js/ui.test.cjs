@@ -46,6 +46,7 @@ test('any-depth actions use only the field name, including inside arrays', () =>
 	assert.equal(target.path, null);
 	assert.equal(target.key, 'email');
 	assert.equal(jsonPathAtOffset('{"a|b":42}', 7).key, null);
+	assert.equal(jsonPathAtOffset('{"a|b":42}', 7).path, null);
 	assert.equal(jsonPathAtOffset('42', 0).key, null);
 });
 
