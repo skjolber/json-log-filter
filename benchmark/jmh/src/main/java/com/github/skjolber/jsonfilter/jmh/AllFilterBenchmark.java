@@ -55,8 +55,11 @@ public class AllFilterBenchmark {
 	public static final String DEFAULT_XPATH = "/address";
 	public static final String DEFAULT_ANY_XPATH = "//address";
 
-	/** smaller than the output of the other filters, so that max size takes effect */
-	private static final int MAX_SIZE = 128;
+	/**
+	 * Smaller than the output of the other filters (about 295 bytes), so that max size takes effect, but large enough
+	 * to get past the address and into the arrays after it.
+	 */
+	private static final int MAX_SIZE = 256;
 
 	private JacksonBenchmarkRunner pathMaxSizeMaxStringLengthJacksonJsonFilter;
 	private BenchmarkRunner<JsonFilter> anyPathJsonMaskerJsonFilter;
