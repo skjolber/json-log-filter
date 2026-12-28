@@ -83,6 +83,25 @@ public class MaxSizeAllocationTest {
 		}
 	}
 
+	@Test
+	public void testAlwaysConstrainedDocumentWithinMaxSize() {
+		// the capacity is the input length, also when the filter always takes the max size path
+		String json = "{\"id\":222222}";
+		byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+		for(int maxSize : new int[] {-1, 1024 * 1024}) {
+			JsonFilter filter = new JacksonPathMaxSizeMaxStringLengthJsonFilter(-1, maxSize, new String[] {"/id"}, null) {
+				@Override
+				protected boolean mustConstrainMaxSize(int length) {
+					return true;
+				}
+			};
+			assertEquals("{\"id\":\"*\"}", filter.process(json.toCharArray()));
+			assertEquals("{\"id\":\"*\"}", new String(filter.process(bytes), StandardCharsets.UTF_8));
+			assertAllocated("byte[] " + maxSize, () -> filter.process(bytes));
+			assertAllocated("char[] " + maxSize, () -> filter.process(json.toCharArray()).getBytes(StandardCharsets.UTF_8));
+		}
+	}
+
 	private static void assertAllocated(String name, Supplier<byte[]> filter) {
 		com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean)ManagementFactory.getThreadMXBean();
 		// first calls load classes and create reusable parser buffers

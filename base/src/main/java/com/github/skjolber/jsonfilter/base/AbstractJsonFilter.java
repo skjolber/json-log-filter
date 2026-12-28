@@ -70,7 +70,8 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	 * @return capacity for the output of this filter, which can still grow
 	 */
 	protected int getInitialCapacity(char[] chars, int offset, int length) {
-		return mustConstrainMaxSize(length) && !isNonStructural(chars, offset, length) ? maxSize : length;
+		// not mustConstrainMaxSize(..), as subclasses can override it
+		return length > maxSize && !isNonStructural(chars, offset, length) ? maxSize : length;
 	}
 
 	/**
@@ -82,7 +83,8 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	 * @return capacity for the output of this filter, which can still grow
 	 */
 	protected int getInitialCapacity(byte[] chars, int offset, int length) {
-		return mustConstrainMaxSize(length) && !isNonStructural(chars, offset, length) ? maxSize : length;
+		// not mustConstrainMaxSize(..), as subclasses can override it
+		return length > maxSize && !isNonStructural(chars, offset, length) ? maxSize : length;
 	}
 	
 	public boolean process(String jsonString, StringBuilder output) {
