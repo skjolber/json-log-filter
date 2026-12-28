@@ -43,6 +43,18 @@ public class MaxSizeValueFitsTest {
 	}
 
 	@Test
+	public void cutMovedBackInSkippedObject() {
+		String input = "{\"a\":{\"a\":{\"key\":\"[\\uD83D\\uDE00\\\"\"}}}";
+		String expected = "{\"a\":{\"a\":{\"key\":\"[~T~14\"}}}";
+
+		assertFilter(builder(8, 28).build(), input, expected);
+		assertFilter(builder(8, 28).withAnonymizePaths("/x/y").build(), input, expected);
+
+		assertFilter(builder(8, 27).build(), input, "{\"a\":{\"a\":{}}}");
+		assertFilter(builder(8, 27).withAnonymizePaths("/x/y").build(), input, "{\"a\":{\"a\":{}}}");
+	}
+
+	@Test
 	public void whitespaceAfterLongValue() {
 		String input = "{\"key\"  :\t\"fc2\" \n}";
 		String expected = "{\"key\"  :\t\"fc2\"}";
