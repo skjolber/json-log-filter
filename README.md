@@ -465,8 +465,10 @@ about the same for documents from 2 KB to 200 KB.
 | Anonymize one path, prune two, truncate long strings | 108,893 | 27,860 | | 3.9x |
 | Truncate long strings | 155,150 | 18,692 | | 8.3x |
 | Max document size | 142,567 | 19,780 | | 7.2x |
-| Anonymize a field name at any depth | 119,695 | | 63,288 | 1.9x |
-| Anonymize a full path | 117,319 | | 66,677 | 1.8x |
+| Anonymize a field name at any depth ¹ | 116,377 | | 58,776 | 2.0x |
+| Anonymize a full path ¹ | 136,559 | | 55,489 | 2.5x |
+
+¹ Version 7.1.1-SNAPSHOT, as the comparisons with json-masker have been corrected since: both now return a new array, and mask the same values.
 
 Most filters are faster in 7.0.0 and later, see the [changelog](CHANGELOG.md). json-masker has a slightly different use-case.
 

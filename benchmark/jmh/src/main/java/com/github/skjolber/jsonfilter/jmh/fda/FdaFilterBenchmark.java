@@ -82,9 +82,9 @@ public class FdaFilterBenchmark {
 		removeWhitespaceJsonFilter = new BenchmarkRunner<>(file, true,
 			new RemoveWhitespaceJsonFilter(), false);
 		anyPathJsonFilter = new BenchmarkRunner<>(file, true,
-			new AnyPathJsonFilter(size, new String[]{"//medicinalproduct"}, null), false);
+			new AnyPathJsonFilter(-1, new String[]{"//medicinalproduct"}, null), false);
 		fullPathJsonFilter = new BenchmarkRunner<>(file, true,
-			new FullPathJsonFilter(size, anon, null), false);
+			new FullPathJsonFilter(-1, anon, null), false);
 		pathMaxStringLengthJsonFilter = new BenchmarkRunner<>(file, true,
 			new DefaultJsonLogFilterBuilder().withMaxStringLength(maxStringLength)
 				.withAnonymize(anon).withPrune(prune).build(), false);
