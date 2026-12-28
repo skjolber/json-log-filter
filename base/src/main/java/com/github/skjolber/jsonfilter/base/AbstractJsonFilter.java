@@ -61,13 +61,28 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	}
 
 	/**
-	 * Initial capacity for the output. The output is rarely longer than max size, so do not make room for all of the input.
+	 * Initial capacity for the output. An object or array is cut at max size, so do not make room for all of the input.
+	 * Max size does not apply to other documents, see {@link #isNonStructural(char[], int, int)}, so these need the room.
 	 *
-	 * @param length input length
+	 * @param chars input
+	 * @param offset document offset
+	 * @param length document length
 	 * @return capacity for the output of this filter, which can still grow
 	 */
-	protected int getInitialCapacity(int length) {
-		return Math.min(length, maxSize);
+	protected int getInitialCapacity(char[] chars, int offset, int length) {
+		return mustConstrainMaxSize(length) && !isNonStructural(chars, offset, length) ? maxSize : length;
+	}
+
+	/**
+	 * Byte variant of {@link #getInitialCapacity(char[], int, int)}.
+	 *
+	 * @param chars input
+	 * @param offset document offset
+	 * @param length document length
+	 * @return capacity for the output of this filter, which can still grow
+	 */
+	protected int getInitialCapacity(byte[] chars, int offset, int length) {
+		return mustConstrainMaxSize(length) && !isNonStructural(chars, offset, length) ? maxSize : length;
 	}
 	
 	public boolean process(String jsonString, StringBuilder output) {
@@ -77,7 +92,7 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	}
 	
 	public String process(char[] chars) {
-		StringBuilder output = new StringBuilder(getInitialCapacity(chars.length));
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		
 		if(process(chars, 0, chars.length, output)) {
 			return output.toString();
@@ -92,7 +107,7 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	
 	@Override
 	public byte[] process(byte[] chars, int offset, int length) {
-		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(getInitialCapacity(length));
+		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(getInitialCapacity(chars, offset, length));
 		
 		if(process(chars, offset, length, output)) {
 			return output.toByteArray();
@@ -111,7 +126,7 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	}
 	
 	public String process(char[] chars, JsonFilterMetrics metrics) {
-		StringBuilder output = new StringBuilder(getInitialCapacity(chars.length));
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		
 		if(process(chars, 0, chars.length, output, metrics)) {
 			return output.toString();
@@ -126,7 +141,7 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	
 	@Override
 	public byte[] process(byte[] chars, int offset, int length, JsonFilterMetrics metrics) {
-		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(getInitialCapacity(length));
+		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(getInitialCapacity(chars, offset, length));
 		
 		if(process(chars, offset, length, output, metrics)) {
 			return output.toByteArray();

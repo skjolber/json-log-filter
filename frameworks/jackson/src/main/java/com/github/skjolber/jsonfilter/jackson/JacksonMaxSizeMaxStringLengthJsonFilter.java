@@ -40,7 +40,7 @@ public class JacksonMaxSizeMaxStringLengthJsonFilter extends JacksonMaxStringLen
 		if(maxSize >= length) {
 			return super.process(chars, offset, length, output, metrics);
 		}
-		output.ensureCapacity(output.length() + getInitialCapacity(length));
+		output.ensureCapacity(output.length() + getInitialCapacity(chars, offset, length));
 
 		int outputSize = output.length();
 		try (
@@ -69,7 +69,7 @@ public class JacksonMaxSizeMaxStringLengthJsonFilter extends JacksonMaxStringLen
 		if(maxSize >= length) {
 			return super.process(bytes, offset, length, output, metrics);
 		}
-		output.ensureCapacity(output.length() + getInitialCapacity(length));
+		output.ensureCapacity(output.length() + getInitialCapacity(bytes, offset, length));
 
 		int outputSize = output.length();
 		try (

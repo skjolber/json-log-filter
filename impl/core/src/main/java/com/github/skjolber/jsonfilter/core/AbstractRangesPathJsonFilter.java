@@ -46,7 +46,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 			return jsonString;
 		}
 
-		StringBuilder output = new StringBuilder(getInitialCapacity(chars.length));
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		output.ensureCapacity(copy.getMaxOutputLength());
 
 		copy.filter(chars, 0, chars.length, output);
@@ -93,7 +93,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 			return jsonString;
 		}
 
-		StringBuilder output = new StringBuilder(getInitialCapacity(chars.length));
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		output.ensureCapacity(copy.getMaxOutputLength());
 
 		copy.filter(chars, 0, chars.length, output, metrics);

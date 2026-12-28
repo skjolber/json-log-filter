@@ -72,6 +72,38 @@ public class MaxSizeAllocationTest {
 		}
 	}
 
+	@Test
+	public void testDocumentsSlightlyLongerThanMaxSize() {
+		// the stream grows by at least 16 KB, so it should not have to
+		String string = "\"" + "a".repeat(MAX_SIZE - 1) + "\"";
+		String array = "[" + "1,".repeat((MAX_SIZE - 2) / 2) + "10]";
+		for(String json : new String[] {string, array}) {
+			byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+			for(JsonFilter filter : FILTERS) {
+				String name = filter.getClass().getSimpleName() + " " + json.charAt(0);
+				assertAllocated(name, () -> filter.process(bytes));
+				assertAllocated(name + " metrics", () -> filter.process(bytes, new DefaultJsonFilterMetrics()));
+			}
+			if(json == string) {
+				for(JsonFilter filter : FILTERS) {
+					assertEquals(json, new String(filter.process(bytes), StandardCharsets.UTF_8));
+				}
+			}
+		}
+	}
+
+	private static void assertAllocated(String name, Supplier<byte[]> filter) {
+		com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean)ManagementFactory.getThreadMXBean();
+		// first calls load classes and create reusable parser buffers
+		for(int i = 0; i < 5; i++) {
+			assertNotNull(filter.get(), name);
+		}
+		long before = threads.getCurrentThreadAllocatedBytes();
+		filter.get();
+		long allocated = threads.getCurrentThreadAllocatedBytes() - before;
+		assertTrue(allocated < 8 * 1024, name + " allocated " + allocated);
+	}
+
 	private static void assertAllocated(String name, Supplier<String> filter, long input) {
 		com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean)ManagementFactory.getThreadMXBean();
 		// first call loads classes
