@@ -160,7 +160,8 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 	public static void validateAnonymizeExpression(String expression) {
 		if(!validateExpression(expression)) {
 			throw new IllegalArgumentException("Illegal anonymize expression '" + expression + "'. Expected expression on the form /a/b/c or $.a.b.c with wildcards or //a or $..a without wildcards. "
-					+ "Bracket notation, backslashes, partial wildcards and whitespace around path segments are not supported");
+					+ "Bracket notation, backslashes, partial wildcards and whitespace around path segments are not supported. "
+					+ "Use either / or . as separator, not both; for field names which contain one of them, use //a.b or $..a/b");
 		}
 	}
 
@@ -181,6 +182,9 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 	 * <br>
 	 * Also reject backslashes: keys are compared with the JSON text as is, without unescaping it,
 	 * so a configured key with a backslash would match escape sequences instead of the keys it names.
+	 * <br>
+	 * Also reject paths with both separators, like /user.email or $.a/b: it is not clear whether the other one is part
+	 * of a field name, or separates two. For any depth there is only one field name, so there it is part of the name.
 	 *
 	 * @param expression expression to check
 	 * @return true if each segment is supported
@@ -188,6 +192,9 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 
 	private static boolean hasSupportedSegments(String expression) {
 		if(expression.indexOf('[') != -1 || expression.indexOf(']') != -1 || expression.indexOf('\\') != -1) {
+			return false;
+		}
+		if(!hasAnyPrefix(expression) && expression.indexOf(expression.startsWith("$") ? '/' : '.') != -1) {
 			return false;
 		}
 		for(String segment : expression.split("/|\\.")) {
@@ -216,7 +223,8 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 	public static void validatePruneExpression(String expression) {
 		if(!validateExpression(expression)) {
 			throw new IllegalArgumentException("Illegal prune expression '" + expression + "'. Expected expression on the form /a/b/c or $.a.b.c with wildcards or //a or $..a without wildcards. "
-					+ "Bracket notation, backslashes, partial wildcards and whitespace around path segments are not supported");
+					+ "Bracket notation, backslashes, partial wildcards and whitespace around path segments are not supported. "
+					+ "Use either / or . as separator, not both; for field names which contain one of them, use //a.b or $..a/b");
 		}
 	}
 	
