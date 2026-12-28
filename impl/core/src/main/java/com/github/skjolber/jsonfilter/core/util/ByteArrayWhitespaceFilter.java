@@ -227,16 +227,16 @@ public class ByteArrayWhitespaceFilter {
 	 */
 
 	public static int skipWhitespaceFromEnd(byte[] chars, int offset, int limit) {
-		return Math.max(offset, skipWhitespaceFromEnd(chars, limit));
+		// skip backwards so that we can jump over whitespace without checking limit
+		while(limit > offset && chars[limit - 1] <= 0x20) {
+			limit--;
+		}
+
+		return limit;
 	}
 
 	public static int skipWhitespaceFromEnd(byte[] chars, int limit) {
-		// skip backwards so that we can jump over whitespace without checking limit
-		while(limit != 0 && chars[limit - 1] <= 0x20) { // zero if there is only whitespace, or nothing
-			limit--;
-		}
-		
-		return limit;
+		return skipWhitespaceFromEnd(chars, 0, limit);
 	}
 
 	public int skipObjectMaxStringLength(byte[] chars, int offset, int maxStringLength, ResizableByteArrayOutputStream output, JsonFilterMetrics metrics) {

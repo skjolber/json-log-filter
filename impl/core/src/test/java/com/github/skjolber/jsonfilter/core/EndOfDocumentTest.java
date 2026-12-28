@@ -118,15 +118,21 @@ public class EndOfDocumentTest {
 	@Test
 	public void emptyDocumentIsAccepted() {
 		// whitespace is skipped from the end of the document, but not to before it
-		String array = "{ \n \"ZZ\"}";
+		for(String array : new String[] {"{ \n \"ZZ\"}", "  \n \"ZZ\"}", "   \n"}) {
+			assertEmptyDocumentIsAccepted(array, 1);
+			assertEmptyDocumentIsAccepted(array, 2);
+		}
+	}
+
+	private static void assertEmptyDocumentIsAccepted(String array, int offset) {
 		for(JsonFilter filter : filters()) {
 			for(int length = 0; length <= 2; length++) {
 				StringBuilder output = new StringBuilder();
-				assertWithMessage(filter.toString()).that(filter.process(array.toCharArray(), 2, length, output)).isTrue();
+				assertWithMessage(filter.toString()).that(filter.process(array.toCharArray(), offset, length, output)).isTrue();
 				assertWithMessage(filter.toString()).that(output.toString().trim()).isEmpty();
 
 				ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(128);
-				assertWithMessage(filter.toString()).that(filter.process(array.getBytes(StandardCharsets.UTF_8), 2, length, stream)).isTrue();
+				assertWithMessage(filter.toString()).that(filter.process(array.getBytes(StandardCharsets.UTF_8), offset, length, stream)).isTrue();
 				assertWithMessage(filter.toString()).that(new String(stream.toByteArray(), StandardCharsets.UTF_8).trim()).isEmpty();
 			}
 		}
