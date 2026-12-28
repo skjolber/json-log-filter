@@ -64,23 +64,14 @@ public class PrettyPrintingJsonFilter extends AbstractJsonFilter {
 		length += offset;
 		
 		int level = 0;
-		
-		boolean[] squareBrackets = new boolean[32];
 
 		try {
 			while(offset < length) {
 				switch(chars[offset]) {
 					case '{' :
 					case '[' :
-						squareBrackets[level] = chars[offset] == '[';
-						
 						level++;
-						if(level >= squareBrackets.length) {
-							boolean[] next = new boolean[squareBrackets.length * 2];
-							System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
-							squareBrackets = next;
-						}
-						
+
 						break;
 					case '}' :
 					case ']' :
@@ -145,23 +136,14 @@ public class PrettyPrintingJsonFilter extends AbstractJsonFilter {
 		length += offset;
 
 		int level = 0;
-		
-		boolean[] squareBrackets = new boolean[32];
 
 		try {
 			while(offset < length) {
 				switch(chars[offset]) {
 					case '{' :
 					case '[' :
-						squareBrackets[level] = chars[offset] == '[';
-						
 						level++;
-						if(level >= squareBrackets.length) {
-							boolean[] next = new boolean[squareBrackets.length * 2];
-							System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
-							squareBrackets = next;
-						}
-						
+
 						break;
 					case '}' :
 					case ']' :

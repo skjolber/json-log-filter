@@ -14,7 +14,7 @@ import com.github.skjolber.jsonfilter.core.ws.PathMaxStringLengthMaxSizeRemoveWh
 import com.github.skjolber.jsonfilter.core.pp.Indent;
 import com.github.skjolber.jsonfilter.core.pp.PrettyPrintingJsonFilter;
 
-/** The bracket stacks start at 32 levels, and double */
+/** The bracket stacks of the max size filters start at 32 levels, and double. Pretty-printing only keeps the level. */
 public class BracketStackGrowthTest {
 
 	private static final int[] DEPTHS = {31, 32, 33, 63, 64, 65, 127, 128, 129, 1000};
