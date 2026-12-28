@@ -8,11 +8,17 @@ import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 /**
  * Append whitespace to character outputs in levels.<br><br>
  * 
- * Keeps a set of prepared indent strings for improved performance.
+ * Keeps a set of prepared indent strings for improved performance.<br><br>
+ *
+ * Levels beyond {@link #MAX_LEVELS} have the same indent, as the size of the output is otherwise quadratic for documents
+ * with many levels. More levels can be used by preparing them.
  *
  */
 
 public class Indent {
+
+	/** Max levels to indent, unless more are prepared. */
+	public static final int MAX_LEVELS = 64;
 	
 	public static Builder newBuilder() {
 		return new Builder();
@@ -155,6 +161,8 @@ public class Indent {
 			stream.write(byteIndentations[level], 0, byteIndentations[level].length);
 		} else {
 			// do not ensure capacity here, leave that up to the caller
+			level = Math.min(level, Math.max(MAX_LEVELS, preparedLevels));
+
 			// append a longer intent than we have prepared
 			byte[] bs = byteIndentations[level % preparedLevels];
 			
@@ -171,6 +179,8 @@ public class Indent {
 			buffer.append(charIndentations[level]);
 		} else {
 			// do not ensure capacity here, leave that up to the caller
+			level = Math.min(level, Math.max(MAX_LEVELS, preparedLevels));
+
 			// append a longer intent than we have prepared
 			buffer.append(charIndentations[level % preparedLevels]);
 
