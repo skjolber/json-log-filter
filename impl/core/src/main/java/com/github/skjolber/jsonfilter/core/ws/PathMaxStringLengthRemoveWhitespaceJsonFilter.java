@@ -77,7 +77,7 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 		int pathMatches = this.maxPathMatches;
 		
 		try {
-			int limit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int limit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			
 			int flushOffset = offset;
 
@@ -281,7 +281,7 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 		int pathMatches = this.maxPathMatches;
 
 		try {
-			int limit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int limit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 
 			int flushOffset = offset;
 

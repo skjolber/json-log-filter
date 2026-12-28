@@ -217,6 +217,19 @@ public class ByteArrayWhitespaceFilter {
 		}
 	}
 
+	/**
+	 * Find the end of the document, without whitespace.
+	 *
+	 * @param chars input
+	 * @param offset start of the document
+	 * @param limit end of the document
+	 * @return index after the last character which is not whitespace, or offset if there is none
+	 */
+
+	public static int skipWhitespaceFromEnd(byte[] chars, int offset, int limit) {
+		return Math.max(offset, skipWhitespaceFromEnd(chars, limit));
+	}
+
 	public static int skipWhitespaceFromEnd(byte[] chars, int limit) {
 		// skip backwards so that we can jump over whitespace without checking limit
 		do {

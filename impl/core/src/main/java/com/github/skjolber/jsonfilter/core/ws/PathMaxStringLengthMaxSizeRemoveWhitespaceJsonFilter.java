@@ -73,7 +73,7 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 
 		int maxSizeLimit = offset + maxSize;
 		try {
-			int maxReadLimit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int maxReadLimit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			// not limited to the read limit: prune and anonymize messages can be longer than the values they replace
 
 			CharArrayWhitespaceSizeFilter filter = new CharArrayWhitespaceSizeFilter(pruneJsonValue, anonymizeJsonValue, truncateStringValue);
@@ -515,7 +515,7 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 		int maxSizeLimit = offset + maxSize;
 		
 		try {
-			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			// not limited to the read limit: prune and anonymize messages can be longer than the values they replace
 
 			ByteArrayWhitespaceSizeFilter filter = new ByteArrayWhitespaceSizeFilter(pruneJsonValueAsBytes, anonymizeJsonValueAsBytes, truncateStringValueAsBytes);

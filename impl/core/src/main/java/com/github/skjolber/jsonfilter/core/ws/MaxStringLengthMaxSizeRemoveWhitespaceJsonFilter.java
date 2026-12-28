@@ -63,7 +63,7 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 		int writtenMark = buffer.length();
 
 		try {
-			int maxReadLimit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int maxReadLimit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			if(maxSizeLimit >= maxReadLimit) {
 				// The entire document fits within maxSize — delegate immediately to the
 				// string-length-only filter, skipping all size-tracking overhead.
@@ -327,7 +327,7 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 		int writtenMark = output.size();
 
 		try {
-			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			if(maxSizeLimit >= maxReadLimit) {
 				// The entire document fits within maxSize — delegate immediately to the
 				// string-length-only filter, skipping all size-tracking overhead.
