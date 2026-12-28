@@ -41,6 +41,9 @@ import com.github.skjolber.jsonfilter.base.AbstractJsonFilter;
  */
 public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
+	/** How far beyond the max size to copy, for a string or whitespace which continues there. */
+	private static final int READ_AHEAD = 4096;
+
 	private final MaxSizeJsonFilter forwardFilter;
 	private final MaxSizeFromEndJsonFilter backwardFilter;
 
@@ -60,6 +63,12 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 			// the document fits, so the output is the input
 			return jsonString;
 		}
+		if(isStartSufficient(jsonString)) {
+			StringBuilder output = new StringBuilder(maxSize);
+			if(processStart(jsonString, output, null)) {
+				return output.toString();
+			}
+		}
 		return super.process(jsonString);
 	}
 
@@ -73,7 +82,64 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 			}
 			return jsonString;
 		}
+		if(isStartSufficient(jsonString)) {
+			StringBuilder output = new StringBuilder(maxSize);
+			if(processStart(jsonString, output, metrics)) {
+				return output.toString();
+			}
+		}
 		return super.process(jsonString, metrics);
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output) {
+		if(isStartSufficient(jsonString) && processStart(jsonString, output, null)) {
+			return true;
+		}
+		return super.process(jsonString, output);
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
+		if(isStartSufficient(jsonString) && processStart(jsonString, output, metrics)) {
+			return true;
+		}
+		return super.process(jsonString, output, metrics);
+	}
+
+	/**
+	 * Whether to try with only the start of the document: the forward scan stops around the max size, so for a large
+	 * document, there is no need to copy all the characters out of the string.
+	 *
+	 * @param jsonString document
+	 * @return true if the forward scan is used, and the start is less than the whole document
+	 */
+
+	private boolean isStartSufficient(String jsonString) {
+		int length = jsonString.length();
+		if(!mustConstrainMaxSize(length) || maxSize > length - maxSize || length - maxSize <= READ_AHEAD) {
+			return false;
+		}
+		// other documents can be written in full, or have leading whitespace
+		char c = jsonString.charAt(0);
+		return c == '{' || c == '[';
+	}
+
+	/**
+	 * Filter using only the start of the document. The forward filter gets the length of the whole document, so if it
+	 * needs more than the start, it reads beyond the array and fails, without leaving any output or metrics.
+	 *
+	 * @param jsonString document
+	 * @param output output
+	 * @param metrics metrics, or null
+	 * @return true if the start was sufficient, false if the whole document must be used
+	 */
+
+	private boolean processStart(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
+		char[] chars = new char[maxSize + READ_AHEAD];
+		jsonString.getChars(0, chars.length, chars, 0);
+
+		return forwardFilter.process(chars, 0, jsonString.length(), output, metrics);
 	}
 
 	@Override

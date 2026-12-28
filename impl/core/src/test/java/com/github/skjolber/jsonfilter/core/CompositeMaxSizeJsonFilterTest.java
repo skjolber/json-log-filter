@@ -254,4 +254,91 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		assertFalse(filter.process(new char[]{}, 0, string.length(), new StringBuilder()));
 		assertFalse(filter.process(new byte[]{}, 0, string.length(), new ResizableByteArrayOutputStream(128)));
 	}
+
+	// -----------------------------------------------------------------------
+	// String input, where only the start is copied for large documents
+	// -----------------------------------------------------------------------
+
+	private static void assertStringSameAsCharacters(String json, int maxSize) {
+		CompositeMaxSizeJsonFilter filter = new CompositeMaxSizeJsonFilter(maxSize);
+
+		DefaultJsonFilterMetrics expectedMetrics = new DefaultJsonFilterMetrics();
+		StringBuilder expectedOutput = new StringBuilder("x");
+		boolean success = filter.process(json.toCharArray(), 0, json.length(), expectedOutput, expectedMetrics);
+		String expected = success ? expectedOutput.substring(1) : null;
+
+		assertEquals(expected, filter.process(json));
+
+		DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
+		assertEquals(expected, filter.process(json, metrics));
+		assertSameMetrics(expectedMetrics, metrics);
+
+		StringBuilder output = new StringBuilder("x");
+		assertEquals(success, filter.process(json, output));
+		assertEquals(expectedOutput.toString(), output.toString());
+
+		output = new StringBuilder("x");
+		metrics = new DefaultJsonFilterMetrics();
+		assertEquals(success, filter.process(json, output, metrics));
+		assertEquals(expectedOutput.toString(), output.toString());
+		assertSameMetrics(expectedMetrics, metrics);
+	}
+
+	private static void assertSameMetrics(DefaultJsonFilterMetrics expected, DefaultJsonFilterMetrics metrics) {
+		assertEquals(expected.getInputSize(), metrics.getInputSize());
+		assertEquals(expected.getOutputSize(), metrics.getOutputSize());
+		assertEquals(expected.getMaxSize(), metrics.getMaxSize());
+	}
+
+	@Test
+	public void largeStringDocuments() {
+		String values = "1234567890,".repeat(2000);
+		String text = "a".repeat(20000);
+		String space = " ".repeat(20000);
+
+		String[] documents = {
+				"[" + values + "1]",
+				"{\"a\":[" + values + "{\"b\":" + "[1],\"c\":[2,3]}]}",
+				// strings and whitespace which continue beyond the copied start
+				"[1,\"" + text + "\",2]",
+				"{\"" + text + "\":1}",
+				"[1," + space + "2,3]",
+				"[1" + space + "]",
+				"[1" + space + ",2]",
+				"{\"a\":1}" + space,
+				"[" + "1".repeat(20000) + "]",
+				"[1,\"" + "\\\"".repeat(10000) + "\"]",
+				"[".repeat(10000) + "]".repeat(10000),
+				// leading whitespace, and not an object or array
+				space + "1",
+				space + "[1,2]",
+				" [" + values + "1]",
+				"\"" + text + "\"",
+				"1" + space,
+				space,
+				// invalid
+				"[1,\"" + text,
+				"{" + text,
+				"[1" + "]".repeat(20000)
+		};
+		for(String document : documents) {
+			for(int maxSize : new int[] {2, 3, 4, 5, 10, 100, 1000, 4096, 5000, 8000, 9999, 10000, 10001, 15900, 19000}) {
+				assertStringSameAsCharacters(document, maxSize);
+			}
+		}
+	}
+
+	@Test
+	public void valueAroundEndOfCopiedStart() {
+		// max size 10 copies 4106 characters
+		for(int length = 4085; length < 4115; length++) {
+			String text = "a".repeat(length);
+			String space = " ".repeat(length);
+			for(String rest : new String[] {"", ",2", " ,2", "  "}) {
+				assertStringSameAsCharacters("[1,\"" + text + "\"" + rest + "]" + space, 10);
+				assertStringSameAsCharacters("[1,2" + space + rest + "]" + space, 10);
+				assertStringSameAsCharacters("[1,2" + space + rest + "]" + space, 5);
+			}
+		}
+	}
 }
