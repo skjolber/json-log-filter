@@ -142,7 +142,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 						
 						bracketLevel++;
 						if(bracketLevel >= squareBrackets.length) {
-							boolean[] next = new boolean[squareBrackets.length + 32];
+							boolean[] next = new boolean[squareBrackets.length * 2];
 							System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
 							squareBrackets = next;
 						}
@@ -341,7 +341,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 					
 					bracketLevel++;
 					if(bracketLevel >= squareBrackets.length) {
-						boolean[] next = new boolean[squareBrackets.length + 32];
+						boolean[] next = new boolean[squareBrackets.length * 2];
 						System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
 						squareBrackets = next;
 					}

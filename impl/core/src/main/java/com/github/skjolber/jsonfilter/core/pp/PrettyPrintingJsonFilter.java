@@ -76,7 +76,7 @@ public class PrettyPrintingJsonFilter extends AbstractJsonFilter {
 						
 						level++;
 						if(level >= squareBrackets.length) {
-							boolean[] next = new boolean[squareBrackets.length + 32];
+							boolean[] next = new boolean[squareBrackets.length * 2];
 							System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
 							squareBrackets = next;
 						}
@@ -157,7 +157,7 @@ public class PrettyPrintingJsonFilter extends AbstractJsonFilter {
 						
 						level++;
 						if(level >= squareBrackets.length) {
-							boolean[] next = new boolean[squareBrackets.length + 32];
+							boolean[] next = new boolean[squareBrackets.length * 2];
 							System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
 							squareBrackets = next;
 						}
