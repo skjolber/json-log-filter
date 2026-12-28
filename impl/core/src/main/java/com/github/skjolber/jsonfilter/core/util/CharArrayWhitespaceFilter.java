@@ -208,11 +208,11 @@ public class CharArrayWhitespaceFilter {
 
 	public static int skipWhitespaceFromEnd(char[] chars, int limit) {
 		// skip backwards so that we can jump over whitespace without checking limit
-		do {
+		while(limit != 0 && chars[limit - 1] <= 0x20) { // zero if there is only whitespace, or nothing
 			limit--;
-		} while(chars[limit] <= 0x20);
+		}
 		
-		return limit + 1;
+		return limit;
 	}
 	
 	public int skipObjectMaxStringLength(final char[] chars, int offset, int maxStringLength, final StringBuilder buffer, JsonFilterMetrics metrics) {

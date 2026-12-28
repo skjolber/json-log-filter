@@ -965,7 +965,7 @@ function jsonPathAtOffset(text, offset) {
 				var key = path.length ? path[path.length - 1] : '';
 				return {
 					path: supported ? '$.' + path.join('.') : null,
-					key: isSupportedPathKey(key) && key.indexOf('|') === -1 ? key : null,
+					key: isSupportedPathKey(key) ? key : null,
 					reason: path.length ? 'This field name cannot be represented by an exact filter path.' :
 						'Root values do not have a field path.'
 				};
@@ -1007,7 +1007,7 @@ function jsonTokenAtPoint(editor, x, y) {
 }
 
 function isSupportedPathKey(key) {
-	return key.length > 0 && key === key.trim() && !/[.\/\[\]*\\,\u0000-\u001f]/.test(key);
+	return key.length > 0 && key === key.trim() && !/[.\/\[\]*\\,|\u0000-\u001f]/.test(key);
 }
 
 function addFilterRule(field, rule) {

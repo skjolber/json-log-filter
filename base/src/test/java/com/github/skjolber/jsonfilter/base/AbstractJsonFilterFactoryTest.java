@@ -199,4 +199,32 @@ public class AbstractJsonFilterFactoryTest {
 		assertFalse(factory.isSingleAnonymizeFilter());
 
 	}
+
+	@Test
+	public void setPathsAsSet() {
+		factory.setProperty(JsonFilterFactoryProperty.ANONYMIZE.getPropertyName(), Collections.singleton("/a"));
+		assertThat(factory.getAnonymize()).containsExactly("/a");
+
+		factory.setProperty(JsonFilterFactoryProperty.PRUNE.getPropertyName(), Collections.singleton("/b"));
+		assertThat(factory.getPrune()).containsExactly("/b");
+	}
+
+	@Test
+	public void setPathsKeepsPreviousPaths() {
+		factory.setAnonymize("/a");
+		factory.setAnonymize("/b");
+		assertThat(factory.getAnonymize()).containsExactly("/a", "/b").inOrder();
+
+		factory.setPrune("/c");
+		factory.setPrune(Arrays.asList("/d"));
+		assertThat(factory.getPrune()).containsExactly("/c", "/d").inOrder();
+	}
+
+	@Test
+	public void removeWhitespaceMessage() {
+		IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class, () -> {
+			factory.setProperty(JsonFilterFactoryProperty.REMOVE_WHITESPACE.getPropertyName(), 1);
+		});
+		assertThat(e.getMessage()).isEqualTo("Cannot set remove whitespace, unexpected value type");
+	}
 }
