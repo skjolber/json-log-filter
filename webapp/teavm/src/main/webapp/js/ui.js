@@ -293,7 +293,38 @@ function highlightJSON(text) {
 	return html + escapeHtml(text.slice(end));
 }
 
+/* The overlays are hidden while highlighting is off, but the right-click menu
+ * needs the tokens. So only render them then, or when highlighting is enabled. */
+var staleHighlight = { input: false, output: false };
+
+function deferHighlight(editor) {
+	if (document.getElementById('syntaxHighlight').checked) return false;
+	document.getElementById(editor + 'Highlight').textContent = '';
+	staleHighlight[editor] = true;
+	return true;
+}
+
 function updateInputHighlight() {
+	if (!deferHighlight('input')) renderInputHighlight();
+}
+
+function updateOutputHighlight(text, isError) {
+	document.getElementById('outputHighlight').classList.toggle('error', isError);
+	if (!deferHighlight('output')) renderOutputHighlight(text, isError);
+}
+
+function renderStaleHighlight(editor) {
+	if (!staleHighlight[editor]) return;
+	if (editor === 'input') {
+		renderInputHighlight();
+	} else {
+		var ta = document.getElementById('outputJson');
+		renderOutputHighlight(ta.value, ta.classList.contains('error'));
+	}
+}
+
+function renderInputHighlight() {
+	staleHighlight.input = false;
 	var ta  = document.getElementById('inputJson');
 	var pre = document.getElementById('inputHighlight');
 	var st  = ta.scrollTop, sl = ta.scrollLeft;
@@ -302,11 +333,11 @@ function updateInputHighlight() {
 	pre.scrollLeft = sl;
 }
 
-function updateOutputHighlight(text, isError) {
+function renderOutputHighlight(text, isError) {
+	staleHighlight.output = false;
 	var ta  = document.getElementById('outputJson');
 	var pre = document.getElementById('outputHighlight');
 	var st  = ta.scrollTop, sl = ta.scrollLeft;
-	pre.classList.toggle('error', isError);
 	if (isError || !text) {
 		pre.textContent = text || '';
 	} else {
@@ -985,6 +1016,7 @@ function jsonTokenAtPoint(editor, x, y) {
 	var bounds = ta.getBoundingClientRect();
 	if (ta.classList.contains('error') || x < bounds.left || x >= bounds.left + ta.clientWidth ||
 		y < bounds.top || y >= bounds.top + ta.clientHeight) return null;
+	renderStaleHighlight(editor);
 	var display = pre.style.display;
 	try {
 		pre.style.display = 'block';
