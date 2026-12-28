@@ -42,7 +42,7 @@ public class RemoveWhitespaceNewlineStringJsonFilter extends AbstractJsonFilter 
 		int bufferLength = buffer.length();
 		
 		try {
-			int limit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int limit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			
 			int flushOffset = offset;
 			
@@ -118,7 +118,7 @@ public class RemoveWhitespaceNewlineStringJsonFilter extends AbstractJsonFilter 
 		int bufferLength = output.size();
 		
 		try {
-			int limit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int limit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			
 			int flushOffset = offset;
 			

@@ -17,6 +17,7 @@
 package com.github.skjolber.jsonfilter.base;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import com.github.skjolber.jsonfilter.JsonFilterFactory;
@@ -111,7 +112,7 @@ public abstract class AbstractJsonFilterFactory implements JsonFilterFactory {
 	}
 
 	/**
-	 * Set prune expressions
+	 * Add prune expressions. Expressions which are already set are kept.
 	 * 
 	 * @param filters array of prune expressions
 	 */
@@ -127,7 +128,7 @@ public abstract class AbstractJsonFilterFactory implements JsonFilterFactory {
 	}
 	
 	/**
-	 * Set prune expressions
+	 * Add prune expressions. Expressions which are already set are kept.
 	 * 
 	 * @param filters list of prune expressions
 	 */
@@ -157,7 +158,7 @@ public abstract class AbstractJsonFilterFactory implements JsonFilterFactory {
 	}
 	
 	/**
-	 * Set anonymize filters
+	 * Add anonymize filters. Filters which are already set are kept.
 	 * 
 	 * @param filters array of anonymize filters
 	 */
@@ -174,7 +175,7 @@ public abstract class AbstractJsonFilterFactory implements JsonFilterFactory {
 	
 	/**
 	 * 
-	 * Set anonymize filters
+	 * Add anonymize filters. Filters which are already set are kept.
 	 * 
 	 * @param filters list of anonymize filters
 	 */
@@ -230,8 +231,8 @@ public abstract class AbstractJsonFilterFactory implements JsonFilterFactory {
 				setPrune((String[]) value);
 			} else if(value instanceof String) {
 				setPrune((String) value);
-			} else if(value instanceof List) {
-				setPrune((List<String>) value);
+			} else if(value instanceof Collection) {
+				setPrune(new ArrayList<>((Collection<String>) value));
 			} else {
 				throw new IllegalArgumentException("Cannot set prunes, unexpected value type");
 			}
@@ -242,8 +243,8 @@ public abstract class AbstractJsonFilterFactory implements JsonFilterFactory {
 				setAnonymize((String[]) value);
 			} else if(value instanceof String) {
 				setAnonymize((String) value);
-			} else if(value instanceof List) {
-				setAnonymize((List<String>) value);
+			} else if(value instanceof Collection) {
+				setAnonymize(new ArrayList<>((Collection<String>) value));
 			} else {
 				throw new IllegalArgumentException("Cannot set anonymize, unexpected value type");
 			}
@@ -289,7 +290,7 @@ public abstract class AbstractJsonFilterFactory implements JsonFilterFactory {
 			} else if(value instanceof Boolean) {
 				setRemoveWhitespace((Boolean)value);
 			} else {
-				throw new IllegalArgumentException("Cannot set truncate message, unexpected value type");
+				throw new IllegalArgumentException("Cannot set remove whitespace, unexpected value type");
 			}
 			break;
 		}
