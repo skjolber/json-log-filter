@@ -194,22 +194,6 @@ public class CharArrayWhitespaceFilter {
 	}
 	
 	/**
-	 * Check that filtering stopped within the document. The scans for strings and brackets have no limit, so if the
-	 * document is not complete, and the array continues after it, they continue there too. That content must not be
-	 * written.
-	 *
-	 * @param offset where filtering stopped
-	 * @param limit end of the document
-	 * @throws IllegalArgumentException if beyond the end of the document
-	 */
-
-	public static void checkWithinDocument(int offset, int limit) {
-		if(offset > limit) {
-			throw new IllegalArgumentException("Unexpected end of document");
-		}
-	}
-
-	/**
 	 * Find the end of the document, without whitespace.
 	 *
 	 * @param chars input
@@ -398,6 +382,22 @@ public class CharArrayWhitespaceFilter {
 			buffer.append(chars, flushOffset, endQuoteIndex - flushOffset + 1);
 			
 			return 0;
+		}
+	}
+
+	/**
+	 * Check that filtering stopped within the document. The scans for strings and brackets have no limit, so if the
+	 * document is not complete, and the array continues after it, they continue there too. That content must not be
+	 * written.
+	 *
+	 * @param offset where filtering stopped
+	 * @param limit end of the document
+	 * @throws IllegalArgumentException if beyond the end of the document
+	 */
+
+	public static void checkWithinDocument(int offset, int limit) {
+		if(offset > limit) {
+			throw new IllegalArgumentException("Unexpected end of document");
 		}
 	}
 
