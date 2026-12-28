@@ -163,6 +163,7 @@ public class CharArrayWhitespaceFilter {
 			}
 			offset++;
 		}
+		checkWithinDocument(offset, limit);
 		output.append(chars, start, offset - start);
 		
 		return offset;
@@ -188,9 +189,26 @@ public class CharArrayWhitespaceFilter {
 				offset++;
 			}
 		}
+		checkWithinDocument(offset, limit);
 		return limit;
 	}
 	
+	/**
+	 * Check that filtering stopped within the document. The scans for strings and brackets have no limit, so if the
+	 * document is not complete, and the array continues after it, they continue there too. That content must not be
+	 * written.
+	 *
+	 * @param offset where filtering stopped
+	 * @param limit end of the document
+	 * @throws IllegalArgumentException if beyond the end of the document
+	 */
+
+	public static void checkWithinDocument(int offset, int limit) {
+		if(offset > limit) {
+			throw new IllegalArgumentException("Unexpected end of document");
+		}
+	}
+
 	public static int skipWhitespaceFromEnd(char[] chars, int limit) {
 		// skip backwards so that we can jump over whitespace without checking limit
 		do {

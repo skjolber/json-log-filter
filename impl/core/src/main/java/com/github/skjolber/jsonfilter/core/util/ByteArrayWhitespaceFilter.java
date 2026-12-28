@@ -80,6 +80,7 @@ public class ByteArrayWhitespaceFilter {
 			}
 			offset++;
 		}
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, limit);
 		System.arraycopy(chars, flushOffset, buffer, written, offset - flushOffset);
 		output.setSize(written + offset - flushOffset);
 	}
@@ -104,6 +105,7 @@ public class ByteArrayWhitespaceFilter {
 				offset++;
 			}
 		}
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, limit);
 		return limit;
 	}
 	

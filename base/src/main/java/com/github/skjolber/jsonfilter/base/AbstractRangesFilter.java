@@ -89,6 +89,19 @@ public abstract class AbstractRangesFilter {
 		return filter;
 	}
 	
+	/**
+	 * Check whether the ranges go beyond the document. The scans for strings and brackets have no limit, so if the
+	 * document is not complete, and the array continues after it, they continue there too. That content must not be
+	 * written. The ranges are in order, so only the last one is checked.
+	 *
+	 * @param limit end of the document
+	 * @return true if beyond the end of the document
+	 */
+
+	public boolean isBeyond(int limit) {
+		return filterIndex > 0 && (filter[filterIndex - 3] > limit || filter[filterIndex - 2] > limit);
+	}
+
 	public int getMaxOutputLength() {
 		return maxLength - removedLength;
 	}

@@ -267,6 +267,8 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 			offset++;
 		}
 
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, maxReadLimit);
+
 		int kept = mark;
 		if(bracketLevel > 0) {
 			markLimit:
@@ -523,6 +525,8 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 			offset++;
 		}
 		
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, maxReadLimit);
+
 		int kept = mark;
 		if(bracketLevel > 0) {
 			markLimit:

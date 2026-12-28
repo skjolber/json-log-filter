@@ -448,6 +448,8 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 			offset++;
 		}
 		
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, maxReadLimit);
+
 		int kept = mark;
 		if(bracketLevel > 0) {
 			markLimit:
@@ -882,6 +884,8 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 			offset++;
 		}
 		
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, maxReadLimit);
+
 		int kept = mark;
 		if(bracketLevel > 0) {
 			markLimit:

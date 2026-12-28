@@ -777,6 +777,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 			char[] pruneMessage, char[] anonymizeMessage, char[] truncateMessage) {
 		CharArrayRangesFilter filter = addNonStructural(chars, offset, length, maxStringLength, removeWhitespace, new CharArrayRangesFilter(-1, length, pruneMessage, anonymizeMessage,
 				truncateMessage));
+		if(filter.isBeyond(offset + length)) {
+			throw new IllegalArgumentException("Unexpected end of document");
+		}
 		buffer.ensureCapacity(buffer.length() + filter.getMaxOutputLength());
 		filter.filter(chars, offset, length, buffer, metrics);
 	}
