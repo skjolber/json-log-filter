@@ -65,7 +65,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 		}
 		if(isStartSufficient(jsonString)) {
 			StringBuilder output = new StringBuilder(maxSize);
-			if(processStart(jsonString, output, null)) {
+			if(scanStart(jsonString, output)) {
 				return output.toString();
 			}
 		}
@@ -84,8 +84,8 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 		}
 		if(isStartSufficient(jsonString)) {
 			StringBuilder output = new StringBuilder(maxSize);
-			if(processStart(jsonString, output, metrics)) {
-				return output.toString();
+			if(scanStart(jsonString, output)) {
+				return onStart(jsonString, output, 0, metrics) ? output.toString() : null;
 			}
 		}
 		return super.process(jsonString, metrics);
@@ -93,7 +93,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public boolean process(String jsonString, StringBuilder output) {
-		if(isStartSufficient(jsonString) && processStart(jsonString, output, null)) {
+		if(isStartSufficient(jsonString) && scanStart(jsonString, output)) {
 			return true;
 		}
 		return super.process(jsonString, output);
@@ -101,8 +101,9 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
-		if(isStartSufficient(jsonString) && processStart(jsonString, output, metrics)) {
-			return true;
+		int outputLength = output.length();
+		if(isStartSufficient(jsonString) && scanStart(jsonString, output)) {
+			return onStart(jsonString, output, outputLength, metrics);
 		}
 		return super.process(jsonString, output, metrics);
 	}
@@ -130,20 +131,57 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	/**
-	 * Filter using only the start of the document. The forward filter gets the length of the whole document, so if it
-	 * needs more than the start, it reads beyond the array and fails, without leaving any output or metrics.
+	 * Filter using only the start of the document. The scan gets the length of the whole document, so if it needs more
+	 * than the start, it reads beyond the array and fails, without leaving any output.
 	 *
 	 * @param jsonString document
 	 * @param output output
-	 * @param metrics metrics, or null
 	 * @return true if the start was sufficient, false if the whole document must be used
 	 */
 
-	private boolean processStart(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
+	private boolean scanStart(String jsonString, StringBuilder output) {
 		char[] chars = new char[maxSize + READ_AHEAD];
 		jsonString.getChars(0, chars.length, chars, 0);
 
-		return forwardFilter.process(chars, 0, jsonString.length(), output, metrics);
+		int outputLength = output.length();
+		try {
+			MaxSizeJsonFilter.processMaxSize(chars, 0, jsonString.length(), maxSize, output);
+			return true;
+		} catch(Exception e) {
+			output.setLength(outputLength);
+			return false;
+		}
+	}
+
+	/**
+	 * Report metrics, once the scan has succeeded. If this fails, so does the filter, as for the other methods: the
+	 * document must not be filtered again, as that would report it twice.
+	 *
+	 * @param jsonString document
+	 * @param output output
+	 * @param outputLength length of the output before the document was filtered
+	 * @param metrics metrics, or null
+	 * @return true if successful
+	 */
+
+	private boolean onStart(String jsonString, StringBuilder output, int outputLength, JsonFilterMetrics metrics) {
+		if(metrics == null) {
+			return true;
+		}
+		try {
+			int length = jsonString.length();
+			int written = output.length() - outputLength;
+
+			metrics.onInput(length);
+			if(written < length) {
+				metrics.onMaxSize(length - written);
+			}
+			metrics.onOutput(written);
+			return true;
+		} catch(Exception e) {
+			output.setLength(outputLength);
+			return false;
+		}
 	}
 
 	@Override

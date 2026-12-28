@@ -373,4 +373,63 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 			assertEquals(4, count[0]);
 		}
 	}
+
+	@Test
+	public void failingMetricsAreNotCalledAgain() {
+		int[] count = new int[1];
+		for(String failing : new String[] {"input", "maxSize", "output"}) {
+			for(int maxSize : new int[] {16, 131072}) {
+				String json = "[" + "1,".repeat(131070) + "11]";
+				CompositeMaxSizeJsonFilter filter = new CompositeMaxSizeJsonFilter(maxSize);
+
+				count[0] = 0;
+				assertNull(filter.process(json, new FailingOnceMetrics(failing, count)));
+				assertEquals(1, count[0]);
+
+				count[0] = 0;
+				StringBuilder output = new StringBuilder("x");
+				assertFalse(filter.process(json, output, new FailingOnceMetrics(failing, count)));
+				assertEquals("x", output.toString());
+				assertEquals(1, count[0]);
+			}
+		}
+	}
+
+	private static class FailingOnceMetrics extends DefaultJsonFilterMetrics {
+
+		private final String failing;
+		private final int[] inputs;
+		private boolean failed;
+
+		private FailingOnceMetrics(String failing, int[] inputs) {
+			this.failing = failing;
+			this.inputs = inputs;
+		}
+
+		private void fail(String name) {
+			if(!failed && failing.equals(name)) {
+				failed = true;
+				throw new IllegalStateException();
+			}
+		}
+
+		@Override
+		public void onInput(int size) {
+			inputs[0]++;
+			super.onInput(size);
+			fail("input");
+		}
+
+		@Override
+		public void onMaxSize(int size) {
+			super.onMaxSize(size);
+			fail("maxSize");
+		}
+
+		@Override
+		public void onOutput(int size) {
+			super.onOutput(size);
+			fail("output");
+		}
+	}
 }
