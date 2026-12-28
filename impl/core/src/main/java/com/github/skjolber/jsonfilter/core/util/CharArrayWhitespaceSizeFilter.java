@@ -307,7 +307,7 @@ public class CharArrayWhitespaceSizeFilter extends CharArrayWhitespaceFilter {
 				}
 				
 				if(chars[nextOffset] == ':') {
-					if(nextOffset >= maxSizeLimit ) {
+					if(endQuoteIndex + 1 >= maxSizeLimit) { // whitespace before the colon is not written
 						offset = nextOffset;
 						break loop;
 					}
