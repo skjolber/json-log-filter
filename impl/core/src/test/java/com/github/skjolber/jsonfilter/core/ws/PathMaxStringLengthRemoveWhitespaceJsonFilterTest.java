@@ -148,4 +148,33 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilterTest extends DefaultJs
 			.hasAnonymized("/top").hasAnonymizeMetrics().hasMaxStringLengthMetrics();
 	}
 
+	@Test
+	public void compactAndPrettyPrintedDocumentsGiveSameOutput() {
+		String compact = "{\"a\":{\"b\":{\"c\":\"abcdefghijklmnopqrstuvwxyz\",\"d\":[1,\"x\",{}]},\"s\":\"secret\"},\"e\":[{\"f\":\"g\"},\"h\"],\"s\":\"i\"}";
+		String expected = "{\"a\":{\"b\":{\"c\":\"abcde... + 21\",\"d\":[1,\"x\",{}]},\"s\":\"*\"},\"e\":[{\"f\":\"g\"},\"h\"],\"s\":\"i\"}";
+		String spaced = compact.replace(",", " ,\n ").replace(":", " :\t").replace("}", "\r\n}").replace("{", "{ ");
+
+		PathMaxStringLengthRemoveWhitespaceJsonFilter filter = new PathMaxStringLengthRemoveWhitespaceJsonFilter(5, -1, new String[] {"/a/s"}, null);
+		for(String input : new String[] {compact, spaced}) {
+			assertEquals(expected, filter.process(input));
+			assertEquals(expected, new String(filter.process(input.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+		}
+	}
+
+	@Test
+	public void skippedObjectNotClosedWithinDocument() {
+		String input = "{\"a\":{\"b\":{\"c\":1}}}";
+		int length = input.indexOf('}');
+
+		PathMaxStringLengthRemoveWhitespaceJsonFilter filter = new PathMaxStringLengthRemoveWhitespaceJsonFilter(5, -1, new String[] {"/x"}, null);
+
+		StringBuilder output = new StringBuilder("y");
+		assertFalse(filter.process(input.toCharArray(), 0, length, output));
+		assertEquals("y", output.toString());
+
+		ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(16);
+		stream.write('y');
+		assertFalse(filter.process(input.getBytes(StandardCharsets.UTF_8), 0, length, stream));
+		assertEquals(1, stream.size());
+	}
 }

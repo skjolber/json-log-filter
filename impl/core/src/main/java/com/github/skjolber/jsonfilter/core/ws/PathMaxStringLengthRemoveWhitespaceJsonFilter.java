@@ -98,10 +98,15 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 				
 				switch(c) {
 				case '{' :
-					if(anyPathFilters == null && level > pathItem.getLevel()) {
+					if(anyPathFilters == null && level + 1 > pathItem.getLevel()) {
 						filter.setFlushOffset(flushOffset);
 						
 						offset = filter.skipObjectMaxStringLength(chars, offset + 1, maxStringLength, buffer, metrics);
+						if(offset > limit) {
+							// the object is not closed within the document
+							buffer.setLength(bufferLength);
+							return false;
+						}
 						
 						flushOffset = filter.getFlushOffset();
 
@@ -132,17 +137,16 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 						// was a value
 						if(endQuoteIndex - offset - 1 > maxStringLength) {
 							CharArrayWhitespaceFilter.addMaxLength(chars, offset, buffer, flushOffset, endQuoteIndex, filter.getTruncateMessage(), maxStringLength, metrics);
-						} else {
+							flushOffset = nextOffset;
+						} else if(nextOffset != endQuoteIndex + 1) {
 							buffer.append(chars, flushOffset, endQuoteIndex - flushOffset + 1);
+							flushOffset = nextOffset;
 						}
 						
 						offset = nextOffset;
-						flushOffset = nextOffset;
 						
 						continue;
 					}
-
-					buffer.append(chars, flushOffset, endQuoteIndex - flushOffset + 1);
 
 					FilterType filterType = null;
 					
@@ -161,7 +165,7 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 					}
 					
 					if(filterType != null) {
-
+						buffer.append(chars, flushOffset, endQuoteIndex - flushOffset + 1);
 						buffer.append(':');
 						
 						// skip whitespace
@@ -232,7 +236,10 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 							}							
 						}
 					} else {
-						flushOffset = nextOffset;
+						if(nextOffset != endQuoteIndex + 1) {
+							buffer.append(chars, flushOffset, endQuoteIndex - flushOffset + 1);
+							flushOffset = nextOffset;
+						}
 						offset = nextOffset;
 					}
 
@@ -297,10 +304,15 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 				
 				switch(c) {
 				case '{' :
-					if(anyPathFilters == null && level > pathItem.getLevel()) {
+					if(anyPathFilters == null && level + 1 > pathItem.getLevel()) {
 						filter.setFlushOffset(flushOffset);
 						
 						offset = filter.skipObjectMaxStringLength(chars, offset + 1, maxStringLength, output, metrics);
+						if(offset > limit) {
+							// the object is not closed within the document
+							output.setSize(bufferLength);
+							return false;
+						}
 						
 						flushOffset = filter.getFlushOffset();
 						
@@ -331,18 +343,17 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 						// was a value
 						if(endQuoteIndex - offset - 1 > maxStringLength) {
 							ByteArrayWhitespaceFilter.addMaxLength(chars, offset, output, flushOffset, endQuoteIndex, filter.getTruncateMessage(), maxStringLength, filter.getDigit(), metrics);
-						} else {
+							flushOffset = nextOffset;
+						} else if(nextOffset != endQuoteIndex + 1) {
 							output.write(chars, flushOffset, endQuoteIndex - flushOffset + 1);
+							flushOffset = nextOffset;
 						}
 						
 						offset = nextOffset;
-						flushOffset = nextOffset;
 						
 						continue;
 					}
 
-					output.write(chars, flushOffset, endQuoteIndex - flushOffset + 1);
-					
 					FilterType filterType = null;
 					
 					// match again any higher filter
@@ -361,6 +372,7 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 					
 					// was a field name
 					if(filterType != null) {
+						output.write(chars, flushOffset, endQuoteIndex - flushOffset + 1);
 						output.write(':');
 						
 						// skip whitespace
@@ -432,7 +444,10 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 							}
 						}
 					} else {
-						flushOffset = nextOffset;
+						if(nextOffset != endQuoteIndex + 1) {
+							output.write(chars, flushOffset, endQuoteIndex - flushOffset + 1);
+							flushOffset = nextOffset;
+						}
 						offset = nextOffset;
 					}
 
