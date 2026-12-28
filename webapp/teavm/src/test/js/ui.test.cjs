@@ -45,7 +45,7 @@ test('any-depth actions use only the field name, including inside arrays', () =>
 	const target = jsonPathAtOffset(unsupportedParent, unsupportedParent.indexOf('42'));
 	assert.equal(target.path, null);
 	assert.equal(target.key, 'email');
-	assert.equal(jsonPathAtOffset('{"a|b":42}', 7).key, null);
+	assert.equal(jsonPathAtOffset('{"a|b":42}', 7).key, 'a|b');
 	assert.equal(jsonPathAtOffset('42', 0).key, null);
 });
 
