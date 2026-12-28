@@ -54,10 +54,10 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 	 */ 
 	
 	protected static final String SYNTAX_ABSOLUTE_PATH_SLASHES = "^\\/(.*)[^\\/]+$"; // slash + non-special chars '/' '*'
-	protected static final String SYNTAX_ANY_PATH_SLASHES = "^(\\/\\/[^\\/\\*]+)$"; // 2x slash + non-special chars '/' '*'
+	protected static final String SYNTAX_ANY_PATH_SLASHES = "^(\\/\\/[^\\/|\\*]+)$"; // 2x slash + non-special chars '/' '|' '*'
 
 	protected static final String SYNTAX_ABSOLUTE_PATH_DOTS = "^\\$\\.(.*)[^\\.]+$"; // slash + non-special chars '/' '*'
-	protected static final String SYNTAX_ANY_PAT_DOTS = "^\\$(\\.\\.[^\\.\\*]+)$"; // 2x slash + non-special chars '/' '*'
+	protected static final String SYNTAX_ANY_PAT_DOTS = "^\\$(\\.\\.[^\\.|\\*]+)$"; // 2x dot + non-special chars '.' '|' '*'
 	
 	protected static final String[] EMPTY = new String[]{};
 	protected static final String ANY_PREFIX_SLASHES = "//";
@@ -160,7 +160,7 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 	public static void validateAnonymizeExpression(String expression) {
 		if(!validateExpression(expression)) {
 			throw new IllegalArgumentException("Illegal anonymize expression '" + expression + "'. Expected expression on the form /a/b/c or $.a.b.c with wildcards or //a or $..a without wildcards. "
-					+ "Bracket notation, backslashes, partial wildcards and whitespace around path segments are not supported");
+					+ "Bracket notation, backslashes, |, partial wildcards and whitespace around path segments are not supported");
 		}
 	}
 
@@ -179,6 +179,8 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 	 * (arrays are transparent, so use $.items.card rather than $.items[*].card), partial wildcards
 	 * like 'a*', and whitespace around a path segment.
 	 * <br>
+	 * Also reject |, so that it is the same for all expressions.
+	 * <br>
 	 * Also reject backslashes: keys are compared with the JSON text as is, without unescaping it,
 	 * so a configured key with a backslash would match escape sequences instead of the keys it names.
 	 *
@@ -187,7 +189,7 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 	 */
 
 	private static boolean hasSupportedSegments(String expression) {
-		if(expression.indexOf('[') != -1 || expression.indexOf(']') != -1 || expression.indexOf('\\') != -1) {
+		if(expression.indexOf('[') != -1 || expression.indexOf(']') != -1 || expression.indexOf('\\') != -1 || expression.indexOf('|') != -1) {
 			return false;
 		}
 		for(String segment : expression.split("/|\\.")) {
@@ -216,7 +218,7 @@ public abstract class AbstractPathJsonFilter extends AbstractJsonFilter {
 	public static void validatePruneExpression(String expression) {
 		if(!validateExpression(expression)) {
 			throw new IllegalArgumentException("Illegal prune expression '" + expression + "'. Expected expression on the form /a/b/c or $.a.b.c with wildcards or //a or $..a without wildcards. "
-					+ "Bracket notation, backslashes, partial wildcards and whitespace around path segments are not supported");
+					+ "Bracket notation, backslashes, |, partial wildcards and whitespace around path segments are not supported");
 		}
 	}
 	

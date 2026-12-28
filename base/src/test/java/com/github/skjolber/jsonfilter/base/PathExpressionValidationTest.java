@@ -55,6 +55,16 @@ public class PathExpressionValidationTest {
 	}
 
 	@Test
+	public void pipeIsRejected() {
+		assertRejected("$.a|b");
+		assertRejected("/a|b");
+		assertRejected("/a/b|c/d");
+		assertRejected("$.*.a|b");
+		assertRejected("$..a|b");
+		assertRejected("//a|b");
+	}
+
+	@Test
 	public void supportedExpressionsAreAccepted() {
 		assertAccepted("$.a.b");
 		assertAccepted("/a/b");

@@ -1007,7 +1007,7 @@ function jsonTokenAtPoint(editor, x, y) {
 }
 
 function isSupportedPathKey(key) {
-	return key.length > 0 && key === key.trim() && !/[.\/\[\]*\\,\u0000-\u001f]/.test(key);
+	return key.length > 0 && key === key.trim() && !/[.\/\[\]*\\,|\u0000-\u001f]/.test(key);
 }
 
 function addFilterRule(field, rule) {
