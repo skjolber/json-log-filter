@@ -36,7 +36,7 @@ public class JacksonMaxSizeJsonFilter extends DefaultJacksonJsonFilter implement
 		if(maxSize >= length) {
 			return super.process(chars, offset, length, output, metrics);
 		}
-		output.ensureCapacity(output.length() + length);
+		output.ensureCapacity(output.length() + getInitialCapacity(length));
 
 		int outputSize = output.length();
 		try (
@@ -98,7 +98,7 @@ public class JacksonMaxSizeJsonFilter extends DefaultJacksonJsonFilter implement
 		if(maxSize >= length) {
 			return super.process(bytes, offset, length, output, metrics);
 		}
-		output.ensureCapacity(output.length() + length);
+		output.ensureCapacity(output.length() + getInitialCapacity(length));
 
 		int outputSize = output.length();
 		try (

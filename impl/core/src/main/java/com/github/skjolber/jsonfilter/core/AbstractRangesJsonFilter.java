@@ -59,7 +59,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 			return jsonString;
 		}
 
-		StringBuilder output = new StringBuilder(chars.length);
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars.length));
 		output.ensureCapacity(copy.getMaxOutputLength());
 
 		copy.filter(chars, 0, chars.length, output);
@@ -106,7 +106,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 			return jsonString;
 		}
 
-		StringBuilder output = new StringBuilder(chars.length);
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars.length));
 		output.ensureCapacity(copy.getMaxOutputLength());
 
 		copy.filter(chars, 0, chars.length, output, metrics);

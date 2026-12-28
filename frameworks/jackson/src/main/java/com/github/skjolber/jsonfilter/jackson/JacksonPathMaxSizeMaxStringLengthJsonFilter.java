@@ -63,7 +63,7 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilter extends JacksonPathMaxS
 			}
 			output.setLength(start);
 		}
-		output.ensureCapacity(output.length() + length);
+		output.ensureCapacity(output.length() + getInitialCapacity(length));
 
 		int outputSize = output.length();
 		try (
@@ -101,7 +101,7 @@ public class JacksonPathMaxSizeMaxStringLengthJsonFilter extends JacksonPathMaxS
 			}
 			output.setLength(start);
 		}
-		output.ensureCapacity(output.length() + length);
+		output.ensureCapacity(output.length() + getInitialCapacity(length));
 
 		int outputSize = output.length();
 		try (
