@@ -75,4 +75,28 @@ public class EmptyDocumentTest {
 			assertThat(new String(filter.process(" \n ".getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8)).isEqualTo(expected);
 		}
 	}
+
+	@Test
+	public void whitespaceOnlyWithinArray() {
+		// the whitespace before the offset is not part of the document
+		String array = "  \n  {}";
+		byte[] bytes = array.getBytes(StandardCharsets.UTF_8);
+		for(JsonFilter filter : filters()) {
+			for(int offset = 0; offset <= 5; offset++) {
+				for(int length = 0; offset + length <= 5; length++) {
+					String expected = filter.isRemovingWhitespace() ? "" : array.substring(offset, offset + length);
+
+					StringBuilder output = new StringBuilder("x");
+					assertThat(filter.process(array.toCharArray(), offset, length, output)).isTrue();
+					assertThat(output.toString()).isEqualTo("x" + expected);
+
+					ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(16);
+					assertThat(filter.process(bytes, offset, length, stream)).isTrue();
+					assertThat(new String(stream.toByteArray(), StandardCharsets.UTF_8)).isEqualTo(expected);
+
+					assertThat(new String(filter.process(bytes, offset, length), StandardCharsets.UTF_8)).isEqualTo(expected);
+				}
+			}
+		}
+	}
 }
