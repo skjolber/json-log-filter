@@ -1,6 +1,5 @@
 package com.github.skjolber.jsonfilter.base.path;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter;
@@ -19,24 +18,24 @@ public class MultiPathItem extends PathItem {
 	private final int[][] charDispatch;
 
 	public MultiPathItem(List<String> fieldNames, int index, PathItem previous) {
-		this(fieldNames.toArray(new String[fieldNames.size()]), index, previous);
+		this(new PathNames(fieldNames), index, previous);
 	}
 	
 	public MultiPathItem(String[] fieldNames, int level, PathItem parent) {
+		this(new PathNames(fieldNames), level, parent);
+	}
+
+	public MultiPathItem(PathNames names, int level, PathItem parent) {
 		super(level, parent);
 		
 		// note: always expect two or more field names
 		
-		this.fieldNames = fieldNames;
-		this.fieldNameBytes = new byte[fieldNames.length][];
-		this.fieldNameChars = new char[fieldNames.length][];
-		for(int i = 0; i < fieldNames.length; i++) {
-			fieldNameBytes[i] = fieldNames[i].getBytes(StandardCharsets.UTF_8);
-			fieldNameChars[i] = fieldNames[i].toCharArray();
-		}
-		this.next = new PathItem[fieldNames.length];
-		this.byteDispatch = buildByteDispatch(fieldNameBytes);
-		this.charDispatch = buildCharDispatch(fieldNameChars);
+		this.fieldNames = names.fieldNames;
+		this.fieldNameBytes = names.fieldNameBytes;
+		this.fieldNameChars = names.fieldNameChars;
+		this.next = new PathItem[names.size()];
+		this.byteDispatch = names.byteDispatch;
+		this.charDispatch = names.charDispatch;
 	}
 
 	public void setNext(PathItem next, int i) {

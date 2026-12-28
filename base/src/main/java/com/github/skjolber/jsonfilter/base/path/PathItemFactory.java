@@ -1,7 +1,11 @@
 package com.github.skjolber.jsonfilter.base.path;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter;
 
@@ -9,12 +13,66 @@ public class PathItemFactory {
 
 	public PathItem create(ExpressionNode root) {
 		// index 1 ... n so that easier to use in filters
+		sharePathNames(root);
 		return create(null, root, 1);
+	}
+
+	/**
+	 * Merged star nodes give many nodes with the same names below, so share the lookup tables.
+	 */
+
+	private static void sharePathNames(ExpressionNode root) {
+		Map<List<String>, PathNames> pathNames = new HashMap<>();
+		
+		Deque<ExpressionNode> nodes = new ArrayDeque<>();
+		Deque<ExpressionNode> overlapNodes = new ArrayDeque<>(); // overlaps, and all nodes below them
+		nodes.add(root);
+		while(!nodes.isEmpty() || !overlapNodes.isEmpty()) {
+			boolean overlap = nodes.isEmpty();
+			ExpressionNode node = overlap ? overlapNodes.removeLast() : nodes.removeLast();
+			if(node.isOverlap()) {
+				overlap = true;
+			}
+			List<String> names = new ArrayList<>();
+			for(ExpressionNode child : node.getChildren()) {
+				if(!child.getPath().equals(AbstractPathJsonFilter.STAR)) {
+					names.add(child.getPath());
+				}
+				(overlap ? overlapNodes : nodes).add(child);
+			}
+			if(overlap) {
+				// there are no lookup tables for a few names
+				if(names.size() > OverlappingStarPathItem.MAX_NAMES_WITHOUT_TABLES) {
+					node.setPathNames(pathNames.computeIfAbsent(names, PathNames::new));
+				}
+			} else if(names.size() > 1 || !names.isEmpty() && names.size() < node.getChildren().size()) {
+				node.setPathNames(pathNames.computeIfAbsent(names, PathNames::new));
+			}
+		}
+	}
+
+	/**
+	 * Get the names below a node.
+	 *
+	 * @param node node
+	 * @param names names of the children, except star
+	 * @return shared names if possible, otherwise new
+	 */
+
+	static PathNames toPathNames(ExpressionNode node, List<String> names) {
+		PathNames pathNames = node.getPathNames();
+		if(pathNames != null && pathNames.isNames(names)) {
+			return pathNames;
+		}
+		return new PathNames(names);
 	}
 	
 	protected PathItem create(PathItem parent, ExpressionNode node, int level) {
 		if(node.hasFilterType()) {
 			return new EndPathItem(level, parent, node.getFilterType());
+		}
+		if(node.isOverlap()) {
+			return new OverlappingStarPathItem(level, parent, node);
 		}
 		List<ExpressionNode> nodeChildren = node.getChildren();
 
@@ -62,7 +120,7 @@ public class PathItemFactory {
 			
 			ExpressionNode anyNode = nodeChildren.remove(anyIndex);
 
-			StarMultiPathItem multiPathItem = new StarMultiPathItem(keys, level, parent);
+			StarMultiPathItem multiPathItem = new StarMultiPathItem(toPathNames(node, keys), level, parent);
 
 			PathItem anyPathItem = create(multiPathItem, anyNode, level + 1);
 
@@ -80,7 +138,7 @@ public class PathItemFactory {
 			
 		}
 		
-		MultiPathItem multiPathItem = new MultiPathItem(keys, level, parent);
+		MultiPathItem multiPathItem = new MultiPathItem(toPathNames(node, keys), level, parent);
 		for(int k = 0; k < nodeChildren.size(); k++) {
 			ExpressionNode childNode = nodeChildren.get(k);
 			

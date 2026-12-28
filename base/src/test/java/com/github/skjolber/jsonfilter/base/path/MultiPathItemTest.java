@@ -105,4 +105,3 @@ public class MultiPathItemTest {
 		assertSame(item, item.matchPath(0, noMatchEscChars, 0, noMatchEscChars.length));
 	}
 }
-

@@ -1,6 +1,8 @@
 package com.github.skjolber.jsonfilter.base.path;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter.FilterType;
@@ -9,6 +11,9 @@ public class ExpressionNode {
 	
 	private String path;
 	private int index;
+	private boolean overlap;
+	/** names of the children, shared with other nodes; or null */
+	private PathNames pathNames;
 	private FilterType filterType;
 	private List<ExpressionNode> children = new ArrayList<>();
 	
@@ -46,6 +51,31 @@ public class ExpressionNode {
 	}
 
 	/**
+	 * Count the nodes which {@linkplain #append(ExpressionNode)} would add.
+	 *
+	 * @param node node to merge
+	 * @return number of nodes
+	 */
+
+	public int countAppend(ExpressionNode node) {
+		if(filterType != null) {
+			return 0;
+		}
+		ExpressionNode preexisting = find(node.path);
+		if(preexisting == null) {
+			return node.size();
+		}
+		if(node.filterType != null) {
+			return 0;
+		}
+		int count = 0;
+		for (ExpressionNode child : node.children) {
+			count += preexisting.countAppend(child);
+		}
+		return count;
+	}
+
+	/**
 	 * Filter this node as a whole. Rules below this node are dropped, as they are covered by this node.
 	 * If this node already has a filter type, the strongest type wins.
 	 *
@@ -58,13 +88,33 @@ public class ExpressionNode {
 	}
 
 	public ExpressionNode copy() {
+		// not recursive, so that long paths do not overflow the stack
+		ExpressionNode root = copyWithoutChildren();
+
+		Deque<ExpressionNode> sources = new ArrayDeque<>();
+		Deque<ExpressionNode> targets = new ArrayDeque<>();
+		sources.add(this);
+		targets.add(root);
+		while(!sources.isEmpty()) {
+			ExpressionNode source = sources.removeLast();
+			ExpressionNode target = targets.removeLast();
+			for (ExpressionNode child : source.children) {
+				ExpressionNode childCopy = child.copyWithoutChildren();
+				target.children.add(childCopy);
+
+				sources.add(child);
+				targets.add(childCopy);
+			}
+		}
+		return root;
+	}
+
+	private ExpressionNode copyWithoutChildren() {
 		ExpressionNode copy = new ExpressionNode();
 		copy.path = path;
 		copy.index = index;
+		copy.overlap = overlap;
 		copy.filterType = filterType;
-		for (ExpressionNode child : children) {
-			copy.children.add(child.copy());
-		}
 		return copy;
 	}
 	
@@ -93,6 +143,48 @@ public class ExpressionNode {
 		for (ExpressionNode expressionNode : children) {
 			expressionNode.print(builder);
 		}
+	}
+
+	/**
+	 * Count this node and all nodes below it.
+	 *
+	 * @return number of nodes
+	 */
+
+	public int size() {
+		// not recursive, so that long paths do not overflow the stack
+		int size = 0;
+		Deque<ExpressionNode> nodes = new ArrayDeque<>();
+		nodes.add(this);
+		while(!nodes.isEmpty()) {
+			ExpressionNode node = nodes.removeLast();
+			size++;
+			nodes.addAll(node.children);
+		}
+		return size;
+	}
+
+	/**
+	 * Check whether a field can match both a star child and another child of this node, 
+	 * i.e. the star child was not merged into its siblings.
+	 *
+	 * @return true if so
+	 */
+
+	public boolean isOverlap() {
+		return overlap;
+	}
+
+	public void setOverlap(boolean overlap) {
+		this.overlap = overlap;
+	}
+
+	PathNames getPathNames() {
+		return pathNames;
+	}
+
+	void setPathNames(PathNames pathNames) {
+		this.pathNames = pathNames;
 	}
 
 	public boolean hasFilterType() {

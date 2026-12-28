@@ -31,6 +31,8 @@ Compared implementations include:
 | `cve.CvePrettyPrintedPathFilterBenchmark` | The path filters on pretty-printed documents, anonymizing a whole object |
 | `cve.CveUnchangedOutputFilterBenchmark` | Filters with nothing to do: whitespace removal on compacted documents, max size on documents which fit |
 | `cve.CveMixedPathFilterBenchmark` | Path filters with 1, 5 and 20 keys on documents of all sizes in one JVM, as a service runs them; the other benchmarks run one filter on one size per JVM |
+| `path.OverlappingPathBenchmark` | Path matching with wildcards at different depths, by the limit for merging them into one tree |
+| `path.OverlappingPathFilterBenchmark` | The path filter with such wildcards on varied documents, with warm CPU caches, and with caches flushed before each document |
 | `BenchmarkRunner` / `JacksonBenchmarkRunner` | Main entry points for ad-hoc runs |
 
 Payload directories: `entur/`, `fda/`, `shopify/`, `usgs/`, `cve/`

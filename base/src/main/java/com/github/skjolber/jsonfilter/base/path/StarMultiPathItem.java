@@ -1,6 +1,5 @@
 package com.github.skjolber.jsonfilter.base.path;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import com.github.skjolber.jsonfilter.base.AbstractPathJsonFilter;
@@ -20,22 +19,27 @@ public class StarMultiPathItem extends PathItem {
 	private final int[][] charDispatch;
 
 	public StarMultiPathItem(List<String> fieldNames, int index, PathItem previous) {
-		this(fieldNames.toArray(new String[fieldNames.size()]), index, previous);
+		this(new PathNames(fieldNames), index, previous);
 	}
 	
 	public StarMultiPathItem(String[] fieldNames, int level, PathItem parent) {
+		this(new PathNames(fieldNames), level, parent);
+	}
+
+	public StarMultiPathItem(PathNames names, int level, PathItem parent) {
 		super(level, parent);
 		
-		this.fieldNames = fieldNames;
-		this.fieldNameBytes = new byte[fieldNames.length][];
-		this.fieldNameChars = new char[fieldNames.length][];
+		// these are public, so only share the lookup tables
+		this.fieldNames = names.fieldNames.clone();
+		this.fieldNameBytes = new byte[names.size()][];
+		this.fieldNameChars = new char[names.size()][];
 		for(int i = 0; i < fieldNames.length; i++) {
-			fieldNameBytes[i] = fieldNames[i].getBytes(StandardCharsets.UTF_8);
-			fieldNameChars[i] = fieldNames[i].toCharArray();
+			fieldNameBytes[i] = names.fieldNameBytes[i].clone();
+			fieldNameChars[i] = names.fieldNameChars[i].clone();
 		}
-		this.next = new PathItem[fieldNames.length];
-		this.byteDispatch = buildByteDispatch(fieldNameBytes);
-		this.charDispatch = buildCharDispatch(fieldNameChars);
+		this.next = new PathItem[names.size()];
+		this.byteDispatch = names.byteDispatch;
+		this.charDispatch = names.charDispatch;
 	}
 
 	public void setNext(PathItem next, int i) {
