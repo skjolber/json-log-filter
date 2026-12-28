@@ -504,6 +504,9 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
@@ -538,6 +541,9 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
@@ -699,6 +705,10 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 					offset += 4;
 					continue;
 				}					
+				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
@@ -876,6 +886,9 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 			offset++;
 		}

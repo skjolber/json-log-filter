@@ -172,6 +172,25 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 		closeStructure(buffer);
 	}
 
+	/** Skip a run of whitespace: index of the first char after offset which is not whitespace */
+	public static int skipWhitespace(final char[] chars, int offset) {
+		while(true) {
+			if(chars[offset + 1] > 0x20) {
+				return offset + 1;
+			}
+			if(chars[offset + 2] > 0x20) {
+				return offset + 2;
+			}
+			if(chars[offset + 3] > 0x20) {
+				return offset + 3;
+			}
+			if(chars[offset + 4] > 0x20) {
+				return offset + 4;
+			}
+			offset += 4;
+		}
+	}
+
 	public static int skipObject(char[] chars, int offset) {
 		int level = 1;
 
@@ -203,6 +222,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
@@ -237,6 +259,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}	
@@ -310,6 +335,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}
 				default :
+					if(chars[offset] == '\n') {
+						offset = skipWhitespace(chars, offset) - 1;
+					}
 			}
 			offset++;
 		}
@@ -349,6 +377,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
