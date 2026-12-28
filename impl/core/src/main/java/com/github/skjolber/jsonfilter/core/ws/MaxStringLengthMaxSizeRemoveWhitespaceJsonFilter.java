@@ -202,13 +202,19 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 					}
 
 					// was a value
-					maxSizeLimit += CharArrayWhitespaceFilter.addMaxLength(chars, offset, buffer, flushedOffset, endQuoteIndex, truncateStringValue, maxStringLength, metrics);
+					// the metrics are updated below, if the value fits
+					int removed = CharArrayWhitespaceFilter.addMaxLength(chars, offset, buffer, flushedOffset, endQuoteIndex, truncateStringValue, maxStringLength, null);
+					maxSizeLimit += removed;
 					if(endQuoteIndex >= maxSizeLimit) {
 						// the value does not fit: remove it, and cut the document at the mark
 						buffer.setLength(streamMark);
 						flushedOffset = mark;
 						offset = mark;
 						break loop;
+					}
+
+					if(metrics != null && removed > 0) {
+						metrics.onMaxStringLength(1);
 					}
 
 					// the whitespace after the value is not written
@@ -460,13 +466,19 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 					}
 
 					// was a value
-					maxSizeLimit += ByteArrayWhitespaceFilter.addMaxLength(chars, offset, stream, flushedOffset, endQuoteIndex, truncateStringValueAsBytes, maxStringLength, digit, metrics);
+					// the metrics are updated below, if the value fits
+					int removed = ByteArrayWhitespaceFilter.addMaxLength(chars, offset, stream, flushedOffset, endQuoteIndex, truncateStringValueAsBytes, maxStringLength, digit, null);
+					maxSizeLimit += removed;
 					if(endQuoteIndex >= maxSizeLimit) {
 						// the value does not fit: remove it, and cut the document at the mark
 						stream.setSize(streamMark);
 						flushedOffset = mark;
 						offset = mark;
 						break loop;
+					}
+
+					if(metrics != null && removed > 0) {
+						metrics.onMaxStringLength(1);
 					}
 
 					// the whitespace after the value is not written
