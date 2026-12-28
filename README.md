@@ -454,7 +454,10 @@ filters return `null`, the same as for invalid JSON:
 |---|---:|
 | Levels of objects and arrays | 500 |
 | Digits in a number | 1 000 |
-| Characters in a field name | 50 000 |
+| Length of a field name | 50 000 |
+
+The length of a field name is in UTF-8 bytes for `byte[]` input, and in `char`s for `String` and `char[]` input. So a name with
+other characters than ASCII can be accepted as a `String`, but not as bytes.
 
 If you need other limits, create the filter using its constructor, with your own `JsonFactory`.
 The number of levels is limited for the output too:

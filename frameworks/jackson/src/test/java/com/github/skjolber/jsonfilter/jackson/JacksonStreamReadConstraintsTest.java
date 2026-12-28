@@ -55,6 +55,22 @@ public class JacksonStreamReadConstraintsTest {
 	}
 
 	@Test
+	public void fieldNameLengthIsInBytesForByteInput() {
+		JsonFilter filter = JacksonJsonLogFilterBuilder.newBuilder().withAnonymizeKeys("password").build();
+
+		// two bytes per character
+		assertAccepted(filter, "{\"" + "\u00e9".repeat(25_000) + "\":1}", true);
+
+		String document = "{\"" + "\u00e9".repeat(25_001) + "\":1}";
+		assertThat(filter.process(document)).isEqualTo(document);
+		assertThat(filter.process(document.getBytes(StandardCharsets.UTF_8))).isNull();
+
+		document = "{\"" + "\u00e9".repeat(50_000) + "\":1}";
+		assertThat(filter.process(document)).isEqualTo(document);
+		assertThat(filter.process("{\"" + "\u00e9".repeat(50_001) + "\":1}")).isNull();
+	}
+
+	@Test
 	public void customLimits() {
 		JsonFactory factory = JsonFactory.builder()
 				.streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(1000).build())
