@@ -20,6 +20,7 @@ import java.util.Arrays;
 
 import java.io.IOException;
 
+import com.github.skjolber.jsonfilter.core.util.BracketStack;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.AbstractJsonFilter;
@@ -163,9 +164,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 					squareBrackets[bracketLevel] = (chars[pos] == ']');
 					bracketLevel++;
 					if (bracketLevel >= squareBrackets.length) {
-						boolean[] next = new boolean[squareBrackets.length * 2];
-						System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
-						squareBrackets = next;
+						squareBrackets = BracketStack.grow(squareBrackets);
 					}
 					pos--;
 					// Strict < because B_forward = B_backward+1; equivalence: pos+2+blBefore < maxSizeLimit
@@ -285,9 +284,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 					squareBrackets[bracketLevel] = (chars[pos] == ']');
 					bracketLevel++;
 					if (bracketLevel >= squareBrackets.length) {
-						boolean[] next = new boolean[squareBrackets.length * 2];
-						System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
-						squareBrackets = next;
+						squareBrackets = BracketStack.grow(squareBrackets);
 					}
 					pos--;
 					if (pos + 2 + blBefore < maxSizeLimit) {

@@ -70,10 +70,8 @@ public class CharArrayRangesSizeFilter extends CharArrayRangesFilter {
 	}
 
 	public boolean[] grow(boolean[] squareBrackets) {
-		boolean[] next = new boolean[squareBrackets.length * 2];
-		System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
-		this.squareBrackets = next;
-		return next;
+		this.squareBrackets = BracketStack.grow(squareBrackets);
+		return this.squareBrackets;
 	}
 
 	public boolean[] getSquareBrackets() {
