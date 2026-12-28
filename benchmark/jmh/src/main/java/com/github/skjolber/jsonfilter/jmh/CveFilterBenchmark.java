@@ -65,7 +65,7 @@ public class CveFilterBenchmark {
 	private BenchmarkRunner<JsonFilter> pathMaxSizeMaxStringLengthJsonFilter;
 
 	private BenchmarkRunner<JsonFilter> pathMaxStringLengthJsonFilter;
-	private BenchmarkRunner<JacksonJsonFilter> pathMaxStringLengthJacksonJsonFilter;
+	private JacksonBenchmarkRunner pathMaxStringLengthJacksonJsonFilter;
 
 	private BenchmarkRunner<JsonFilter> anyPathJsonFilter; 
 	private BenchmarkRunner<JsonFilter> fullPathJsonFilter; 
@@ -149,6 +149,11 @@ public class CveFilterBenchmark {
 	public long all_jackson() throws IOException {
 		return pathMaxStringLengthJacksonJsonFilter.benchmarkBytes();
 	}
+
+	@Benchmark
+	public long all_jackson_bytes_to_chars() throws IOException {
+		return pathMaxStringLengthJacksonJsonFilter.benchmarkBytesToChars();
+	}
 	
 	@Benchmark
 	public long all_core() throws IOException {
@@ -186,7 +191,7 @@ public class CveFilterBenchmark {
 	}
 
 	@Benchmark
-	public long maxSizeJackson() {
+	public long maxSizeJackson() throws IOException {
 		return maxSizeJacksonJsonFilter.benchmarkBytes();
 	}
 
