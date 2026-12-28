@@ -231,6 +231,9 @@ There are two ways to target fields:
 
 `withAnonymizeKeys("password")` is equivalent to `withAnonymizePaths("$..password")`.
 
+A path can also be written with slashes, `/user/password`, but not with both separators: paths like `/user.email` and `$.a/b` are
+rejected. If a field name contains one of the separators, use the other syntax for any depth, `//user.email` or `$..a/b`.
+
 ## Adding multiple path filters
 
 Multiple paths can be provided in one call, across several calls, or from a collection:

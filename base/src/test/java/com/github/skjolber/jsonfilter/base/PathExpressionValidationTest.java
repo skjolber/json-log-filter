@@ -66,4 +66,22 @@ public class PathExpressionValidationTest {
 		assertAccepted("$.first name");
 		assertAccepted("/first name/x");
 	}
+
+	@Test
+	public void bothSeparatorsIsRejected() {
+		// not clear whether these are one field name or two
+		assertRejected("/user.email");
+		assertRejected("/a/b.c");
+		assertRejected("/a.b/c");
+		assertRejected("/*/b.c");
+		assertRejected("$.a/b");
+		assertRejected("$.a.b/c");
+		assertRejected("$.*.b/c");
+	}
+
+	@Test
+	public void otherSeparatorInNameForAnyDepthIsAccepted() {
+		assertAccepted("//user.email");
+		assertAccepted("$..a/b");
+	}
 }
