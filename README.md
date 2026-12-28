@@ -447,6 +447,27 @@ JsonFilter filter = JacksonJsonLogFilterBuilder.newBuilder()
     .build();
 ```
 
+The filters also use the default limits of Jackson for untrusted input (`StreamReadConstraints`). For documents beyond these, the
+filters return `null`, the same as for invalid JSON:
+
+| Limit | Default |
+|---|---:|
+| Levels of objects and arrays | 500 |
+| Digits in a number | 1 000 |
+| Characters in a field name | 50 000 |
+
+If you need other limits, create the filter using its constructor, with your own `JsonFactory`.
+The number of levels is limited for the output too:
+
+```java
+JsonFactory factory = JsonFactory.builder()
+    .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(1000).build())
+    .streamWriteConstraints(StreamWriteConstraints.builder().maxNestingDepth(1000).build()) // levels only
+    .build();
+
+JsonFilter filter = new JacksonAnyPathMaxStringLengthJsonFilter(-1, new String[] {"//password"}, null, factory);
+```
+
 Typical dual-filter setup in a webserver:
 - Locally produced JSON → `DefaultJsonLogFilterBuilder` (fast, no validation)
 - Externally received JSON → `JacksonJsonLogFilterBuilder` (validates structure)
