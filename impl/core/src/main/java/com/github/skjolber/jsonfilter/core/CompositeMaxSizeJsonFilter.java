@@ -116,6 +116,10 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	 */
 
 	private boolean isStartSufficient(String jsonString) {
+		if(getClass() != CompositeMaxSizeJsonFilter.class) {
+			// subclasses can override the methods for characters, and expect the whole document
+			return false;
+		}
 		int length = jsonString.length();
 		if(!mustConstrainMaxSize(length) || maxSize > length - maxSize || length - maxSize <= READ_AHEAD) {
 			return false;
