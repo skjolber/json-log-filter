@@ -359,6 +359,31 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		}
 	}
 
+	/** Only the end is copied when scanning from the end, unless there are few quotes or many levels. */
+	@Test
+	public void largeStringDocumentsFromEnd() {
+		String object = "{\"a\\\\\" : \"b\\\"c\" , \"d\" : 123 , \"e\":[ true,\"f\" ] } ";
+		String text = "x\\\"y".repeat(1500);
+		String[] documents = {
+			"[" + (object + ",").repeat(200) + "1]",
+			"[" + (object + ",").repeat(60) + "\"" + text + "\"," + (object + ",").repeat(40) + "1]",
+			"[" + (object + ",").repeat(60) + "{\"key\" : \"" + text + "\"}]",
+			"[" + "1234567890,".repeat(1000) + "1]",
+			"[" + (object + ",").repeat(100) + "[".repeat(450) + object + "]".repeat(450) + "," + (object + ",").repeat(60) + "1]",
+			// more levels than there is room for: the whole document is copied
+			"[".repeat(3000) + object + ("]," + object).repeat(100) + "]".repeat(2900),
+			// not valid: no place to cut within the end
+			"[1," + "\"\"".repeat(5000),
+			"[" + (object + ",").repeat(100) + "\\\"" + (object + ",").repeat(60) + "1]"
+		};
+		for(String document : documents) {
+			int length = document.length();
+			for(int maxSize = length / 2; maxSize < length; maxSize += maxSize < length - 200 ? 37 : 1) {
+				assertStringSameAsCharacters(document, maxSize);
+			}
+		}
+	}
+
 	@Test
 	public void truncatedDocuments() {
 		String json = "[12 , \"a\\\\\" ,{\"b\\\"c\" : \"d\\\\\\\"e\" } , [ ] , \"f,]\" , true ]";

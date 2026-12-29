@@ -72,12 +72,9 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 			}
 			return jsonString;
 		}
-		if(isStartSufficient(jsonString)) {
-			// max size is at most half the length of the document
-			StringBuilder output = new StringBuilder(maxSize);
-			return processStart(jsonString, output, metrics) ? output.toString() : null;
-		}
-		return super.process(jsonString, metrics);
+		// the document is larger than max size
+		StringBuilder output = new StringBuilder(maxSize);
+		return process(jsonString, output, metrics) ? output.toString() : null;
 	}
 
 	@Override
@@ -87,20 +84,15 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
-		if(isStartSufficient(jsonString)) {
-			return processStart(jsonString, output, metrics);
+		if(jsonString.length() <= maxSize || !isObjectOrArray(jsonString.charAt(0))) {
+			// written in full, or starts with whitespace
+			return super.process(jsonString, output, metrics);
 		}
-		return super.process(jsonString, output, metrics);
-	}
-
-	/**
-	 * Whether to copy only the start of the document: when it is scanned from the start, and is an object or array.
-	 * Other documents are not cut in the same way: there is no smaller valid document for a single value, and leading
-	 * whitespace is left to the regular scan.
-	 */
-
-	private boolean isStartSufficient(String jsonString) {
-		return isScanFromStart(jsonString.length()) && isObjectOrArray(jsonString.charAt(0));
+		// copy only the part which is scanned
+		if(isScanFromStart(jsonString.length())) {
+			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, metrics);
+		}
+		return backwardFilter.processEnd(jsonString, output, metrics);
 	}
 
 	/** Whether the scan from the start reads the least, i.e. the document is at least twice the max size. */
@@ -110,10 +102,6 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
 	private static boolean isObjectOrArray(int c) {
 		return c == '{' || c == '[';
-	}
-
-	private boolean processStart(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
-		return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, metrics);
 	}
 
 	/**
@@ -147,7 +135,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 		return chars;
 	}
 
-	private static boolean isEscaped(String jsonString, int quote) {
+	static boolean isEscaped(String jsonString, int quote) {
 		int offset = quote - 1;
 		while(offset >= 0 && jsonString.charAt(offset) == '\\') {
 			offset--;

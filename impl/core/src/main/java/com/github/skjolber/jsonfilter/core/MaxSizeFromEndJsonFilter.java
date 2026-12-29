@@ -48,6 +48,12 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayRangesFilter;
  */
 public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 
+	/** Number of levels to make room for when copying only the end of a document. The whole document is copied if there are more. */
+	private static final int MAX_END_LEVELS = 500;
+
+	/** Number of characters to search for the end to copy, so that little time is lost if the whole document is copied after all. */
+	private static final int MAX_END_SEARCH = 4096;
+
 	public MaxSizeFromEndJsonFilter(String pruneMessage, String anonymizeMessage, String truncateMessage, int maxSize) {
 		super(-1, maxSize, pruneMessage, anonymizeMessage, truncateMessage);
 	}
@@ -135,6 +141,90 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 			buffer.setLength(bufferLength);
 			return false;
 		}
+	}
+
+	/**
+	 * Process an object or array which is larger than max size, copying only the end of it. The start is written directly
+	 * from the {@code String}.
+	 */
+
+	boolean processEnd(String jsonString, StringBuilder buffer, JsonFilterMetrics metrics) {
+		int bufferLength = buffer.length();
+
+		try {
+			int start = getEndOffset(jsonString);
+			if(start == 0 || !processEnd(jsonString, start, buffer)) {
+				char[] chars = jsonString.toCharArray();
+				processMaxSizeFromEnd(chars, 0, chars.length, maxSize, buffer);
+			}
+
+			if(metrics != null) {
+				int written = buffer.length() - bufferLength;
+
+				metrics.onInput(jsonString.length());
+				if(written < jsonString.length()) {
+					metrics.onMaxSize(jsonString.length() - written);
+				}
+				metrics.onOutput(written);
+			}
+			return true;
+		} catch(Exception e) {
+			// do not leave partial output in the buffer
+			buffer.setLength(bufferLength);
+			return false;
+		}
+	}
+
+	/**
+	 * Process a copy from the start offset.
+	 *
+	 * @return false if there is no place to cut the document after the start offset, i.e. it has very many levels or is not valid
+	 */
+
+	private boolean processEnd(String jsonString, int start, StringBuilder buffer) {
+		int bufferLength = buffer.length();
+
+		char[] chars = new char[jsonString.length() - start];
+		jsonString.getChars(start, jsonString.length(), chars, 0);
+
+		buffer.append(jsonString, 0, start);
+		try {
+			processMaxSizeFromEnd(chars, 0, chars.length, maxSize - start, buffer);
+
+			// at least a closing bracket is written after the start
+			if(buffer.length() > bufferLength + start) {
+				return true;
+			}
+		} catch(ArrayIndexOutOfBoundsException e) {
+			// a string starts before the start offset
+		}
+		buffer.setLength(bufferLength);
+		return false;
+	}
+
+	/**
+	 * Find an offset which the scan from the end does not go beyond. The scan stops at the first comma or bracket where
+	 * the closing brackets fit. From any place in a document, there are at most four quotes before the previous comma or
+	 * bracket: those of a string value and its field name. So this is the character before the fourth quote.
+	 *
+	 * @return offset, or zero to copy the whole document, if there are not enough quotes nearby
+	 */
+
+	private int getEndOffset(String jsonString) {
+		int limit = Math.max(0, maxSize - MAX_END_LEVELS - MAX_END_SEARCH);
+
+		int quotes = 0;
+		for(int offset = maxSize - MAX_END_LEVELS - 1; offset > limit; offset--) {
+			char c = jsonString.charAt(offset);
+			if(quotes < 4) {
+				if(c == '"' && !CompositeMaxSizeJsonFilter.isEscaped(jsonString, offset)) {
+					quotes++;
+				}
+			} else if(c > 0x20 && c != '\\') { // a backslash here is not valid, but could escape the quote
+				return offset;
+			}
+		}
+		return 0;
 	}
 
 	/**
