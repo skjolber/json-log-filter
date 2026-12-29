@@ -164,7 +164,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 					squareBrackets[bracketLevel] = (chars[pos] == ']');
 					bracketLevel++;
 					if (bracketLevel >= squareBrackets.length) {
-						squareBrackets = BracketStack.growWithoutLimit(squareBrackets);
+						squareBrackets = BracketStack.grow(squareBrackets);
 					}
 					pos--;
 					// Strict < because B_forward = B_backward+1; equivalence: pos+2+blBefore < maxSizeLimit
@@ -206,7 +206,6 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		}
 
 		if (markBracketLevel > 0) {
-			BracketStack.checkLevels(markBracketLevel);
 			// exitPos mirrors the forward scan's maxSizeLimit-adjusted exit position
 			int exitPos = maxSizeLimit - markBracketLevel;
 			int markLimit = MaxSizeJsonFilter.markToLimit(chars, forwardExitOffset(chars, mark, exitPos, end), end, exitPos, mark);
@@ -285,7 +284,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 					squareBrackets[bracketLevel] = (chars[pos] == ']');
 					bracketLevel++;
 					if (bracketLevel >= squareBrackets.length) {
-						squareBrackets = BracketStack.growWithoutLimit(squareBrackets);
+						squareBrackets = BracketStack.grow(squareBrackets);
 					}
 					pos--;
 					if (pos + 2 + blBefore < maxSizeLimit) {
@@ -324,7 +323,6 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		}
 
 		if (markBracketLevel > 0) {
-			BracketStack.checkLevels(markBracketLevel);
 			int exitPos = maxSizeLimit - markBracketLevel;
 			int markLimit = MaxSizeJsonFilter.markToLimit(chars, forwardExitOffset(chars, mark, exitPos, end), end, exitPos, mark);
 			if (markLimit != -1) {

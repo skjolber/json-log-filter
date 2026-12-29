@@ -390,8 +390,8 @@ filter = DefaultJsonLogFilterBuilder.newBuilder()
 `withMaxSize(size)` limits the size of the output document. Content beyond the limit is dropped, and open objects and arrays are closed, so the output is still valid JSON.
 The size must be at least 2, the size of an empty object or array.
 
-The max size filters do not cut a document with more than 500 open levels of objects and arrays, the default limit in Jackson: they return `null`, the same as
-for invalid JSON. If only the size is limited, the levels which are open at the cut are counted. The other core filters count the levels in the part they read.
+A document with more than 500 levels of objects and arrays open at the limit, the default max levels in Jackson, is not cut: the filters return `null`, the same as
+for invalid JSON. Other core filters do not limit the number of levels, and neither does max size for a document which is not cut.
 
 With the core filters, the leading whitespace of a document counts towards the limit, so a document with as much leading whitespace as the limit gives only whitespace. `withRemoveWhitespace(true)` leaves it out.
 

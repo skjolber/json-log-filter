@@ -120,6 +120,43 @@ public class BracketStackGrowthTest {
 		assertProcess(filter, json + " ".repeat(1003), expected, "from start");
 	}
 
+	/** A document which fits without its whitespace is not refused. */
+	@Test
+	public void testRemovedWhitespace() {
+		String open = "[".repeat(501);
+		String json = open + "0" + "]".repeat(501);
+		// these skip the size limit if the document fits without the trailing whitespace
+		for(JsonFilter filter : new JsonFilter[] {
+				new MaxSizeRemoveWhitespaceJsonFilter(json.length()),
+				new MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(32, json.length())}) {
+			assertProcess(filter, json + " ", json, filter.getClass().getSimpleName() + " trailing");
+		}
+
+		// one more, so that the levels are not open at the limit
+		int maxSize = json.length() + 1;
+		for(JsonFilter filter : new JsonFilter[] {
+				new MaxSizeRemoveWhitespaceJsonFilter(maxSize),
+				new MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, maxSize),
+				new MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(32, maxSize),
+				new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, maxSize, -1, PATH, null)}) {
+			String name = filter.getClass().getSimpleName();
+			assertProcess(filter, json, json, name);
+			assertProcess(filter, json + "\n".repeat(2000), json, name + " trailing");
+			assertProcess(filter, open + " 0 " + "]".repeat(501), json, name + " inside");
+			assertProcess(filter, "[\n ".repeat(501) + "0" + "\n]".repeat(501), json, name + " inside");
+		}
+	}
+
+	@Test
+	public void testCompletedLevelsInAllFilters() {
+		String subtree = "[".repeat(501) + "0" + "]".repeat(501);
+		String json = "[" + subtree + ",\"" + "x".repeat(3000) + "\"]";
+		String expected = "[" + subtree + "]";
+		for(JsonFilter filter : getFilters(1500)) {
+			assertProcess(filter, json, expected, filter.getClass().getSimpleName());
+		}
+	}
+
 	private static void assertProcess(JsonFilter filter, String json, String expected, String name) {
 		// with an offset
 		String padded = "[[" + json + "]]";

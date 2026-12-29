@@ -57,7 +57,8 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 				return super.process(chars, offset, length, buffer, metrics);
 			}
 			if(maxSizeLimit >= maxReadLimit) {
-				maxSizeLimit = maxReadLimit;
+				// without the trailing whitespace, the document fits
+				return super.process(chars, offset, length, buffer, metrics);
 			}
 			int level = process(chars, offset, offset, buffer, maxSizeLimit, maxReadLimit, 0, new boolean[32], offset, bufferLength);
 			
@@ -200,7 +201,8 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 				return super.process(chars, offset, length, output, metrics);
 			}
 			if(maxSizeLimit >= maxReadLimit) {
-				maxSizeLimit = maxReadLimit;
+				// without the trailing whitespace, the document fits
+				return super.process(chars, offset, length, output, metrics);
 			}
 			
 			int level = process(chars, offset, offset, output, maxSizeLimit, maxReadLimit, 0, new boolean[32], offset, bufferLength);

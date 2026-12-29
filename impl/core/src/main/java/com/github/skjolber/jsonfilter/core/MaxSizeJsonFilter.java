@@ -143,7 +143,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 						
 						bracketLevel++;
 						if(bracketLevel >= squareBrackets.length) {
-							squareBrackets = BracketStack.growWithoutLimit(squareBrackets);
+							squareBrackets = BracketStack.grow(squareBrackets);
 						}
 						
 						offset++;
@@ -172,7 +172,6 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 			}
 			
 			if(bracketLevel > 0) {
-				BracketStack.checkLevels(bracketLevel);
 				int markLimit = markToLimit(chars, offset, flushOffset + length, maxSizeLimit, mark);
 				if(markLimit != -1) {
 					buffer.append(chars, flushOffset, markLimit - flushOffset);
@@ -341,7 +340,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 					
 					bracketLevel++;
 					if(bracketLevel >= squareBrackets.length) {
-						squareBrackets = BracketStack.growWithoutLimit(squareBrackets);
+						squareBrackets = BracketStack.grow(squareBrackets);
 					}
 					
 					offset++;
@@ -369,7 +368,6 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		}
 
 		if(bracketLevel > 0) {
-			BracketStack.checkLevels(bracketLevel);
 			int markLimit = markToLimit(chars, offset, flushOffset + length, maxSizeLimit, mark);
 			if(markLimit != -1) {
 				output.write(chars, flushOffset, markLimit - flushOffset);
@@ -442,6 +440,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	public static void closeStructure(int level, boolean[] squareBrackets, final StringBuilder buffer) {
+		BracketStack.checkLevels(level);
 		for(int i = level - 1; i >= 0; i--) {
 			if(squareBrackets[i]) {
 				buffer.append(']');
@@ -452,6 +451,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 	
 	public static void closeStructure(int level, boolean[] squareBrackets, OutputStream output) throws IOException {
+		BracketStack.checkLevels(level);
 		for(int i = level - 1; i >= 0; i--) {
 			if(squareBrackets[i]) {
 				output.write(']');

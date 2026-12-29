@@ -94,6 +94,13 @@ public class CharArrayRangesSizeFilter extends CharArrayRangesFilter {
 		this.mark = mark;
 	}
 
+	/** Cut the document. The level must be set first. */
+	@Override
+	public void addDelete(int start, int end) {
+		BracketStack.checkLevels(level);
+		super.addDelete(start, end);
+	}
+
 	@Override
 	protected int getCloseStructureLength() {
 		// one bracket per open object or array

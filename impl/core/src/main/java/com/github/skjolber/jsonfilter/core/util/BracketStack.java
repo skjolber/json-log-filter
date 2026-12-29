@@ -8,7 +8,7 @@ import java.util.Arrays;
 
 public final class BracketStack {
 
-	/** Max levels of objects and arrays, the same as the default in Jackson. */
+	/** Max open levels of objects and arrays where a document is cut, the same as the default max levels in Jackson. */
 	public static final int MAX_LEVELS = 500;
 
 	private BracketStack() {
@@ -20,32 +20,15 @@ public final class BracketStack {
 	 *
 	 * @param squareBrackets full stack
 	 * @return larger stack
-	 * @throws IllegalArgumentException if there are more than {@link #MAX_LEVELS} levels
 	 */
 
 	public static boolean[] grow(boolean[] squareBrackets) {
-		if(squareBrackets.length > MAX_LEVELS) {
-			throw new IllegalArgumentException("Document has more than " + MAX_LEVELS + " levels");
-		}
-		// the stack is grown when full, so there is one more than the max number of levels
-		return Arrays.copyOf(squareBrackets, Math.min(squareBrackets.length * 2, MAX_LEVELS + 1));
-	}
-
-	/**
-	 * Get a larger stack, with the same content, without a limit on the number of levels. For the scans from the start
-	 * and from the end, which must give the same result, but do not read the same part of the document. They
-	 * call {@link #checkLevels(int)} for the levels which are open at the cut, which are the same for both.
-	 *
-	 * @param squareBrackets full stack
-	 * @return larger stack
-	 */
-
-	public static boolean[] growWithoutLimit(boolean[] squareBrackets) {
 		return Arrays.copyOf(squareBrackets, squareBrackets.length * 2);
 	}
 
 	/**
-	 * Check the number of levels which must be closed.
+	 * Check the number of open levels where a document is cut. This number depends neither on the direction of the
+	 * scan nor on how much of the document was read, as opposed to the number of levels seen so far.
 	 *
 	 * @param level number of open levels
 	 * @throws IllegalArgumentException if there are more than {@link #MAX_LEVELS} levels
