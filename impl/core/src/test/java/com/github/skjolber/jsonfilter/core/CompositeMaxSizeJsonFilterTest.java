@@ -375,37 +375,6 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	}
 
 	@Test
-	public void overriddenMethodIsUsedForStringOfAnySize() {
-		int[] count = new int[1];
-		CompositeMaxSizeJsonFilter filter = new CompositeMaxSizeJsonFilter(16) {
-			@Override
-			public boolean process(char[] chars, int offset, int length, StringBuilder output, JsonFilterMetrics metrics) {
-				assertEquals(chars.length, length);
-				count[0]++;
-				return super.process(chars, offset, length, output, metrics);
-			}
-		};
-		for(int values : new int[] {10, 100, 5000}) {
-			String json = "[" + "0,".repeat(values) + "1]";
-			String expected = new CompositeMaxSizeJsonFilter(16).process(json);
-
-			count[0] = 0;
-			assertEquals(expected, filter.process(json));
-			assertEquals(expected, filter.process(json, new DefaultJsonFilterMetrics()));
-
-			StringBuilder output = new StringBuilder();
-			assertTrue(filter.process(json, output));
-			assertEquals(expected, output.toString());
-
-			output = new StringBuilder();
-			assertTrue(filter.process(json, output, new DefaultJsonFilterMetrics()));
-			assertEquals(expected, output.toString());
-
-			assertEquals(4, count[0]);
-		}
-	}
-
-	@Test
 	public void failingMetricsAreNotCalledAgain() {
 		int[] count = new int[1];
 		for(String failing : new String[] {"input", "maxSize", "output"}) {

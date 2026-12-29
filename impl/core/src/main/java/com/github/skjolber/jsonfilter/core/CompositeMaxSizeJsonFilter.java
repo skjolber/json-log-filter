@@ -38,6 +38,9 @@ import com.github.skjolber.jsonfilter.base.AbstractJsonFilter;
  * <p>The cheaper scan is chosen: forward when {@code maxSize <= length - maxSize}
  * (i.e. the document is at least twice the limit), backward otherwise.
  * Both scans produce identical output for the same input.
+ *
+ * <p>The {@code String} methods do not always call the character methods, so a subclass
+ * which overrides the character methods must override the {@code String} methods too.
  */
 public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
@@ -140,8 +143,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	private boolean usePrefix(String jsonString) {
-		// Subclasses may override the character methods and expect the entire document.
-		if(getClass() != CompositeMaxSizeJsonFilter.class || maxSize > jsonString.length() / 2) {
+		if(maxSize > jsonString.length() / 2) {
 			return false;
 		}
 		// Scalars and documents with leading whitespace can be written in full.
