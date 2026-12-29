@@ -96,11 +96,26 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 			return true;
 		}
 
+		return processConstrained(chars, offset, length, buffer, metrics, null);
+	}
+
+	// Only used for the forward scan of an object or array at least twice the size limit.
+	boolean processPrefix(String source, StringBuilder buffer, JsonFilterMetrics metrics) {
+		char[] prefix = new char[maxSize + 2];
+		source.getChars(0, maxSize, prefix, 0);
+		// Stop the unbounded quote scanner even if a trailing backslash escapes the first quote.
+		// These sentinels are private to the scan and never included in the output.
+		prefix[maxSize] = prefix[maxSize + 1] = '"';
+		return processConstrained(prefix, 0, source.length(), buffer, metrics, source);
+	}
+
+	private boolean processConstrained(char[] chars, int offset, int length, StringBuilder buffer, JsonFilterMetrics metrics, String source) {
 		int bufferLength = buffer.length();
-		
 		try {
-			processMaxSize(chars, offset, length, offset + maxSize, buffer);
-			
+			if(!processMaxSize(chars, offset, length, offset + maxSize, buffer, source)) {
+				return false;
+			}
+
 			if(metrics != null) {
 				metrics.onInput(length);
 				int written = buffer.length() - bufferLength;
@@ -119,6 +134,11 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	protected static void processMaxSize(final char[] chars, int offset, int length, int maxSizeLimit, final StringBuilder buffer) {
+		processMaxSize(chars, offset, length, maxSizeLimit, buffer, null);
+	}
+
+	private static boolean processMaxSize(char[] chars, int offset, int length, int maxSizeLimit, StringBuilder buffer, String source) {
+		int prefixLength = maxSizeLimit;
 		int flushOffset = offset;
 		
 		int bracketLevel = 0;
@@ -172,18 +192,37 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 				offset++;
 			}
 			
-			if(bracketLevel > 0) {
-				int markLimit = markToLimit(chars, offset, flushOffset + length, maxSizeLimit, mark);
-				if(markLimit != -1) {
-					buffer.append(chars, flushOffset, markLimit - flushOffset);
-				} else {
-					buffer.append(chars, flushOffset, mark - flushOffset);
-				}
-				
-				closeStructure(bracketLevel, squareBrackets, buffer);
-			} else {
-				buffer.append(chars, flushOffset, offset - flushOffset);				
+		int end = offset;
+		if(source != null && offset > prefixLength) {
+			// A sentinel ended the scan. The value cannot fit, but an unterminated
+			// string must still fail. The second sentinel means that the first
+			// character after the prefix is escaped, so skip that character too.
+			if(bracketLevel <= 0 || !hasClosingQuote(source, offset - 1)) {
+				return false;
 			}
+			end = mark;
+		} else if(bracketLevel > 0) {
+			int markLimit = markToLimit(chars, offset, flushOffset + length, maxSizeLimit, mark, source);
+			end = markLimit == -1 ? mark : markLimit;
+		}
+		buffer.append(chars, flushOffset, end - flushOffset);
+		closeStructure(bracketLevel, squareBrackets, buffer);
+		return true;
+	}
+
+	private static boolean hasClosingQuote(String source, int start) {
+		int quote;
+		while((quote = source.indexOf('"', start)) != -1) {
+			int backslashes = 0;
+			for(int i = quote - 1; i >= start && source.charAt(i) == '\\'; i--) {
+				backslashes++;
+			}
+			if(backslashes % 2 == 0) {
+				return true;
+			}
+			start = quote + 1;
+		}
+		return false;
 	}
 
 	/**
@@ -219,6 +258,10 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	public static int markToLimit(final char[] chars, int offset, int maxReadLimit, int maxSizeLimit, int mark) {
+		return markToLimit(chars, offset, maxReadLimit, maxSizeLimit, mark, null);
+	}
+
+	private static int markToLimit(char[] chars, int offset, int maxReadLimit, int maxSizeLimit, int mark, String source) {
 		// see whether we can include the last value,
 		// which might otherwise be excluded by size exceeded due to whitespace
 		// or as a corner case. 
@@ -244,29 +287,13 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 					break;
 				}
 				if(previousOffset < maxSizeLimit) {
-					// check if there is a proper terminator
-					// after the current offset
-					
-					int nextOffset = offset;
-					
-					while(nextOffset < maxReadLimit) {
-						if(chars[nextOffset] > 0x20) {
-							switch(chars[nextOffset]) {
-							case ',':
-							case ']':
-							case '}': {
-								// chars[nextOffset] must be a value of some sorts
-								return previousOffset + 1;
-							}
-							default : {
-								// do nothing
-							}
-							
-							}
-							break;
+					// Check the terminator in the original input if whitespace extends past the prefix.
+					for(int next = offset; next < maxReadLimit; next++) {
+						char c = source == null ? chars[next] : source.charAt(next);
+						if(c > 0x20) {
+							return c == ',' || c == ']' || c == '}' ? previousOffset + 1 : -1;
 						}
-						nextOffset++;
-					}									
+					}
 				}
 				
 				break;

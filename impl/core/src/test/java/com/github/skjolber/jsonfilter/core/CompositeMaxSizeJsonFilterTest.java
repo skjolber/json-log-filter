@@ -12,13 +12,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
-
-import com.github.skjolber.jsonfilter.JsonFilterMetrics;
-import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
+import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.DefaultJsonFilter;
+import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
 import com.github.skjolber.jsonfilter.test.DefaultJsonFilterTest;
 import com.github.skjolber.jsonfilter.test.Generator;
 import com.github.skjolber.jsonfilter.test.cache.MaxSizeJsonFilterPair.MaxSizeJsonFilterFunction;
@@ -330,15 +329,34 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	}
 
 	@Test
-	public void valueAroundEndOfCopiedStart() {
-		// max size 10 copies 4106 characters
-		for(int length = 4085; length < 4115; length++) {
+	public void valueAroundEndOfPrefix() {
+		String padding = " ".repeat(50);
+		for(int length = 0; length <= 16; length++) {
 			String text = "a".repeat(length);
 			String space = " ".repeat(length);
 			for(String rest : new String[] {"", ",2", " ,2", "  "}) {
-				assertStringSameAsCharacters("[1,\"" + text + "\"" + rest + "]" + space, 10);
-				assertStringSameAsCharacters("[1,2" + space + rest + "]" + space, 10);
-				assertStringSameAsCharacters("[1,2" + space + rest + "]" + space, 5);
+				assertStringSameAsCharacters("[1,\"" + text + "\"" + rest + "]" + padding, 10);
+				assertStringSameAsCharacters("[1,2" + space + rest + "]" + padding, 10);
+				assertStringSameAsCharacters("[1,2" + space + rest + "]" + padding, 5);
+			}
+		}
+	}
+
+	@Test
+	public void quoteAndEscapesAcrossPrefixBoundary() {
+		int maxSize = 16;
+		String prefix = "[1,\"";
+		String padding = " ".repeat(50);
+		for(int slashes = 0; slashes <= 5; slashes++) {
+			// Split a run of backslashes, or put the following quote just inside or outside the copy.
+			for(int end = maxSize - 1; end <= maxSize + slashes + 1; end++) {
+				String start = prefix + "a".repeat(end - prefix.length() - slashes) + "\\".repeat(slashes) + "\"";
+				String rest = slashes % 2 == 0 ? "]" : "continued\"]";
+				assertStringSameAsCharacters(start + rest + padding, maxSize);
+				if(slashes % 2 == 1) {
+					// The only candidate closing quote is escaped.
+					assertStringSameAsCharacters(start + padding, maxSize);
+				}
 			}
 		}
 	}
