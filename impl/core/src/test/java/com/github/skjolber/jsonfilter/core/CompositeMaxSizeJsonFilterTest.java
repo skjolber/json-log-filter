@@ -342,6 +342,23 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		}
 	}
 
+	/** Content after the root object or array is not written beyond max size, and neither are the characters added to the copy. */
+	@Test
+	public void contentAfterEndOfDocument() {
+		String rest = "x".repeat(100);
+		for(String json : new String[] {"{]]\\\"{", "[1]\"" + rest + "\"", "{}\"\\\"" + rest + "\"", "[]]]]]]]]]]]]]]]" + rest, "[1]]]\"" + rest + "\",1"}) {
+			for(int maxSize = 2; maxSize <= json.length() / 2; maxSize++) {
+				assertStringSameAsCharacters(json, maxSize);
+
+				String output = new CompositeMaxSizeJsonFilter(maxSize).process(json);
+				assertTrue(output == null || output.length() <= maxSize);
+
+				byte[] bytes = new CompositeMaxSizeJsonFilter(maxSize).process(json.getBytes(StandardCharsets.UTF_8));
+				assertEquals(output, bytes != null ? new String(bytes, StandardCharsets.UTF_8) : null);
+			}
+		}
+	}
+
 	@Test
 	public void truncatedDocuments() {
 		String json = "[12 , \"a\\\\\" ,{\"b\\\"c\" : \"d\\\\\\\"e\" } , [ ] , \"f,]\" , true ]";

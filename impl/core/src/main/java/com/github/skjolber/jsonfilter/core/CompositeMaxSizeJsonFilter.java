@@ -59,15 +59,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public String process(String jsonString) {
-		if(!mustConstrainMaxSize(jsonString.length())) {
-			// the document fits, so the output is the input
-			return jsonString;
-		}
-		if(usePrefix(jsonString)) {
-			StringBuilder output = new StringBuilder(maxSize);
-			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, null) ? output.toString() : null;
-		}
-		return super.process(jsonString);
+		return process(jsonString, (JsonFilterMetrics)null);
 	}
 
 	@Override
@@ -80,27 +72,48 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 			}
 			return jsonString;
 		}
-		if(usePrefix(jsonString)) {
+		if(isStartSufficient(jsonString)) {
+			// max size is at most half the length of the document
 			StringBuilder output = new StringBuilder(maxSize);
-			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, metrics) ? output.toString() : null;
+			return processStart(jsonString, output, metrics) ? output.toString() : null;
 		}
 		return super.process(jsonString, metrics);
 	}
 
 	@Override
 	public boolean process(String jsonString, StringBuilder output) {
-		if(usePrefix(jsonString)) {
-			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, null);
-		}
-		return super.process(jsonString, output);
+		return process(jsonString, output, null);
 	}
 
 	@Override
 	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
-		if(usePrefix(jsonString)) {
-			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, metrics);
+		if(isStartSufficient(jsonString)) {
+			return processStart(jsonString, output, metrics);
 		}
 		return super.process(jsonString, output, metrics);
+	}
+
+	/**
+	 * Whether to copy only the start of the document: when it is scanned from the start, and is an object or array.
+	 * Other documents are not cut in the same way: there is no smaller valid document for a single value, and leading
+	 * whitespace is left to the regular scan.
+	 */
+
+	private boolean isStartSufficient(String jsonString) {
+		return isScanFromStart(jsonString.length()) && isObjectOrArray(jsonString.charAt(0));
+	}
+
+	/** Whether the scan from the start reads the least, i.e. the document is at least twice the max size. */
+	private boolean isScanFromStart(int length) {
+		return maxSize <= length - maxSize;
+	}
+
+	private static boolean isObjectOrArray(int c) {
+		return c == '{' || c == '[';
+	}
+
+	private boolean processStart(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
+		return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, metrics);
 	}
 
 	/**
@@ -113,10 +126,10 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	 */
 
 	private char[] getStart(String jsonString) {
-		int quote = jsonString.indexOf('"', maxSize);
-		while(quote != -1 && isEscaped(jsonString, quote)) {
+		int quote = maxSize - 1;
+		do {
 			quote = jsonString.indexOf('"', quote + 1);
-		}
+		} while(quote != -1 && isEscaped(jsonString, quote));
 
 		int next = maxSize;
 		while(next < jsonString.length() - 1 && jsonString.charAt(next) <= 0x20) {
@@ -142,15 +155,6 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 		return (quote - offset) % 2 == 0;
 	}
 
-	private boolean usePrefix(String jsonString) {
-		if(maxSize > jsonString.length() / 2) {
-			return false;
-		}
-		// Scalars and documents with leading whitespace can be written in full.
-		char c = jsonString.charAt(0);
-		return c == '{' || c == '[';
-	}
-
 	@Override
 	public byte[] process(byte[] chars, int offset, int length) {
 		return process(chars, offset, length, (JsonFilterMetrics)null);
@@ -174,7 +178,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	public boolean process(final char[] chars, int offset, int length, final StringBuilder buffer, JsonFilterMetrics metrics) {
-		if (!mustConstrainMaxSize(length) || maxSize <= length - maxSize || (chars[offset] != '{' && chars[offset] != '[')) {
+		if (!mustConstrainMaxSize(length) || isScanFromStart(length) || !isObjectOrArray(chars[offset])) {
 			return forwardFilter.process(chars, offset, length, buffer, metrics);
 		} else {
 			return backwardFilter.process(chars, offset, length, buffer, metrics);
@@ -186,7 +190,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	public boolean process(byte[] chars, int offset, int length, ResizableByteArrayOutputStream output, JsonFilterMetrics metrics) {
-		if (!mustConstrainMaxSize(length) || maxSize <= length - maxSize || (chars[offset] != '{' && chars[offset] != '[')) {
+		if (!mustConstrainMaxSize(length) || isScanFromStart(length) || !isObjectOrArray(chars[offset])) {
 			return forwardFilter.process(chars, offset, length, output, metrics);
 		} else {
 			return backwardFilter.process(chars, offset, length, output, metrics);

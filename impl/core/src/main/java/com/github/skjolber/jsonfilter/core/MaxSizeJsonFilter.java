@@ -182,6 +182,10 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 				
 				closeStructure(bracketLevel, squareBrackets, buffer);
 			} else {
+				if(offset > maxSizeLimit + bracketLevel) {
+					// more content after the end of the root object or array, and beyond the original limit
+					throw new IllegalArgumentException("Expected end of document");
+				}
 				buffer.append(chars, flushOffset, offset - flushOffset);				
 			}
 	}
@@ -380,6 +384,10 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 			
 			closeStructure(bracketLevel, squareBrackets, output);
 		} else {
+			if(offset > maxSizeLimit + bracketLevel) {
+				// more content after the end of the root object or array, and beyond the original limit
+				throw new IllegalArgumentException("Expected end of document");
+			}
 			output.write(chars, flushOffset, offset - flushOffset);
 		}
 	}
