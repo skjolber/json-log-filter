@@ -343,6 +343,19 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	}
 
 	@Test
+	public void truncatedDocuments() {
+		String json = "[12 , \"a\\\\\" ,{\"b\\\"c\" : \"d\\\\\\\"e\" } , [ ] , \"f,]\" , true ]";
+		for(int length = 4; length <= json.length(); length++) {
+			for(String end : new String[] {"", " \n\t", " ".repeat(100)}) {
+				String document = json.substring(0, length) + end;
+				for(int maxSize = 2; maxSize <= document.length() / 2; maxSize++) {
+					assertStringSameAsCharacters(document, maxSize);
+				}
+			}
+		}
+	}
+
+	@Test
 	public void quoteAndEscapesAcrossPrefixBoundary() {
 		int maxSize = 16;
 		String prefix = "[1,\"";

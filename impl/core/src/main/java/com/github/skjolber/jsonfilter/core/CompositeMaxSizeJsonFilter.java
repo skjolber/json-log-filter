@@ -62,7 +62,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 		}
 		if(usePrefix(jsonString)) {
 			StringBuilder output = new StringBuilder(maxSize);
-			return forwardFilter.processPrefix(jsonString, output, null) ? output.toString() : null;
+			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, null) ? output.toString() : null;
 		}
 		return super.process(jsonString);
 	}
@@ -79,7 +79,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 		}
 		if(usePrefix(jsonString)) {
 			StringBuilder output = new StringBuilder(maxSize);
-			return forwardFilter.processPrefix(jsonString, output, metrics) ? output.toString() : null;
+			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, metrics) ? output.toString() : null;
 		}
 		return super.process(jsonString, metrics);
 	}
@@ -87,7 +87,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	@Override
 	public boolean process(String jsonString, StringBuilder output) {
 		if(usePrefix(jsonString)) {
-			return forwardFilter.processPrefix(jsonString, output, null);
+			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, null);
 		}
 		return super.process(jsonString, output);
 	}
@@ -95,9 +95,48 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	@Override
 	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
 		if(usePrefix(jsonString)) {
-			return forwardFilter.processPrefix(jsonString, output, metrics);
+			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, metrics);
 		}
 		return super.process(jsonString, output, metrics);
+	}
+
+	/**
+	 * Copy the start of the document, for the scan from the start. The scan stops at max size, but can read beyond it to find
+	 * <ul>
+	 *   <li>the end of a string: a quote is added if the document has one, otherwise the scan fails, as the string is not terminated.</li>
+	 *   <li>whether a value is complete, from the next character which is not whitespace: this character is added.</li>
+	 * </ul>
+	 * Neither is written, as they are beyond max size.
+	 */
+
+	private char[] getStart(String jsonString) {
+		int quote = jsonString.indexOf('"', maxSize);
+		while(quote != -1 && isEscaped(jsonString, quote)) {
+			quote = jsonString.indexOf('"', quote + 1);
+		}
+
+		int next = maxSize;
+		while(next < jsonString.length() - 1 && jsonString.charAt(next) <= 0x20) {
+			next++;
+		}
+		char c = jsonString.charAt(next);
+
+		char[] chars = new char[quote != -1 ? maxSize + 2 : maxSize + 1];
+		jsonString.getChars(0, maxSize, chars, 0);
+		// must neither end a string, escape the quote nor be whitespace
+		chars[maxSize] = c == '"' || c == '\\' || c <= 0x20 ? ':' : c;
+		if(quote != -1) {
+			chars[maxSize + 1] = '"';
+		}
+		return chars;
+	}
+
+	private static boolean isEscaped(String jsonString, int quote) {
+		int offset = quote - 1;
+		while(offset >= 0 && jsonString.charAt(offset) == '\\') {
+			offset--;
+		}
+		return (quote - offset) % 2 == 0;
 	}
 
 	private boolean usePrefix(String jsonString) {
