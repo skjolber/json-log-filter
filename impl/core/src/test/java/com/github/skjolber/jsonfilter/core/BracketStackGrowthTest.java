@@ -82,6 +82,56 @@ public class BracketStackGrowthTest {
 		}
 	}
 
+	/** A deep subtree which is completed before the cut, or dropped by it, must not depend on the direction of the scan. */
+	@Test
+	public void testSameResultInBothDirections() {
+		for(int depth : new int[] {499, 500, 501, 502, 600}) {
+			String subtree = "[".repeat(depth) + "0" + "]".repeat(depth);
+			String[] documents = {
+				subtree,
+				"[".repeat(depth) + "0" + "]".repeat(depth - 1) + ",1]",
+				"[" + subtree + ",1,2]",
+				"[1,2," + subtree + "]",
+				"{\"a\":" + subtree + ",\"b\":" + subtree + "}"
+			};
+			for(String json : documents) {
+				for(int maxSize = 2; maxSize < json.length(); maxSize++) {
+					String expected = new MaxSizeJsonFilter(maxSize).process(json);
+					String name = "depth " + depth + " max size " + maxSize + " length " + json.length();
+
+					assertProcess(new MaxSizeFromEndJsonFilter(maxSize), json, expected, name);
+					CompositeMaxSizeJsonFilter composite = new CompositeMaxSizeJsonFilter(maxSize);
+					assertProcess(composite, json, expected, name);
+					if(expected != null) {
+						assertTrue(expected.length() <= maxSize, name);
+					}
+				}
+			}
+		}
+	}
+
+	/** Trailing whitespace makes the composite filter scan from the start. */
+	@Test
+	public void testTrailingWhitespaceDoesNotChangeResult() {
+		String json = "[".repeat(501) + "0" + "]".repeat(500) + ",1]";
+		String expected = "[".repeat(501) + "0" + "]".repeat(501);
+		CompositeMaxSizeJsonFilter filter = new CompositeMaxSizeJsonFilter(1004);
+		assertProcess(filter, json, expected, "from end");
+		assertProcess(filter, json + " ".repeat(1003), expected, "from start");
+	}
+
+	private static void assertProcess(JsonFilter filter, String json, String expected, String name) {
+		// with an offset
+		String padded = "[[" + json + "]]";
+		StringBuilder output = new StringBuilder();
+		assertEquals(expected != null, filter.process(padded.toCharArray(), 2, json.length(), output), name);
+		assertEquals(expected != null ? expected : "", output.toString(), name);
+
+		ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(16);
+		assertEquals(expected != null, filter.process(padded.getBytes(StandardCharsets.UTF_8), 2, json.length(), stream), name);
+		assertEquals(expected != null ? expected : "", new String(stream.toByteArray(), StandardCharsets.UTF_8), name);
+	}
+
 	private static void assertMaxLevels(JsonFilter filter, String json, int depth) {
 		String name = filter.getClass().getSimpleName() + " depth " + depth;
 		StringBuilder output = new StringBuilder("x");

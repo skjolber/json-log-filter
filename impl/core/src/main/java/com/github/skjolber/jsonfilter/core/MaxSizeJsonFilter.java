@@ -143,7 +143,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 						
 						bracketLevel++;
 						if(bracketLevel >= squareBrackets.length) {
-							squareBrackets = BracketStack.grow(squareBrackets);
+							squareBrackets = BracketStack.growWithoutLimit(squareBrackets);
 						}
 						
 						offset++;
@@ -172,6 +172,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 			}
 			
 			if(bracketLevel > 0) {
+				BracketStack.checkLevels(bracketLevel);
 				int markLimit = markToLimit(chars, offset, flushOffset + length, maxSizeLimit, mark);
 				if(markLimit != -1) {
 					buffer.append(chars, flushOffset, markLimit - flushOffset);
@@ -340,7 +341,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 					
 					bracketLevel++;
 					if(bracketLevel >= squareBrackets.length) {
-						squareBrackets = BracketStack.grow(squareBrackets);
+						squareBrackets = BracketStack.growWithoutLimit(squareBrackets);
 					}
 					
 					offset++;
@@ -368,6 +369,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		}
 
 		if(bracketLevel > 0) {
+			BracketStack.checkLevels(bracketLevel);
 			int markLimit = markToLimit(chars, offset, flushOffset + length, maxSizeLimit, mark);
 			if(markLimit != -1) {
 				output.write(chars, flushOffset, markLimit - flushOffset);
