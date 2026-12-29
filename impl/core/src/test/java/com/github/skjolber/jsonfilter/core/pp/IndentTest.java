@@ -64,26 +64,21 @@ public class IndentTest {
 	}
 
 	@Test
-	public void indentsUpToMaxLevels() {
-		for(int preparedLevels : new int[] {1, 5, 32, 63, 64}) {
+	public void indentStartsOverAtMaxLevels() {
+		// the result does not depend on the number of prepared levels
+		for(int preparedLevels : new int[] {1, 5, 32, 63, 64, 65, 100}) {
 			Indent indent = Indent.newBuilder().withPreparedLevels(preparedLevels).build();
-			for(int level : new int[] {0, 1, 31, 32, 33, 63, 64}) {
+			for(int level : new int[] {0, 1, 31, 32, 33, 62, 63}) {
 				assertIndent(indent, level, level);
 			}
-			for(int level : new int[] {65, 66, 100, 1000, Integer.MAX_VALUE}) {
-				assertIndent(indent, level, Indent.MAX_LEVELS);
-			}
+			assertIndent(indent, 64, 0);
+			assertIndent(indent, 65, 1);
+			assertIndent(indent, 100, 36);
+			assertIndent(indent, 127, 63);
+			assertIndent(indent, 128, 0);
+			assertIndent(indent, 129, 1);
+			assertIndent(indent, Integer.MAX_VALUE, 63);
 		}
-	}
-
-	@Test
-	public void indentsAllPreparedLevels() {
-		Indent indent = Indent.newBuilder().withPreparedLevels(100).build();
-		for(int level : new int[] {64, 65, 99, 100}) {
-			assertIndent(indent, level, level);
-		}
-		assertIndent(indent, 101, 100);
-		assertIndent(indent, 1000, 100);
 	}
 
 	private static void assertIndent(Indent indent, int level, int expectedLevels) {

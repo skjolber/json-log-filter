@@ -255,7 +255,7 @@ public class PrettyPrintingJsonFilterTest extends DefaultJsonFilterTest {
 		String bytes = new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8);
 
 		// line break, indent and bracket
-		assertTrue(chars.length() <= json.length() * (1 + 2 * Indent.MAX_LEVELS + 1));
+		assertTrue(chars.length() <= json.length() * (1 + 2 * (Indent.MAX_LEVELS - 1) + 1));
 		assertEquals(json, chars.replaceAll("\\s", ""));
 		assertEquals(chars, bytes);
 	}

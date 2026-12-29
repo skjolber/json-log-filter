@@ -10,14 +10,14 @@ import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
  * 
  * Keeps a set of prepared indent strings for improved performance.<br><br>
  *
- * Levels beyond {@link #MAX_LEVELS} have the same indent, as the size of the output is otherwise quadratic for documents
- * with many levels. More levels can be used by preparing them.
+ * The indent starts over from zero for each {@link #MAX_LEVELS} levels, as the size of the output is otherwise quadratic
+ * for documents with many levels.
  *
  */
 
 public class Indent {
 
-	/** Max levels to indent, unless more are prepared. */
+	/** The indent is the level modulo this number, so level 64 is not indented, and level 65 is indented once. */
 	public static final int MAX_LEVELS = 64;
 	
 	public static Builder newBuilder() {
@@ -51,6 +51,13 @@ public class Indent {
 			return this;
 		}
 		
+		/**
+		 * Set the number of levels to prepare. No more than {@link Indent#MAX_LEVELS} - 1 are used.
+		 *
+		 * @param preparedLevels number of levels
+		 * @return this
+		 */
+
 		public Builder withPreparedLevels(int preparedLevels) {
 			if(preparedLevels < 1) {
 				throw new IllegalArgumentException("Expected at least one prepared level, got " + preparedLevels);
@@ -157,12 +164,13 @@ public class Indent {
 	}
 	
 	public void append(ResizableByteArrayOutputStream stream, int level) {
+		if(level >= MAX_LEVELS) {
+			level %= MAX_LEVELS;
+		}
 		if(level < charIndentations.length) {
 			stream.write(byteIndentations[level], 0, byteIndentations[level].length);
 		} else {
 			// do not ensure capacity here, leave that up to the caller
-			level = Math.min(level, Math.max(MAX_LEVELS, preparedLevels));
-
 			// append a longer intent than we have prepared
 			byte[] bs = byteIndentations[level % preparedLevels];
 			
@@ -175,12 +183,13 @@ public class Indent {
 	}
 
 	public void append(StringBuilder buffer, int level) {
+		if(level >= MAX_LEVELS) {
+			level %= MAX_LEVELS;
+		}
 		if(level < charIndentations.length) {
 			buffer.append(charIndentations[level]);
 		} else {
 			// do not ensure capacity here, leave that up to the caller
-			level = Math.min(level, Math.max(MAX_LEVELS, preparedLevels));
-
 			// append a longer intent than we have prepared
 			buffer.append(charIndentations[level % preparedLevels]);
 
