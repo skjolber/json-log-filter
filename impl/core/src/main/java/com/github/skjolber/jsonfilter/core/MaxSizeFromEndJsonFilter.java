@@ -124,6 +124,9 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		int mark = 0;
 		int markBracketLevel = 0;
 
+		// the comma or bracket after the mark
+		int next = jsonString.length();
+
 		loop:
 		while(pos >= 0) {
 			char c = jsonString.charAt(pos);
@@ -140,6 +143,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 						break loop;
 					}
 					bracketLevel++;
+					next = pos;
 					break;
 				}
 				case '{':
@@ -150,6 +154,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 						break loop;
 					}
 					bracketLevel--;
+					next = pos;
 					break;
 				}
 				case ',':
@@ -158,6 +163,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 						markBracketLevel = bracketLevel;
 						break loop;
 					}
+					next = pos;
 					break;
 				case '"':
 					pos = findPreviousQuote(jsonString, pos);
@@ -168,7 +174,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		}
 
 		if(markBracketLevel > 0) {
-			buffer.append(jsonString, 0, findEnd(jsonString, mark, maxSize - markBracketLevel));
+			buffer.append(jsonString, 0, findEnd(jsonString, mark, next, maxSize - markBracketLevel));
 			MaxSizeJsonFilter.closeStructure(markBracketLevel, squareBrackets, buffer);
 		} else if(mark > 0) {
 			// root structure closed within budget, only trailing whitespace exceeds it
@@ -178,42 +184,22 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 	}
 
 	/**
-	 * Find the end of the content to keep: after the last value if it is complete and fits, otherwise the mark. This is
-	 * the same as {@link MaxSizeJsonFilter#markToLimit(char[], int, int, int, int)}, starting where the scan from the start stops.
+	 * Find the end of the content to keep: after the value which follows the mark if it fits, otherwise the mark.
+	 *
+	 * @param next offset of the comma or bracket after the mark
 	 */
 
-	private static int findEnd(String jsonString, int mark, int limit) {
-		int next = mark;
-		while(next < limit) {
-			if(jsonString.charAt(next) == '"') {
-				next = findNextQuote(jsonString, next);
-			}
-			next++;
-		}
-
-		int last = next - 1;
-		while(last >= mark && jsonString.charAt(last) <= 0x20) {
-			last--;
-		}
-		if(last < mark || last >= limit) {
+	private static int findEnd(String jsonString, int mark, int next, int limit) {
+		if(next == jsonString.length() || jsonString.charAt(next) == '{' || jsonString.charAt(next) == '[') {
+			// the value is not complete
 			return mark;
 		}
-		char c = jsonString.charAt(last);
-		if(c == '{' || c == '[' || c == ',') {
-			return mark;
+		int end = next;
+		while(end > mark && jsonString.charAt(end - 1) <= 0x20) {
+			end--;
 		}
-
-		// a value is followed by a comma or closing bracket, as opposed to a field name
-		while(next < jsonString.length() && jsonString.charAt(next) <= 0x20) {
-			next++;
-		}
-		if(next < jsonString.length()) {
-			c = jsonString.charAt(next);
-			if(c == ',' || c == ']' || c == '}') {
-				return last + 1;
-			}
-		}
-		return mark;
+		// there is no value if only the comma at the mark is left
+		return end > limit || (end == mark + 1 && jsonString.charAt(mark) == ',') ? mark : end;
 	}
 
 	private static int findPreviousQuote(String jsonString, int offset) {
@@ -221,16 +207,6 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 			offset = jsonString.lastIndexOf('"', offset - 1);
 			if(offset == -1) {
 				throw new IllegalArgumentException("Expected start of string");
-			}
-		} while(MaxSizeJsonFilter.isEscaped(jsonString, offset));
-		return offset;
-	}
-
-	private static int findNextQuote(String jsonString, int offset) {
-		do {
-			offset = jsonString.indexOf('"', offset + 1);
-			if(offset == -1) {
-				throw new IllegalArgumentException("Expected end of string");
 			}
 		} while(MaxSizeJsonFilter.isEscaped(jsonString, offset));
 		return offset;

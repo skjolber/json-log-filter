@@ -359,7 +359,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		}
 	}
 
-	/** The String is scanned directly when scanning from the end. */
+	/** The String is scanned directly when scanning from the end. The result is the same for valid documents. */
 	@Test
 	public void largeStringDocumentsFromEnd() {
 		String object = "{\"a\\\\\" : \"b\\\"c\" , \"d\" : 123 , \"e\":[ true,\"f\" ] } ";
@@ -373,10 +373,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 			"[" + "\",\" , \": \",{\",a\" : \"],\" , \" : \":\"\"},\"\",".repeat(200) + "1]",
 			"[" + (object + ",").repeat(100) + "[".repeat(450) + object + "]".repeat(450) + "," + (object + ",").repeat(60) + "1]",
 			// many levels
-			"[".repeat(3000) + object + ("]," + object).repeat(100) + "]".repeat(2900),
-			// not valid
-			"[1," + "\"\"".repeat(5000),
-			"[" + (object + ",").repeat(100) + "\\\"" + (object + ",").repeat(60) + "1]"
+			"[".repeat(3000) + object + ("]," + object).repeat(100) + "]".repeat(2900)
 		};
 		for(String document : documents) {
 			int length = document.length();

@@ -84,15 +84,9 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
-		if(jsonString.length() <= maxSize || !isObjectOrArray(jsonString.charAt(0))) {
-			// written in full, or starts with whitespace
-			return super.process(jsonString, output, metrics);
+		if(jsonString.length() <= maxSize || isScanFromStart(jsonString.length()) || !isObjectOrArray(jsonString.charAt(0))) {
+			return forwardFilter.process(jsonString, output, metrics);
 		}
-		if(isScanFromStart(jsonString.length())) {
-			// copy only the part which is scanned
-			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, metrics);
-		}
-		// scans the String directly
 		return backwardFilter.process(jsonString, output, metrics);
 	}
 
@@ -103,37 +97,6 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
 	private static boolean isObjectOrArray(int c) {
 		return c == '{' || c == '[';
-	}
-
-	/**
-	 * Copy the start of the document, for the scan from the start. The scan stops at max size, but can read beyond it to find
-	 * <ul>
-	 *   <li>the end of a string: a quote is added if the document has one, otherwise the scan fails, as the string is not terminated.</li>
-	 *   <li>whether a value is complete, from the next character which is not whitespace: this character is added.</li>
-	 * </ul>
-	 * Neither is written, as they are beyond max size.
-	 */
-
-	private char[] getStart(String jsonString) {
-		int quote = maxSize - 1;
-		do {
-			quote = jsonString.indexOf('"', quote + 1);
-		} while(quote != -1 && MaxSizeJsonFilter.isEscaped(jsonString, quote));
-
-		int next = maxSize;
-		while(next < jsonString.length() - 1 && jsonString.charAt(next) <= 0x20) {
-			next++;
-		}
-		char c = jsonString.charAt(next);
-
-		char[] chars = new char[quote != -1 ? maxSize + 2 : maxSize + 1];
-		jsonString.getChars(0, maxSize, chars, 0);
-		// must neither end a string, escape the quote nor be whitespace
-		chars[maxSize] = c == '"' || c == '\\' || c <= 0x20 ? ':' : c;
-		if(quote != -1) {
-			chars[maxSize + 1] = '"';
-		}
-		return chars;
 	}
 
 	@Override

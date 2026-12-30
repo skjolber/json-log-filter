@@ -29,6 +29,9 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayRangesFilter;
 
 public class MaxSizeJsonFilter extends AbstractJsonFilter {
 
+	/** Many searches for the next quote are slower than copying the document and scanning the string, for example for embedded JSON. */
+	private static final int MAX_ESCAPED_QUOTES = 64;
+
 	public MaxSizeJsonFilter(String pruneMessage, String anonymizeMessage, String truncateMessage, int maxSize) {
 		super(-1, maxSize, pruneMessage, anonymizeMessage, truncateMessage);
 	}
@@ -39,11 +42,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public String process(String jsonString) {
-		if(!mustConstrainMaxSize(jsonString.length())) {
-			// the document fits, so the output is the input
-			return jsonString;
-		}
-		return super.process(jsonString);
+		return process(jsonString, (JsonFilterMetrics)null);
 	}
 
 	@Override
@@ -56,7 +55,59 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 			}
 			return jsonString;
 		}
-		return super.process(jsonString, metrics);
+		StringBuilder output = new StringBuilder(Math.min(maxSize, jsonString.length()));
+		return process(jsonString, output, metrics) ? output.toString() : null;
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output) {
+		return process(jsonString, output, null);
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
+		if(jsonString.length() <= maxSize || (jsonString.charAt(0) != '{' && jsonString.charAt(0) != '[')) {
+			// written in full, or starts with whitespace
+			return super.process(jsonString, output, metrics);
+		}
+
+		return process(getStart(jsonString), 0, jsonString.length(), output, metrics);
+	}
+
+	/**
+	 * Copy the start of the document, which is the only part which is scanned. The scan stops at max size, but can read beyond it to find
+	 * <ul>
+	 *   <li>the end of a string: a quote is added if the document has one, otherwise the scan fails, as the string is not terminated.</li>
+	 *   <li>whether a value is complete, from the next character which is not whitespace: this character is added.</li>
+	 * </ul>
+	 * Neither is written, as they are beyond max size. The whole document is copied if there are many escaped quotes.
+	 */
+
+	private char[] getStart(String jsonString) {
+		int quote = maxSize - 1;
+		int count = 0;
+		do {
+			if(count == MAX_ESCAPED_QUOTES) {
+				return jsonString.toCharArray();
+			}
+			count++;
+			quote = jsonString.indexOf('"', quote + 1);
+		} while(quote != -1 && isEscaped(jsonString, quote));
+
+		int next = maxSize;
+		while(next < jsonString.length() - 1 && jsonString.charAt(next) <= 0x20) {
+			next++;
+		}
+		char c = jsonString.charAt(next);
+
+		char[] chars = new char[quote != -1 ? maxSize + 2 : maxSize + 1];
+		jsonString.getChars(0, maxSize, chars, 0);
+		// must neither end a string, escape the quote nor be whitespace
+		chars[maxSize] = c == '"' || c == '\\' || c <= 0x20 ? ':' : c;
+		if(quote != -1) {
+			chars[maxSize + 1] = '"';
+		}
+		return chars;
 	}
 
 	@Override
