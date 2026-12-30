@@ -359,7 +359,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		}
 	}
 
-	/** Only the end is copied when scanning from the end, unless there are few quotes or many levels. */
+	/** The String is scanned directly when scanning from the end. */
 	@Test
 	public void largeStringDocumentsFromEnd() {
 		String object = "{\"a\\\\\" : \"b\\\"c\" , \"d\" : 123 , \"e\":[ true,\"f\" ] } ";
@@ -372,9 +372,9 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 			// strings which start and end like the content between strings
 			"[" + "\",\" , \": \",{\",a\" : \"],\" , \" : \":\"\"},\"\",".repeat(200) + "1]",
 			"[" + (object + ",").repeat(100) + "[".repeat(450) + object + "]".repeat(450) + "," + (object + ",").repeat(60) + "1]",
-			// more levels than there is room for: the whole document is copied
+			// many levels
 			"[".repeat(3000) + object + ("]," + object).repeat(100) + "]".repeat(2900),
-			// not valid: no place to cut within the end
+			// not valid
 			"[1," + "\"\"".repeat(5000),
 			"[" + (object + ",").repeat(100) + "\\\"" + (object + ",").repeat(60) + "1]"
 		};

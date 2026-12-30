@@ -88,11 +88,12 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 			// written in full, or starts with whitespace
 			return super.process(jsonString, output, metrics);
 		}
-		// copy only the part which is scanned
 		if(isScanFromStart(jsonString.length())) {
+			// copy only the part which is scanned
 			return forwardFilter.process(getStart(jsonString), 0, jsonString.length(), output, metrics);
 		}
-		return backwardFilter.processEnd(jsonString, output, metrics);
+		// scans the String directly
+		return backwardFilter.process(jsonString, output, metrics);
 	}
 
 	/** Whether the scan from the start reads the least, i.e. the document is at least twice the max size. */
@@ -117,7 +118,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 		int quote = maxSize - 1;
 		do {
 			quote = jsonString.indexOf('"', quote + 1);
-		} while(quote != -1 && isEscaped(jsonString, quote));
+		} while(quote != -1 && MaxSizeJsonFilter.isEscaped(jsonString, quote));
 
 		int next = maxSize;
 		while(next < jsonString.length() - 1 && jsonString.charAt(next) <= 0x20) {
@@ -133,14 +134,6 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 			chars[maxSize + 1] = '"';
 		}
 		return chars;
-	}
-
-	static boolean isEscaped(String jsonString, int quote) {
-		int offset = quote - 1;
-		while(offset >= 0 && jsonString.charAt(offset) == '\\') {
-			offset--;
-		}
-		return (quote - offset) % 2 == 0;
 	}
 
 	@Override

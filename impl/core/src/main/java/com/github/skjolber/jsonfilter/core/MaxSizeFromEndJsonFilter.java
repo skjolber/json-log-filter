@@ -48,18 +48,6 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayRangesFilter;
  */
 public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 
-	/**
-	 * Room for closing brackets. Each open level moves the cut one character towards the start of the document, and the number of
-	 * levels is not known before the scan. With more levels than this, the whole document is copied.
-	 */
-	private static final int RESERVED_CLOSING_BRACKETS = 500;
-
-	/**
-	 * Max number of characters to search for quotes. Without a limit, a document with one long string or only numbers is
-	 * searched all the way to the start, only to be copied in full anyway.
-	 */
-	private static final int MAX_QUOTE_SEARCH = 4096;
-
 	public MaxSizeFromEndJsonFilter(String pruneMessage, String anonymizeMessage, String truncateMessage, int maxSize) {
 		super(-1, maxSize, pruneMessage, anonymizeMessage, truncateMessage);
 	}
@@ -70,11 +58,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public String process(String jsonString) {
-		if(!mustConstrainMaxSize(jsonString.length())) {
-			// the document fits, so the output is the input
-			return jsonString;
-		}
-		return super.process(jsonString);
+		return process(jsonString, (JsonFilterMetrics)null);
 	}
 
 	@Override
@@ -87,7 +71,169 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 			}
 			return jsonString;
 		}
-		return super.process(jsonString, metrics);
+		StringBuilder output = new StringBuilder(Math.min(maxSize, jsonString.length()));
+		return process(jsonString, output, metrics) ? output.toString() : null;
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output) {
+		return process(jsonString, output, null);
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
+		if(jsonString.length() <= maxSize || (jsonString.charAt(0) != '{' && jsonString.charAt(0) != '[')) {
+			// written in full, or starts with whitespace
+			return super.process(jsonString, output, metrics);
+		}
+
+		int bufferLength = output.length();
+
+		try {
+			processMaxSizeFromEnd(jsonString, maxSize, output);
+
+			if(metrics != null) {
+				int written = output.length() - bufferLength;
+
+				metrics.onInput(jsonString.length());
+				if(written < jsonString.length()) {
+					metrics.onMaxSize(jsonString.length() - written);
+				}
+				metrics.onOutput(written);
+			}
+			return true;
+		} catch(Exception e) {
+			// do not leave partial output in the buffer
+			output.setLength(bufferLength);
+			return false;
+		}
+	}
+
+	/**
+	 * Backward scan directly on the {@code String}, so that the start, which is not scanned, is not copied to an array
+	 * first. This is the same scan as in {@link #processMaxSizeFromEnd(char[], int, int, int, StringBuilder)}, see there for the
+	 * comparisons with max size.
+	 */
+
+	private static void processMaxSizeFromEnd(String jsonString, int maxSize, StringBuilder buffer) {
+		int pos = jsonString.length() - 1;
+
+		int bracketLevel = 0;
+		boolean[] squareBrackets = new boolean[32];
+
+		int mark = 0;
+		int markBracketLevel = 0;
+
+		loop:
+		while(pos >= 0) {
+			char c = jsonString.charAt(pos);
+			switch(c) {
+				case '}':
+				case ']': {
+					if(bracketLevel >= squareBrackets.length) {
+						squareBrackets = Arrays.copyOf(squareBrackets, squareBrackets.length * 2);
+					}
+					squareBrackets[bracketLevel] = c == ']';
+					if(pos + 1 + bracketLevel < maxSize) {
+						mark = pos + 1;
+						markBracketLevel = bracketLevel;
+						break loop;
+					}
+					bracketLevel++;
+					break;
+				}
+				case '{':
+				case '[': {
+					if(pos + 1 + bracketLevel <= maxSize) {
+						mark = pos + 1;
+						markBracketLevel = bracketLevel;
+						break loop;
+					}
+					bracketLevel--;
+					break;
+				}
+				case ',':
+					if(pos + bracketLevel < maxSize) {
+						mark = pos;
+						markBracketLevel = bracketLevel;
+						break loop;
+					}
+					break;
+				case '"':
+					pos = findPreviousQuote(jsonString, pos);
+					break;
+				default:
+			}
+			pos--;
+		}
+
+		if(markBracketLevel > 0) {
+			buffer.append(jsonString, 0, findEnd(jsonString, mark, maxSize - markBracketLevel));
+			MaxSizeJsonFilter.closeStructure(markBracketLevel, squareBrackets, buffer);
+		} else if(mark > 0) {
+			// root structure closed within budget, only trailing whitespace exceeds it
+			buffer.append(jsonString, 0, maxSize);
+		}
+		// else: structured data with budget too tight for any content
+	}
+
+	/**
+	 * Find the end of the content to keep: after the last value if it is complete and fits, otherwise the mark. This is
+	 * the same as {@link MaxSizeJsonFilter#markToLimit(char[], int, int, int, int)}, starting where the scan from the start stops.
+	 */
+
+	private static int findEnd(String jsonString, int mark, int limit) {
+		int next = mark;
+		while(next < limit) {
+			if(jsonString.charAt(next) == '"') {
+				next = findNextQuote(jsonString, next);
+			}
+			next++;
+		}
+
+		int last = next - 1;
+		while(last >= mark && jsonString.charAt(last) <= 0x20) {
+			last--;
+		}
+		if(last < mark || last >= limit) {
+			return mark;
+		}
+		char c = jsonString.charAt(last);
+		if(c == '{' || c == '[' || c == ',') {
+			return mark;
+		}
+
+		// a value is followed by a comma or closing bracket, as opposed to a field name
+		while(next < jsonString.length() && jsonString.charAt(next) <= 0x20) {
+			next++;
+		}
+		if(next < jsonString.length()) {
+			c = jsonString.charAt(next);
+			if(c == ',' || c == ']' || c == '}') {
+				return last + 1;
+			}
+		}
+		return mark;
+	}
+
+	private static int findPreviousQuote(String jsonString, int offset) {
+		do {
+			offset = jsonString.lastIndexOf('"', offset - 1);
+			if(offset == -1) {
+				throw new IllegalArgumentException("Expected start of string");
+			}
+		} while(MaxSizeJsonFilter.isEscaped(jsonString, offset));
+		return offset;
+	}
+
+	private static int findNextQuote(String jsonString, int offset) {
+		do {
+			offset = jsonString.indexOf('"', offset + 1);
+			if(offset == -1) {
+				throw new IllegalArgumentException("Expected end of string");
+			}
+		} while(MaxSizeJsonFilter.isEscaped(jsonString, offset));
+		return offset;
 	}
 
 	@Override
@@ -147,140 +293,6 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 			buffer.setLength(bufferLength);
 			return false;
 		}
-	}
-
-	/**
-	 * Process an object or array which is larger than max size, copying only the end of it. The start is written directly
-	 * from the {@code String}.
-	 */
-
-	boolean processEnd(String jsonString, StringBuilder buffer, JsonFilterMetrics metrics) {
-		int bufferLength = buffer.length();
-
-		try {
-			int scanLimit = getEndScanLimit(jsonString);
-			if(scanLimit == 0 || !processEnd(jsonString, scanLimit, buffer)) {
-				char[] chars = jsonString.toCharArray();
-				processMaxSizeFromEnd(chars, 0, chars.length, maxSize, buffer);
-			}
-
-			if(metrics != null) {
-				int written = buffer.length() - bufferLength;
-
-				metrics.onInput(jsonString.length());
-				if(written < jsonString.length()) {
-					metrics.onMaxSize(jsonString.length() - written);
-				}
-				metrics.onOutput(written);
-			}
-			return true;
-		} catch(Exception e) {
-			// do not leave partial output in the buffer
-			buffer.setLength(bufferLength);
-			return false;
-		}
-	}
-
-	/**
-	 * Write the document up to the scan limit directly, and scan a copy of the rest.
-	 *
-	 * @return false if there is no place to cut the document after the scan limit, i.e. it has very many levels or is not valid
-	 */
-
-	private boolean processEnd(String jsonString, int scanLimit, StringBuilder buffer) {
-		int bufferLength = buffer.length();
-
-		char[] chars = new char[jsonString.length() - scanLimit];
-		jsonString.getChars(scanLimit, jsonString.length(), chars, 0);
-
-		buffer.append(jsonString, 0, scanLimit);
-		try {
-			processMaxSizeFromEnd(chars, 0, chars.length, maxSize - scanLimit, buffer);
-
-			// at least a closing bracket is written after the scan limit
-			if(buffer.length() > bufferLength + scanLimit) {
-				return true;
-			}
-		} catch(ArrayIndexOutOfBoundsException e) {
-			// a string starts before the scan limit
-		}
-		buffer.setLength(bufferLength);
-		return false;
-	}
-
-	/**
-	 * Find the lowest offset the scan from the end can reach. The scan moves towards the start of the document, so everything
-	 * before this offset is kept without being read.<br><br>
-	 *
-	 * The scan stops at the first comma or opening bracket where the content before it and the closing brackets fit within
-	 * max size. For example, if max size is within a value:
-	 *
-	 * <pre>
-	 * ,"key" : "some value"
-	 * ^        ^    ^ max size, less room for closing brackets
-	 * |        | 1. leave the quoted value
-	 * | 2. skip the field name, to the comma where the scan stops
-	 * </pre>
-	 *
-	 * @return offset, or zero if it was not found nearby, so that the whole document must be copied
-	 */
-
-	private int getEndScanLimit(String jsonString) {
-		int offset = maxSize - RESERVED_CLOSING_BRACKETS;
-		int searchLimit = Math.max(0, offset - MAX_QUOTE_SEARCH);
-
-		// leave any quoted value
-		do {
-			offset = findPreviousQuote(jsonString, offset, searchLimit);
-			if(offset == -1) {
-				return 0;
-			}
-		} while(!isStartOfString(jsonString, offset));
-
-		offset = skipWhitespaceBackward(jsonString, offset - 1);
-		if(jsonString.charAt(offset) == ':') {
-			// skip the field name
-			offset = findPreviousQuote(jsonString, offset, searchLimit);
-			offset = findPreviousQuote(jsonString, offset, searchLimit);
-			if(offset == -1) {
-				return 0;
-			}
-			offset = skipWhitespaceBackward(jsonString, offset - 1);
-		}
-
-		char c = jsonString.charAt(offset);
-		return c == ',' || c == '{' || c == '[' ? offset : 0;
-	}
-
-	/** Find the previous quote which is not escaped, or -1 if there is none after the limit. */
-	private static int findPreviousQuote(String jsonString, int offset, int limit) {
-		while(--offset > limit) {
-			if(jsonString.charAt(offset) == '"' && !CompositeMaxSizeJsonFilter.isEscaped(jsonString, offset)) {
-				return offset;
-			}
-		}
-		return -1;
-	}
-
-	/**
-	 * Whether a quote must be the start of a string, as the end of a string is always followed by a comma, colon or closing
-	 * bracket. This is false for the start of a string which begins with one of those, as it could be either.
-	 */
-
-	private static boolean isStartOfString(String jsonString, int quote) {
-		int offset = quote + 1;
-		while(offset < jsonString.length() - 1 && jsonString.charAt(offset) <= 0x20) {
-			offset++;
-		}
-		char c = jsonString.charAt(offset);
-		return c != ',' && c != ':' && c != ']' && c != '}';
-	}
-
-	private static int skipWhitespaceBackward(String jsonString, int offset) {
-		while(offset > 0 && jsonString.charAt(offset) <= 0x20) {
-			offset--;
-		}
-		return offset;
 	}
 
 	/**

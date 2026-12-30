@@ -450,6 +450,15 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		return -1;
 	}
 
+	/** Whether there is an odd number of backslashes before the quote. */
+	static boolean isEscaped(String jsonString, int quote) {
+		int offset = quote - 1;
+		while(offset >= 0 && jsonString.charAt(offset) == '\\') {
+			offset--;
+		}
+		return (quote - offset) % 2 == 0;
+	}
+
 	public static void closeStructure(int level, boolean[] squareBrackets, final StringBuilder buffer) {
 		for(int i = level - 1; i >= 0; i--) {
 			if(squareBrackets[i]) {
