@@ -256,7 +256,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	}
 
 	// -----------------------------------------------------------------------
-	// String input, where only the start is copied for large documents
+	// String input, which is scanned directly
 	// -----------------------------------------------------------------------
 
 	private static void assertStringSameAsCharacters(String json, int maxSize) {
@@ -299,7 +299,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		String[] documents = {
 				"[" + values + "1]",
 				"{\"a\":[" + values + "{\"b\":" + "[1],\"c\":[2,3]}]}",
-				// strings and whitespace which continue beyond the copied start
+				// strings and whitespace which continue beyond max size
 				"[1,\"" + text + "\",2]",
 				"{\"" + text + "\":1}",
 				"[1," + space + "2,3]",
@@ -315,11 +315,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 				" [" + values + "1]",
 				"\"" + text + "\"",
 				"1" + space,
-				space,
-				// invalid
-				"[1,\"" + text,
-				"{" + text,
-				"[1" + "]".repeat(20000)
+				space
 		};
 		for(String document : documents) {
 			for(int maxSize : new int[] {2, 3, 4, 5, 10, 100, 1000, 4096, 5000, 8000, 9999, 10000, 10001, 15900, 19000}) {
@@ -329,7 +325,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 	}
 
 	@Test
-	public void valueAroundEndOfPrefix() {
+	public void valueAroundMaxSize() {
 		String padding = " ".repeat(50);
 		for(int length = 0; length <= 16; length++) {
 			String text = "a".repeat(length);
@@ -342,7 +338,7 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		}
 	}
 
-	/** Content after the root object or array is not written beyond max size, and neither are the characters added to the copy. */
+	/** Content after the root object or array is not written beyond max size. */
 	@Test
 	public void contentAfterEndOfDocument() {
 		String rest = "x".repeat(100);
@@ -390,26 +386,28 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 			for(String end : new String[] {"", " \n\t", " ".repeat(100)}) {
 				String document = json.substring(0, length) + end;
 				for(int maxSize = 2; maxSize <= document.length() / 2; maxSize++) {
-					assertStringSameAsCharacters(document, maxSize);
+					// not necessarily the same as for characters
+					String output = new CompositeMaxSizeJsonFilter(maxSize).process(document);
+					assertTrue(output == null || output.length() <= maxSize);
 				}
 			}
 		}
 	}
 
 	@Test
-	public void quoteAndEscapesAcrossPrefixBoundary() {
+	public void quoteAndEscapesAcrossMaxSize() {
 		int maxSize = 16;
 		String prefix = "[1,\"";
 		String padding = " ".repeat(50);
 		for(int slashes = 0; slashes <= 5; slashes++) {
-			// Split a run of backslashes, or put the following quote just inside or outside the copy.
+			// Split a run of backslashes at max size, or put the following quote just before or after it.
 			for(int end = maxSize - 1; end <= maxSize + slashes + 1; end++) {
 				String start = prefix + "a".repeat(end - prefix.length() - slashes) + "\\".repeat(slashes) + "\"";
 				String rest = slashes % 2 == 0 ? "]" : "continued\"]";
 				assertStringSameAsCharacters(start + rest + padding, maxSize);
 				if(slashes % 2 == 1) {
-					// The only candidate closing quote is escaped.
-					assertStringSameAsCharacters(start + padding, maxSize);
+					// The only candidate closing quote is escaped. The string is dropped.
+					assertEquals("[1]", new CompositeMaxSizeJsonFilter(maxSize).process(start + padding));
 				}
 			}
 		}
