@@ -72,9 +72,10 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 			}
 			return jsonString;
 		}
-		// the document is larger than max size
-		StringBuilder output = new StringBuilder(maxSize);
-		return process(jsonString, output, metrics) ? output.toString() : null;
+		if(isForward(jsonString)) {
+			return forwardFilter.process(jsonString, metrics);
+		}
+		return backwardFilter.process(jsonString, metrics);
 	}
 
 	@Override
@@ -84,10 +85,14 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
-		if(jsonString.length() <= maxSize || isScanFromStart(jsonString.length()) || !isObjectOrArray(jsonString.charAt(0))) {
+		if(isForward(jsonString)) {
 			return forwardFilter.process(jsonString, output, metrics);
 		}
 		return backwardFilter.process(jsonString, output, metrics);
+	}
+
+	private boolean isForward(String jsonString) {
+		return jsonString.length() <= maxSize || isScanFromStart(jsonString.length()) || !isObjectOrArray(jsonString.charAt(0));
 	}
 
 	/** Whether the scan from the start reads the least, i.e. the document is at least twice the max size. */

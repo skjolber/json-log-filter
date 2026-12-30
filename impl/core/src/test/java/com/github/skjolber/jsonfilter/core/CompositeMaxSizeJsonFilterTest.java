@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
+import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.DefaultJsonFilter;
@@ -375,6 +376,91 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 			int length = document.length();
 			for(int maxSize = length / 2; maxSize < length; maxSize += maxSize < length - 200 ? 37 : 1) {
 				assertStringSameAsCharacters(document, maxSize);
+			}
+		}
+	}
+
+	/** No max size is the max integer, so the output buffer must not be larger than the document. */
+	@Test
+	public void unlimitedSize() {
+		for(CompositeMaxSizeJsonFilter filter : new CompositeMaxSizeJsonFilter[] {new MustConstrainFilter(-1), new MustConstrainFilter(Integer.MAX_VALUE - 1), new CompositeMaxSizeJsonFilter(-1)}) {
+			for(String json : new String[] {"{}", "[1,\"a\"]", "1", " [1]", ""}) {
+				assertEquals(json, filter.process(json));
+				assertEquals(json, filter.process(json, new DefaultJsonFilterMetrics()));
+
+				StringBuilder output = new StringBuilder();
+				assertTrue(filter.process(json, output));
+				assertEquals(json, output.toString());
+			}
+		}
+	}
+
+	/** The scan from the start refuses content after the end of the root object, the scan from the end cuts it. */
+	@Test
+	public void contentAfterEndOfDocumentInBothDirections() {
+		String json = "{}\"long text\"";
+		for(int maxSize : new int[] {6, 7}) {
+			String expected = maxSize == 6 ? null : "{}\"long";
+			CompositeMaxSizeJsonFilter filter = new CompositeMaxSizeJsonFilter(maxSize);
+			assertEquals(expected, filter.process(json));
+			assertEquals(expected, filter.process(json.toCharArray()));
+			byte[] bytes = filter.process(json.getBytes(StandardCharsets.UTF_8));
+			assertEquals(expected, bytes != null ? new String(bytes, StandardCharsets.UTF_8) : null);
+		}
+	}
+
+	@Test
+	public void subclassWhichDoesNotConstrain() {
+		String json = "[1,2]";
+		JsonFilter[] filters = {
+			new MaxSizeJsonFilter(3) {
+				@Override
+				protected boolean mustConstrainMaxSize(int length) {
+					return false;
+				}
+			},
+			new MaxSizeFromEndJsonFilter(3) {
+				@Override
+				protected boolean mustConstrainMaxSize(int length) {
+					return false;
+				}
+			}
+		};
+		for(JsonFilter filter : filters) {
+			assertSame(json, filter.process(json));
+
+			StringBuilder output = new StringBuilder("x");
+			DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
+			assertTrue(filter.process(json, output));
+			assertTrue(filter.process(json, output, metrics));
+			assertEquals("x" + json + json, output.toString());
+			assertEquals(5, metrics.getInputSize());
+			assertEquals(5, metrics.getOutputSize());
+			assertEquals(0, metrics.getMaxSize());
+		}
+	}
+
+	/** A single value is not cut, and leading whitespace counts towards max size. */
+	@Test
+	public void singleValuesAndLeadingWhitespace() {
+		String text = "a".repeat(100);
+		for(String json : new String[] {"\"" + text + "\"", " \n\"" + text + "\"", "1".repeat(100), "\t-" + "1".repeat(100)}) {
+			for(int maxSize : new int[] {2, 10, 50, 60, 99}) {
+				for(JsonFilter filter : new JsonFilter[] {new CompositeMaxSizeJsonFilter(maxSize), new MaxSizeJsonFilter(maxSize), new MaxSizeFromEndJsonFilter(maxSize)}) {
+					// not copied
+					assertSame(json, filter.process(json));
+					DefaultJsonFilterMetrics metrics = new DefaultJsonFilterMetrics();
+					assertSame(json, filter.process(json, metrics));
+					assertEquals(json.length(), metrics.getOutputSize());
+					assertEquals(0, metrics.getMaxSize());
+				}
+				assertStringSameAsCharacters(json, maxSize);
+			}
+		}
+		for(String space : new String[] {" ", "\n\t ", " ".repeat(20)}) {
+			String json = space + "[{\"a\" : \"b,c\" , \"d\":[1,2, 3]},\"" + text + "\",4 ]";
+			for(int maxSize = 2; maxSize < json.length(); maxSize++) {
+				assertStringSameAsCharacters(json, maxSize);
 			}
 		}
 	}

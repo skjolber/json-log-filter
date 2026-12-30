@@ -44,8 +44,8 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public String process(String jsonString, JsonFilterMetrics metrics) {
-		if(!mustConstrainMaxSize(jsonString.length())) {
-			// the document fits, so the output is the input
+		if(!mustConstrainMaxSize(jsonString.length()) || isNonStructural(jsonString)) {
+			// the document fits, or there is no smaller valid document, so the output is the input
 			if(metrics != null) {
 				metrics.onInput(jsonString.length());
 				metrics.onOutput(jsonString.length());
@@ -63,8 +63,17 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
-		if(jsonString.length() <= maxSize || (jsonString.charAt(0) != '{' && jsonString.charAt(0) != '[')) {
-			// written in full, or starts with whitespace
+		if(!mustConstrainMaxSize(jsonString.length()) || isNonStructural(jsonString)) {
+			// the document fits, or there is no smaller valid document, so the output is the input
+			output.append(jsonString);
+			if(metrics != null) {
+				metrics.onInput(jsonString.length());
+				metrics.onOutput(jsonString.length());
+			}
+			return true;
+		}
+		if(jsonString.length() <= maxSize) {
+			// a subclass constrains a document which fits
 			return super.process(jsonString, output, metrics);
 		}
 
