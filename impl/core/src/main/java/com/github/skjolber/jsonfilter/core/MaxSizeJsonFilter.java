@@ -46,14 +46,24 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	public String process(String jsonString, JsonFilterMetrics metrics) {
 		if(!mustConstrainMaxSize(jsonString.length()) || isNonStructural(jsonString)) {
 			// the document fits, or there is no smaller valid document, so the output is the input
-			if(metrics != null) {
-				metrics.onInput(jsonString.length());
-				metrics.onOutput(jsonString.length());
-			}
+			addMetrics(metrics, jsonString.length(), jsonString.length());
 			return jsonString;
 		}
-		StringBuilder output = new StringBuilder(Math.min(maxSize, jsonString.length()));
-		return process(jsonString, output, metrics) ? output.toString() : null;
+		if(jsonString.length() <= maxSize) {
+			// a subclass constrains a document which fits
+			return super.process(jsonString, metrics);
+		}
+
+		try {
+			StringBuilder brackets = new StringBuilder();
+			int end = scan(jsonString, maxSize, brackets);
+			String result = jsonString.substring(0, end).concat(brackets.toString());
+
+			addMetrics(metrics, jsonString.length(), result.length());
+			return result;
+		} catch(Exception e) {
+			return null;
+		}
 	}
 
 	@Override
@@ -66,10 +76,7 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		if(!mustConstrainMaxSize(jsonString.length()) || isNonStructural(jsonString)) {
 			// the document fits, or there is no smaller valid document, so the output is the input
 			output.append(jsonString);
-			if(metrics != null) {
-				metrics.onInput(jsonString.length());
-				metrics.onOutput(jsonString.length());
-			}
+			addMetrics(metrics, jsonString.length(), jsonString.length());
 			return true;
 		}
 		if(jsonString.length() <= maxSize) {
@@ -80,17 +87,11 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.length();
 
 		try {
-			processMaxSize(jsonString, maxSize, output);
+			StringBuilder brackets = new StringBuilder();
+			int end = scan(jsonString, maxSize, brackets);
+			output.append(jsonString, 0, end).append(brackets);
 
-			if(metrics != null) {
-				int written = output.length() - bufferLength;
-
-				metrics.onInput(jsonString.length());
-				if(written < jsonString.length()) {
-					metrics.onMaxSize(jsonString.length() - written);
-				}
-				metrics.onOutput(written);
-			}
+			addMetrics(metrics, jsonString.length(), output.length() - bufferLength);
 			return true;
 		} catch(Exception e) {
 			// do not leave partial output in the buffer
@@ -99,12 +100,25 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		}
 	}
 
+	static void addMetrics(JsonFilterMetrics metrics, int read, int written) {
+		if(metrics != null) {
+			metrics.onInput(read);
+			if(written < read) {
+				metrics.onMaxSize(read - written);
+			}
+			metrics.onOutput(written);
+		}
+	}
+
 	/**
 	 * Forward scan directly on the {@code String}, so that it is not copied to an array first. This is the same scan as in
 	 * {@link #processMaxSize(char[], int, int, int, StringBuilder)}.
+	 *
+	 * @param brackets gets the closing brackets to write after the content to keep
+	 * @return end of the content to keep
 	 */
 
-	private static void processMaxSize(String jsonString, int maxSize, StringBuilder buffer) {
+	private static int scan(String jsonString, int maxSize, StringBuilder brackets) {
 		int offset = 0;
 		int limit = maxSize; // less one for each open bracket
 
@@ -150,15 +164,14 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		}
 
 		if(bracketLevel > 0) {
-			// append(jsonString, 0, end) copies one character at a time if only the rest of the document is not Latin-1
-			buffer.append(jsonString.substring(0, findEnd(jsonString, offset, limit, mark)));
-			closeStructure(bracketLevel, squareBrackets, buffer);
-		} else if(offset <= maxSize) {
-			buffer.append(jsonString.substring(0, offset));
-		} else {
+			closeStructure(bracketLevel, squareBrackets, brackets);
+			return findEnd(jsonString, offset, limit, mark);
+		}
+		if(offset > maxSize) {
 			// more content after the end of the root object or array, and beyond max size
 			throw new IllegalArgumentException("Expected end of document");
 		}
+		return offset;
 	}
 
 	/** Find the end of a string, or the limit if it does not end before it. */

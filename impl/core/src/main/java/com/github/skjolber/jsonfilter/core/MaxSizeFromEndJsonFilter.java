@@ -65,14 +65,24 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 	public String process(String jsonString, JsonFilterMetrics metrics) {
 		if(!mustConstrainMaxSize(jsonString.length()) || isNonStructural(jsonString)) {
 			// the document fits, or there is no smaller valid document, so the output is the input
-			if(metrics != null) {
-				metrics.onInput(jsonString.length());
-				metrics.onOutput(jsonString.length());
-			}
+			MaxSizeJsonFilter.addMetrics(metrics, jsonString.length(), jsonString.length());
 			return jsonString;
 		}
-		StringBuilder output = new StringBuilder(Math.min(maxSize, jsonString.length()));
-		return process(jsonString, output, metrics) ? output.toString() : null;
+		if(jsonString.length() <= maxSize) {
+			// a subclass constrains a document which fits
+			return super.process(jsonString, metrics);
+		}
+
+		try {
+			StringBuilder brackets = new StringBuilder();
+			int end = scanFromEnd(jsonString, maxSize, brackets);
+			String result = jsonString.substring(0, end).concat(brackets.toString());
+
+			MaxSizeJsonFilter.addMetrics(metrics, jsonString.length(), result.length());
+			return result;
+		} catch(Exception e) {
+			return null;
+		}
 	}
 
 	@Override
@@ -85,10 +95,7 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		if(!mustConstrainMaxSize(jsonString.length()) || isNonStructural(jsonString)) {
 			// the document fits, or there is no smaller valid document, so the output is the input
 			output.append(jsonString);
-			if(metrics != null) {
-				metrics.onInput(jsonString.length());
-				metrics.onOutput(jsonString.length());
-			}
+			MaxSizeJsonFilter.addMetrics(metrics, jsonString.length(), jsonString.length());
 			return true;
 		}
 		if(jsonString.length() <= maxSize) {
@@ -99,17 +106,11 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.length();
 
 		try {
-			processMaxSizeFromEnd(jsonString, maxSize, output);
+			StringBuilder brackets = new StringBuilder();
+			int end = scanFromEnd(jsonString, maxSize, brackets);
+			output.append(jsonString, 0, end).append(brackets);
 
-			if(metrics != null) {
-				int written = output.length() - bufferLength;
-
-				metrics.onInput(jsonString.length());
-				if(written < jsonString.length()) {
-					metrics.onMaxSize(jsonString.length() - written);
-				}
-				metrics.onOutput(written);
-			}
+			MaxSizeJsonFilter.addMetrics(metrics, jsonString.length(), output.length() - bufferLength);
 			return true;
 		} catch(Exception e) {
 			// do not leave partial output in the buffer
@@ -122,9 +123,12 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 	 * Backward scan directly on the {@code String}, so that the start, which is not scanned, is not copied to an array
 	 * first. This is the same scan as in {@link #processMaxSizeFromEnd(char[], int, int, int, StringBuilder)}, see there for the
 	 * comparisons with max size.
+	 *
+	 * @param brackets gets the closing brackets to write after the content to keep
+	 * @return end of the content to keep
 	 */
 
-	private static void processMaxSizeFromEnd(String jsonString, int maxSize, StringBuilder buffer) {
+	private static int scanFromEnd(String jsonString, int maxSize, StringBuilder brackets) {
 		int pos = jsonString.length() - 1;
 
 		int bracketLevel = 0;
@@ -183,14 +187,15 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		}
 
 		if(markBracketLevel > 0) {
-			// append(jsonString, 0, end) copies one character at a time if only the rest of the document is not Latin-1
-			buffer.append(jsonString.substring(0, findEnd(jsonString, mark, next, maxSize - markBracketLevel)));
-			MaxSizeJsonFilter.closeStructure(markBracketLevel, squareBrackets, buffer);
-		} else if(mark > 0) {
-			// root structure closed within budget, only trailing whitespace exceeds it
-			buffer.append(jsonString.substring(0, maxSize));
+			MaxSizeJsonFilter.closeStructure(markBracketLevel, squareBrackets, brackets);
+			return findEnd(jsonString, mark, next, maxSize - markBracketLevel);
 		}
-		// else: structured data with budget too tight for any content
+		if(mark > 0) {
+			// root structure closed within budget, only trailing whitespace exceeds it
+			return maxSize;
+		}
+		// structured data with budget too tight for any content
+		return 0;
 	}
 
 	/**

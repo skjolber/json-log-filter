@@ -21,8 +21,9 @@ import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.core.CompositeMaxSizeJsonFilter;
 
 /**
- * The String API, process(String), with the default max size filter, for large documents of different kinds.
- * The documents are about 200 KB, so they are scanned from the start for the smaller max size, and from the end for the larger.
+ * The String API, process(String) and process(String, StringBuilder), with the default max size filter, for large documents of different kinds.
+ * The documents are about 200 KB, so they are scanned from the start for the smaller max size, and from the end for
+ * the larger. The largest keeps almost all of the document.
  */
 
 @State(Scope.Thread)
@@ -36,20 +37,23 @@ public class ProcessStringMaxSizeFilterBenchmark {
 	@Param(value={"cves/200KB","entur/200KB","fda/206KB","shopify/201KB","usgs/200KB"})
 	private String fileName;
 
-	@Param(value={"16384","131072"})
+	@Param(value={"16384","131072","204000"})
 	private int maxSize;
 
 	private String document;
 	private JsonFilter filter;
+	private StringBuilder output;
 
 	@Setup
 	public void init() throws Exception {
-		File[] files = new File("./src/test/resources/benchmark/" + fileName).listFiles();
-		if(files.length != 1) {
-			throw new IllegalStateException("Expected one document");
+		File directory = new File("./src/test/resources/benchmark/" + fileName);
+		File[] files = directory.listFiles();
+		if(files == null || files.length != 1) {
+			throw new IllegalStateException("Expected one document in " + directory.getAbsolutePath() + ", run from benchmark/jmh");
 		}
 		document = new String(Files.readAllBytes(files[0].toPath()), StandardCharsets.UTF_8);
 		filter = new CompositeMaxSizeJsonFilter(maxSize);
+		output = new StringBuilder(document.length());
 
 		int length = filter.process(document).length();
 		if(length > maxSize || length < maxSize / 2) {
@@ -60,5 +64,14 @@ public class ProcessStringMaxSizeFilterBenchmark {
 	@Benchmark
 	public String composite() {
 		return filter.process(document);
+	}
+
+	@Benchmark
+	public int composite_builder() {
+		output.setLength(0);
+		if(!filter.process(document, output)) {
+			throw new IllegalStateException();
+		}
+		return output.length();
 	}
 }

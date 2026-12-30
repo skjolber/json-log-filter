@@ -92,7 +92,15 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	private boolean isForward(String jsonString) {
-		return jsonString.length() <= maxSize || isScanFromStart(jsonString.length()) || !isObjectOrArray(jsonString.charAt(0));
+		if(jsonString.length() <= maxSize || isScanFromStart(jsonString.length())) {
+			return true;
+		}
+		// leading whitespace counts towards max size, and there must be room for the brackets after it
+		int offset = 0;
+		while(offset + 2 <= maxSize && jsonString.charAt(offset) <= 0x20) {
+			offset++;
+		}
+		return offset + 2 > maxSize || !isObjectOrArray(jsonString.charAt(offset));
 	}
 
 	/** Whether the scan from the start reads the least, i.e. the document is at least twice the max size. */

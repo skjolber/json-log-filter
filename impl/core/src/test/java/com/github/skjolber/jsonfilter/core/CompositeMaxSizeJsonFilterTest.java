@@ -465,6 +465,44 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 		}
 	}
 
+	/** The start is copied in blocks, and a String and StringBuilder use one or two bytes per character. */
+	@Test
+	public void charactersOutsideLatin1() {
+		String values = "\"abcdef\",".repeat(1000);
+		for(String special : new String[] {"\u00f8", "\u20ac", "\ud83d\ude00"}) {
+			String[] documents = {
+				"[\"" + special + "\"," + values + "1]",
+				"[" + values.substring(0, 4500) + "\"" + special + "\"," + values.substring(4500) + "1]",
+				"[" + values + "\"" + special + "\"]",
+				"[" + ("\"" + special + "\",").repeat(2000) + "1]"
+			};
+			for(String document : documents) {
+				for(int maxSize : new int[] {100, 2047, 2048, 2049, 2050, 4096, 4097, 4098, 6000, document.length() - 1}) {
+					assertStringSameAsCharacters(document, maxSize);
+				}
+			}
+		}
+	}
+
+	/** Leading whitespace does not prevent the scan from the end. */
+	@Test
+	public void leadingWhitespaceFromEnd() {
+		String array = "[{\"a\" : [1,\"b\"]}, " + "12,".repeat(20) + "3 ]";
+		for(int spaces = 0; spaces < 200; spaces += 1 + spaces / 4) {
+			String json = "\n".repeat(spaces) + array;
+			for(int maxSize = 2; maxSize < json.length(); maxSize++) {
+				assertStringSameAsCharacters(json, maxSize);
+				assertEquals(new MaxSizeJsonFilter(maxSize).process(json), new CompositeMaxSizeJsonFilter(maxSize).process(json));
+			}
+		}
+
+		// not terminated, which only the scan from the start sees
+		String broken = "\n[\"" + "a".repeat(20) + ",1,2,3]";
+		assertNull(new MaxSizeFromEndJsonFilter(20).process(broken));
+		assertNull(new CompositeMaxSizeJsonFilter(20).process(broken));
+		assertEquals("\n[]", new MaxSizeJsonFilter(20).process(broken));
+	}
+
 	@Test
 	public void truncatedDocuments() {
 		String json = "[12 , \"a\\\\\" ,{\"b\\\"c\" : \"d\\\\\\\"e\" } , [ ] , \"f,]\" , true ]";
