@@ -212,40 +212,75 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 	 * Find the lowest offset the scan from the end can reach. The scan moves towards the start of the document, so everything
 	 * before this offset is kept without being read.<br><br>
 	 *
-	 * The scan stops at the first comma or bracket where the content before it and the closing brackets fit within max size.
-	 * Between two of those there is at most one field name and one string value, i.e. four quotes:
+	 * The scan stops at the first comma or opening bracket where the content before it and the closing brackets fit within
+	 * max size. For example, if max size is within a value:
 	 *
 	 * <pre>
-	 * ,"key":"value" ,
-	 *  4   3 2     1 ^ search starts here, in the whitespace after the value
-	 * ^ the scan stops here at the latest
+	 * ,"key" : "some value"
+	 * ^        ^    ^ max size, less room for closing brackets
+	 * |        | 1. leave the quoted value
+	 * | 2. skip the field name, to the comma where the scan stops
 	 * </pre>
 	 *
-	 * Fewer quotes are needed if the search starts elsewhere, for example three within the value, or none in an array of
-	 * numbers. But a quote looks the same whether it starts or ends a string, so always find four. The rest are then from
-	 * the previous fields or values, and the copy is a little longer than necessary.<br><br>
-	 *
-	 * So the limit is the first character before the fourth quote which is not whitespace.
-	 *
-	 * @return offset, or zero if there are not enough quotes nearby, so that the whole document must be copied
+	 * @return offset, or zero if it was not found nearby, so that the whole document must be copied
 	 */
 
 	private int getEndScanLimit(String jsonString) {
-		int cut = maxSize - RESERVED_CLOSING_BRACKETS;
-		int searchLimit = Math.max(0, cut - MAX_QUOTE_SEARCH);
+		int offset = maxSize - RESERVED_CLOSING_BRACKETS;
+		int searchLimit = Math.max(0, offset - MAX_QUOTE_SEARCH);
 
-		int quotes = 0;
-		for(int offset = cut - 1; offset > searchLimit; offset--) {
-			char c = jsonString.charAt(offset);
-			if(quotes < 4) {
-				if(c == '"' && !CompositeMaxSizeJsonFilter.isEscaped(jsonString, offset)) {
-					quotes++;
-				}
-			} else if(c > 0x20 && c != '\\') { // a backslash here is not valid, but could escape the quote
+		// leave any quoted value
+		do {
+			offset = findPreviousQuote(jsonString, offset, searchLimit);
+			if(offset == -1) {
+				return 0;
+			}
+		} while(!isStartOfString(jsonString, offset));
+
+		offset = skipWhitespaceBackward(jsonString, offset - 1);
+		if(jsonString.charAt(offset) == ':') {
+			// skip the field name
+			offset = findPreviousQuote(jsonString, offset, searchLimit);
+			offset = findPreviousQuote(jsonString, offset, searchLimit);
+			if(offset == -1) {
+				return 0;
+			}
+			offset = skipWhitespaceBackward(jsonString, offset - 1);
+		}
+
+		char c = jsonString.charAt(offset);
+		return c == ',' || c == '{' || c == '[' ? offset : 0;
+	}
+
+	/** Find the previous quote which is not escaped, or -1 if there is none after the limit. */
+	private static int findPreviousQuote(String jsonString, int offset, int limit) {
+		while(--offset > limit) {
+			if(jsonString.charAt(offset) == '"' && !CompositeMaxSizeJsonFilter.isEscaped(jsonString, offset)) {
 				return offset;
 			}
 		}
-		return 0;
+		return -1;
+	}
+
+	/**
+	 * Whether a quote must be the start of a string, as the end of a string is always followed by a comma, colon or closing
+	 * bracket. This is false for the start of a string which begins with one of those, as it could be either.
+	 */
+
+	private static boolean isStartOfString(String jsonString, int quote) {
+		int offset = quote + 1;
+		while(offset < jsonString.length() - 1 && jsonString.charAt(offset) <= 0x20) {
+			offset++;
+		}
+		char c = jsonString.charAt(offset);
+		return c != ',' && c != ':' && c != ']' && c != '}';
+	}
+
+	private static int skipWhitespaceBackward(String jsonString, int offset) {
+		while(offset > 0 && jsonString.charAt(offset) <= 0x20) {
+			offset--;
+		}
+		return offset;
 	}
 
 	/**

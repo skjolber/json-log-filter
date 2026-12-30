@@ -369,6 +369,8 @@ public class CompositeMaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 			"[" + (object + ",").repeat(60) + "\"" + text + "\"," + (object + ",").repeat(40) + "1]",
 			"[" + (object + ",").repeat(60) + "{\"key\" : \"" + text + "\"}]",
 			"[" + "1234567890,".repeat(1000) + "1]",
+			// strings which start and end like the content between strings
+			"[" + "\",\" , \": \",{\",a\" : \"],\" , \" : \":\"\"},\"\",".repeat(200) + "1]",
 			"[" + (object + ",").repeat(100) + "[".repeat(450) + object + "]".repeat(450) + "," + (object + ",").repeat(60) + "1]",
 			// more levels than there is room for: the whole document is copied
 			"[".repeat(3000) + object + ("]," + object).repeat(100) + "]".repeat(2900),
