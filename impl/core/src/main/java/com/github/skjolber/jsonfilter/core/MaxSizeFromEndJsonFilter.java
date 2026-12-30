@@ -213,16 +213,19 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 	 * before this offset is kept without being read.<br><br>
 	 *
 	 * The scan stops at the first comma or bracket where the content before it and the closing brackets fit within max size.
-	 * On the way there, it passes at most one string value and its field name, i.e. four quotes:
+	 * Between two of those there is at most one field name and one string value, i.e. four quotes:
 	 *
 	 * <pre>
-	 * ... ,"key":"value" ,"next":1 ...
-	 *     ^             ^
-	 *     |             max size, less the closing brackets
-	 *     stops here at the latest
+	 * ,"key":"value" ,
+	 *  4   3 2     1 ^ search starts here, in the whitespace after the value
+	 * ^ the scan stops here at the latest
 	 * </pre>
 	 *
-	 * So the limit is the character before the fourth quote.
+	 * Fewer quotes are needed if the search starts elsewhere, for example three within the value, or none in an array of
+	 * numbers. But a quote looks the same whether it starts or ends a string, so always find four. The rest are then from
+	 * the previous fields or values, and the copy is a little longer than necessary.<br><br>
+	 *
+	 * So the limit is the first character before the fourth quote which is not whitespace.
 	 *
 	 * @return offset, or zero if there are not enough quotes nearby, so that the whole document must be copied
 	 */
