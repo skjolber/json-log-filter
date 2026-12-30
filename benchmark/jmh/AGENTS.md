@@ -26,6 +26,7 @@ Compared implementations include:
 | `cve.CveMaxSizeFromEndFilterBenchmark` | The backward max-size scan and the default composite max-size filter |
 | `cve.CveProcessStringFilterBenchmark`, `entur.EnturProcessStringFilterBenchmark` | `process(String)` with filters which change every document and with filters which leave them as they are |
 | `cve.CveProcessStringMaxSizeFilterBenchmark` | `process(String)` with the max-size filters, for documents which fit and documents which are cut |
+| `ProcessStringMaxSizeFilterBenchmark` | `process(String)` with the default max-size filter, for documents of about 200 KB from all the payload directories |
 | `cve.CveMetricsFilterBenchmark` | The metrics variants, `process(String, metrics)` and `process(byte[], metrics)` |
 | `cve.CvePrettyPrintedRemoveWhitespaceBenchmark` | Whitespace removal on pretty-printed documents; the other CVE benchmarks run on compact ones |
 | `cve.CvePrettyPrintedPathFilterBenchmark` | The path filters on pretty-printed documents, anonymizing a whole object |

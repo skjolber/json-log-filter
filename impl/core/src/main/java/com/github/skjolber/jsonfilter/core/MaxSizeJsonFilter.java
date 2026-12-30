@@ -150,10 +150,11 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 		}
 
 		if(bracketLevel > 0) {
-			buffer.append(jsonString, 0, findEnd(jsonString, offset, limit, mark));
+			// append(jsonString, 0, end) copies one character at a time if only the rest of the document is not Latin-1
+			buffer.append(jsonString.substring(0, findEnd(jsonString, offset, limit, mark)));
 			closeStructure(bracketLevel, squareBrackets, buffer);
 		} else if(offset <= maxSize) {
-			buffer.append(jsonString, 0, offset);
+			buffer.append(jsonString.substring(0, offset));
 		} else {
 			// more content after the end of the root object or array, and beyond max size
 			throw new IllegalArgumentException("Expected end of document");

@@ -183,11 +183,12 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 		}
 
 		if(markBracketLevel > 0) {
-			buffer.append(jsonString, 0, findEnd(jsonString, mark, next, maxSize - markBracketLevel));
+			// append(jsonString, 0, end) copies one character at a time if only the rest of the document is not Latin-1
+			buffer.append(jsonString.substring(0, findEnd(jsonString, mark, next, maxSize - markBracketLevel)));
 			MaxSizeJsonFilter.closeStructure(markBracketLevel, squareBrackets, buffer);
 		} else if(mark > 0) {
 			// root structure closed within budget, only trailing whitespace exceeds it
-			buffer.append(jsonString, 0, maxSize);
+			buffer.append(jsonString.substring(0, maxSize));
 		}
 		// else: structured data with budget too tight for any content
 	}
