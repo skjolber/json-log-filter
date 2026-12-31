@@ -81,7 +81,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 							squareBrackets = filter.grow(squareBrackets);
 						}
 						
-						if(anyPathFilters == null && level > pathItem.getLevel()) {
+						if(anyPathFilters == null && level + 1 > pathItem.getLevel()) {
 							
 							filter.setLevel(bracketLevel);
 							filter.setMark(offset);
@@ -424,7 +424,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 							squareBrackets = filter.grow(squareBrackets);
 						}
 						
-						if(anyPathFilters == null && level > pathItem.getLevel()) {
+						if(anyPathFilters == null && level + 1 > pathItem.getLevel()) {
 							
 							filter.setLevel(bracketLevel);
 							filter.setMark(offset);
