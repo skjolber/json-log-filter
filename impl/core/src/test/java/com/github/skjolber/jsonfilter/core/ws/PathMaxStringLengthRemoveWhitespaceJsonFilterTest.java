@@ -150,31 +150,57 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilterTest extends DefaultJs
 
 	@Test
 	public void compactAndPrettyPrintedDocumentsGiveSameOutput() {
-		String compact = "{\"a\":{\"b\":{\"c\":\"abcdefghijklmnopqrstuvwxyz\",\"d\":[1,\"x\",{}]},\"s\":\"secret\"},\"e\":[{\"f\":\"g\"},\"h\"],\"s\":\"i\"}";
-		String expected = "{\"a\":{\"b\":{\"c\":\"abcde... + 21\",\"d\":[1,\"x\",{}]},\"s\":\"*\"},\"e\":[{\"f\":\"g\"},\"h\"],\"s\":\"i\"}";
-		String spaced = compact.replace(",", " ,\n ").replace(":", " :\t").replace("}", "\r\n}").replace("{", "{ ");
+		String compact = """
+			{"a":{"b":{"c":"abcdefghijklmnopqrstuvwxyz","d":[1,"x",{}]},"s":"secret"},"e":[{"f":"g"},"h"],"s":"i"}""";
+
+		// whitespace before and after each comma and colon, and within each object
+		String prettyPrinted = """
+			{
+			  "a" : {
+			    "b" : {
+			      "c" :\t"abcdefghijklmnopqrstuvwxyz" ,
+			      "d" : [ 1 , "x" , { } ]\r
+			    } ,
+			    "s" : "secret"
+			  } ,
+			  "e" : [
+			    { "f" : "g" } ,
+			    "h"
+			  ] ,
+			  "s" : "i"
+			}
+			""";
+
+		// max string length 5, and anonymize /a/s
+		String expected = """
+			{"a":{"b":{"c":"abcde... + 21","d":[1,"x",{}]},"s":"*"},"e":[{"f":"g"},"h"],"s":"i"}""";
 
 		PathMaxStringLengthRemoveWhitespaceJsonFilter filter = new PathMaxStringLengthRemoveWhitespaceJsonFilter(5, -1, new String[] {"/a/s"}, null);
-		for(String input : new String[] {compact, spaced}) {
-			assertEquals(expected, filter.process(input));
-			assertEquals(expected, new String(filter.process(input.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
-		}
+
+		assertEquals(expected, filter.process(compact));
+		assertEquals(expected, filter.process(prettyPrinted));
+
+		assertEquals(expected, new String(filter.process(compact.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+		assertEquals(expected, new String(filter.process(prettyPrinted.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
 	}
 
 	@Test
 	public void skippedObjectNotClosedWithinDocument() {
-		String input = "{\"a\":{\"b\":{\"c\":1}}}";
-		int length = input.indexOf('}');
+		// the document ends within the object at /a, which no path matches. The closing brackets are in the buffer, after the document.
+		String document = """
+			{"a":{"b":{"c":1""";
+		String buffer = document + "}}}";
 
 		PathMaxStringLengthRemoveWhitespaceJsonFilter filter = new PathMaxStringLengthRemoveWhitespaceJsonFilter(5, -1, new String[] {"/x"}, null);
 
-		StringBuilder output = new StringBuilder("y");
-		assertFalse(filter.process(input.toCharArray(), 0, length, output));
-		assertEquals("y", output.toString());
+		// no output, and nothing is added to the existing content
+		StringBuilder characters = new StringBuilder("existing");
+		assertFalse(filter.process(buffer.toCharArray(), 0, document.length(), characters));
+		assertEquals("existing", characters.toString());
 
-		ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(16);
-		stream.write('y');
-		assertFalse(filter.process(input.getBytes(StandardCharsets.UTF_8), 0, length, stream));
-		assertEquals(1, stream.size());
+		ResizableByteArrayOutputStream bytes = new ResizableByteArrayOutputStream(16);
+		bytes.write('y');
+		assertFalse(filter.process(buffer.getBytes(StandardCharsets.UTF_8), 0, document.length(), bytes));
+		assertEquals(1, bytes.size());
 	}
 }
