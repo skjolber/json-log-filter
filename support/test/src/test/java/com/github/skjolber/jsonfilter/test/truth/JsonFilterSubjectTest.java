@@ -48,4 +48,50 @@ public class JsonFilterSubjectTest {
 		assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).filters("[", "[]"));
 		assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).filters("[]", null));
 	}
+
+	@Test
+	public void testFiltersToEquivalent() {
+		// the filter does not truncate values of 3 characters
+		JsonFilterSubject.assertThat(filter).filtersToEquivalent("""
+			{"key":"abc","list":[1,2]}""", """
+			{
+			  "key" : "abc",
+			  "list" : [ 1, 2 ]
+			}
+			""");
+
+		assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).filtersToEquivalent("""
+			{"key":"abc","list":[1,2]}""", """
+			{"key":"abc","list":[1,3]}"""));
+
+		// not JSON
+		assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).filtersToEquivalent("[", "[]"));
+	}
+
+	@Test
+	public void testCuts() {
+		// the filter does not cut, so the output is the input
+		JsonFilterSubject.assertThat(filter).cuts("[1,2,3]", 7);
+
+		AssertionError size = assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).cuts("[1,2,3]", 6));
+		assertThat(size).hasMessageThat().contains("output of size 7");
+
+		// the truncated value is not in the input
+		AssertionError value = assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).cuts("""
+			{"key":"abcdefghijklmnopqrstuvwxyz"}""", 100));
+		assertThat(value).hasMessageThat().contains("not a prefix");
+
+		// not JSON
+		AssertionError output = assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).cuts("[", 100));
+		assertThat(output).hasMessageThat().contains("no output");
+	}
+
+	@Test
+	public void testRefuses() {
+		// not JSON
+		JsonFilterSubject.assertThat(filter).refuses("[");
+
+		AssertionError error = assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).refuses("[1,2,3]"));
+		assertThat(error).hasMessageThat().contains("expected input to be refused");
+	}
 }
