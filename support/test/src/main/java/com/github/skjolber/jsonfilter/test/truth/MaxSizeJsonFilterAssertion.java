@@ -18,11 +18,15 @@ import com.github.skjolber.jsonfilter.test.jackson.JsonComparisonType;
 
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
+import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.json.JsonFactory;
 
 public class MaxSizeJsonFilterAssertion extends AbstractJsonFilterSymmetryAssertion {
 
-	private static final JsonFactory JSON_FACTORY = new JsonFactory();
+	/** Without a limit on the levels, so that documents with many levels can be compared. */
+	private static final JsonFactory JSON_FACTORY = JsonFactory.builder()
+			.streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(Integer.MAX_VALUE).build())
+			.build();
 
 	public static MaxSizeJsonFilterAssertion newInstance() {
 		return new MaxSizeJsonFilterAssertion();

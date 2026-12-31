@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.skjolber.jsonfilter.base.AbstractJsonFilter;
 import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
@@ -315,7 +316,7 @@ public class MaxSizeJsonFilterStringTest {
 				{"a\\\\" : "b\\"c" , "d" : 123 , "e":[ true,"f" ] } ,""".repeat(200))),
 			named("strings which start and end like the content between strings", "[%s1]".formatted("""
 				"," , ": ",{",a" : "]," , " : ":""},"",""".repeat(200))),
-			named("10000 levels", "[".repeat(10000) + "]".repeat(10000)),
+			named("511 levels", "[".repeat(511) + "]".repeat(511)),
 			// a String has one byte per character if all its characters are within Latin-1, otherwise two
 			named("not Latin-1 at the start", """
 				["€",%s1]""".formatted(NUMBERS)),
@@ -333,6 +334,16 @@ public class MaxSizeJsonFilterStringTest {
 	public void largeDocument(String json) {
 		for(int maxSize : maxSizesForLargeDocument(json.length())) {
 			assertSameForAllFilters(json, maxSize);
+		}
+	}
+
+	/** A document with too many levels is refused, the same for a String as for characters. */
+	@ParameterizedTest
+	@ValueSource(ints = {1000, 10000})
+	public void tooManyLevelsAreRefused(int levels) {
+		String json = "[".repeat(levels) + "]".repeat(levels);
+		for(AbstractJsonFilter filter : maxSizeFilters(json.length() - 1)) {
+			assertNull(assertStringSameAsCharacters(filter, json), filter.getClass().getSimpleName());
 		}
 	}
 

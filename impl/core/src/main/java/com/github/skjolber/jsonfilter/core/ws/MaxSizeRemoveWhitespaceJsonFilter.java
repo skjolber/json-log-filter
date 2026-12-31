@@ -18,6 +18,7 @@ package com.github.skjolber.jsonfilter.core.ws;
 
 import java.io.IOException;
 
+import com.github.skjolber.jsonfilter.core.util.BracketStack;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.core.MaxSizeJsonFilter;
@@ -56,7 +57,8 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 				return super.process(chars, offset, length, buffer, metrics);
 			}
 			if(maxSizeLimit >= maxReadLimit) {
-				maxSizeLimit = maxReadLimit;
+				// without the trailing whitespace, the document fits
+				return super.process(chars, offset, length, buffer, metrics);
 			}
 			int level = process(chars, offset, offset, buffer, maxSizeLimit, maxReadLimit, 0, new boolean[32], offset, bufferLength);
 			
@@ -122,9 +124,7 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 					
 					bracketLevel++;
 					if(bracketLevel >= squareBrackets.length) {
-						boolean[] next = new boolean[squareBrackets.length + 32];
-						System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
-						squareBrackets = next;
+						squareBrackets = BracketStack.grow(squareBrackets);
 					}
 					
 					offset++;
@@ -203,7 +203,8 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 				return super.process(chars, offset, length, output, metrics);
 			}
 			if(maxSizeLimit >= maxReadLimit) {
-				maxSizeLimit = maxReadLimit;
+				// without the trailing whitespace, the document fits
+				return super.process(chars, offset, length, output, metrics);
 			}
 			
 			int level = process(chars, offset, offset, output, maxSizeLimit, maxReadLimit, 0, new boolean[32], offset, bufferLength);
@@ -267,9 +268,7 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 					
 					bracketLevel++;
 					if(bracketLevel >= squareBrackets.length) {
-						boolean[] next = new boolean[squareBrackets.length + 32];
-						System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
-						squareBrackets = next;
+						squareBrackets = BracketStack.grow(squareBrackets);
 					}
 					
 					offset++;

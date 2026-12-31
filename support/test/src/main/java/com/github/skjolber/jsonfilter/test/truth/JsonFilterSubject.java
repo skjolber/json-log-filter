@@ -37,6 +37,8 @@ public class JsonFilterSubject extends Subject {
 
 	private static final Subject.Factory<JsonFilterSubject, JsonFilters> JSON_SUBJECT_FACTORY = JsonFilterSubject::new;	
 
+	private static final String EXISTING_OUTPUT = "existing";
+
 	protected final JsonFilters actual;
 	protected JsonFilterMetrics metrics; 
 	protected List<JsonFile> inputs = new ArrayList<>();
@@ -103,6 +105,116 @@ public class JsonFilterSubject extends Subject {
 			failFilters("bytes", actual.getBytes(), input, expectedOutput, bytesAsString);
 		}
 		return this;
+	}
+
+	/**
+	 * Check that the input is filtered to the same JSON as the expected output, as characters and as bytes.
+	 * Whitespace between the values is not compared.
+	 *
+	 * @param input JSON input
+	 * @param expectedOutput JSON with the expected values
+	 * @return this
+	 */
+
+	public JsonFilterSubject filtersToEquivalent(String input, String expectedOutput) {
+		List<String> expected = MaxSizeJsonFilterAssertion.getTokens(expectedOutput);
+
+		String characters = actual.getCharacters().process(input);
+		if(characters == null || !Objects.equal(MaxSizeJsonFilterAssertion.getTokens(characters), expected)) {
+			failFilters("characters", actual.getCharacters(), input, expectedOutput, characters);
+		}
+
+		byte[] bytes = actual.getBytes().process(input.getBytes(StandardCharsets.UTF_8));
+		if(bytes == null || !Objects.equal(MaxSizeJsonFilterAssertion.getTokens(bytes), expected)) {
+			failFilters("bytes", actual.getBytes(), input, expectedOutput, bytes != null ? new String(bytes, StandardCharsets.UTF_8) : null);
+		}
+		return this;
+	}
+
+	/**
+	 * Check that the input is cut to the max size, as characters and as bytes: the output is JSON, is not larger than
+	 * the max size, and has the values of the input, where values are only left out at the end of each object or array.
+	 *
+	 * @param input JSON input
+	 * @param maxSize max size of the output, in characters and bytes respectively
+	 * @return this
+	 */
+
+	public JsonFilterSubject cuts(String input, int maxSize) {
+		List<String> expected = MaxSizeJsonFilterAssertion.getTokens(input);
+
+		String characters = actual.getCharacters().process(input);
+		String failure = characters == null ? "no output" : MaxSizeJsonFilterAssertion.getMaxSizeFailure(MaxSizeJsonFilterAssertion.getTokens(characters), expected, false);
+		if(failure == null && characters.length() > maxSize) {
+			failure = "output of size " + characters.length();
+		}
+		if(failure != null) {
+			failCuts("characters", actual.getCharacters(), input, maxSize, failure, characters);
+		}
+
+		byte[] bytes = actual.getBytes().process(input.getBytes(StandardCharsets.UTF_8));
+		failure = bytes == null ? "no output" : MaxSizeJsonFilterAssertion.getMaxSizeFailure(MaxSizeJsonFilterAssertion.getTokens(bytes), expected, false);
+		if(failure == null && bytes.length > maxSize) {
+			failure = "output of size " + bytes.length;
+		}
+		if(failure != null) {
+			failCuts("bytes", actual.getBytes(), input, maxSize, failure, bytes != null ? new String(bytes, StandardCharsets.UTF_8) : null);
+		}
+		return this;
+	}
+
+	private void failCuts(String type, JsonFilter filter, String input, int maxSize, String failure, String output) {
+		failWithoutActual(
+				fact("expected", "input cut to max size " + maxSize),
+				fact("but got", failure),
+				fact("output", output),
+				fact("for input", input),
+				fact("as", type),
+				fact("filter", filter.getClass().getSimpleName())
+				);
+	}
+
+	/**
+	 * Check that the input is refused, as characters and as bytes: there is no output, and nothing is added to an
+	 * output which already has content.
+	 *
+	 * @param input input
+	 * @return this
+	 */
+
+	public JsonFilterSubject refuses(String input) {
+		JsonFilter characters = actual.getCharacters();
+		String output = characters.process(input);
+		if(output != null) {
+			failRefuses("characters", characters, input, output);
+		}
+		StringBuilder builder = new StringBuilder(EXISTING_OUTPUT);
+		if(characters.process(input.toCharArray(), 0, input.length(), builder) || !builder.toString().equals(EXISTING_OUTPUT)) {
+			failRefuses("characters, added to existing output", characters, input, builder.toString());
+		}
+
+		JsonFilter bytes = actual.getBytes();
+		byte[] inputBytes = input.getBytes(StandardCharsets.UTF_8);
+		byte[] outputBytes = bytes.process(inputBytes);
+		if(outputBytes != null) {
+			failRefuses("bytes", bytes, input, new String(outputBytes, StandardCharsets.UTF_8));
+		}
+		ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(64);
+		stream.write(EXISTING_OUTPUT.getBytes(StandardCharsets.UTF_8), 0, EXISTING_OUTPUT.length());
+		if(bytes.process(inputBytes, 0, inputBytes.length, stream) || !new String(stream.toByteArray(), StandardCharsets.UTF_8).equals(EXISTING_OUTPUT)) {
+			failRefuses("bytes, added to existing output", bytes, input, new String(stream.toByteArray(), StandardCharsets.UTF_8));
+		}
+		return this;
+	}
+
+	private void failRefuses(String type, JsonFilter filter, String input, String output) {
+		failWithoutActual(
+				simpleFact("expected input to be refused"),
+				fact("but was", output),
+				fact("for input", input),
+				fact("as", type),
+				fact("filter", filter.getClass().getSimpleName())
+				);
 	}
 
 	private void failFilters(String type, JsonFilter filter, String input, String expectedOutput, String output) {
