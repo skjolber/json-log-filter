@@ -25,6 +25,33 @@ public class CharArrayWhitespaceFilter {
 	public int getFlushOffset() {
 		return flushOffset;
 	}
+	
+	/**
+	 * Skip a run of whitespace.
+	 *
+	 * @param chars input
+	 * @param offset index of a whitespace character
+	 * @return index of the first character after offset which is not whitespace
+	 */
+
+	public static int skipWhitespace(final char[] chars, int offset) {
+		// unrolled: one loop test and safepoint poll per four characters, as there is no limit to count to
+		while(true) {
+			if(chars[offset + 1] > 0x20) {
+				return offset + 1;
+			}
+			if(chars[offset + 2] > 0x20) {
+				return offset + 2;
+			}
+			if(chars[offset + 3] > 0x20) {
+				return offset + 3;
+			}
+			if(chars[offset + 4] > 0x20) {
+				return offset + 4;
+			}
+			offset += 4;
+		}
+	}
 
 	public int anonymizeObjectOrArray(char[] chars, int offset, int limit, StringBuilder buffer, JsonFilterMetrics metrics) {
 		int level = 1;

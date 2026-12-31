@@ -203,6 +203,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = CharArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
@@ -237,6 +240,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = CharArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}	
@@ -310,6 +316,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}
 				default :
+					if(chars[offset] == '\n') {
+						offset = CharArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 			offset++;
 		}
@@ -349,6 +358,9 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = CharArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
