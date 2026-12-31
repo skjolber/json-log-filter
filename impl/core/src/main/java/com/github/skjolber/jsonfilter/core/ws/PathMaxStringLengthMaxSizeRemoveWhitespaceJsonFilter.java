@@ -237,10 +237,13 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 					}
 					
 					// was a value
+					int removed = 0;
 					if(endQuoteIndex - offset < maxStringLength + 2) {
 						buffer.append(chars, flushOffset, endQuoteIndex - flushOffset + 1);
 					} else {
-						maxSizeLimit += CharArrayWhitespaceFilter.addMaxLength(chars, offset, buffer, flushOffset, endQuoteIndex, filter.getTruncateMessage(), maxStringLength, metrics);
+						// the metrics are updated below, if the value fits
+						removed = CharArrayWhitespaceFilter.addMaxLength(chars, offset, buffer, flushOffset, endQuoteIndex, filter.getTruncateMessage(), maxStringLength, null);
+						maxSizeLimit += removed;
 					}
 					
 					if(endQuoteIndex >= maxSizeLimit) {
@@ -252,6 +255,10 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 						break loop;
 					}
 					
+					if(metrics != null && removed > 0) {
+						metrics.onMaxStringLength(1);
+					}
+
 					// the whitespace after the value is not written
 					maxSizeLimit += whitespace;
 					
@@ -675,11 +682,13 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 					}
 					
 					// was a value
+					int removed = 0;
 					if(endQuoteIndex - offset < maxStringLength + 2) {
 						stream.write(chars, flushOffset, endQuoteIndex - flushOffset + 1);
 					} else {
-						maxSizeLimit += ByteArrayWhitespaceFilter.addMaxLength(chars, offset, stream, flushOffset, endQuoteIndex, filter.getTruncateMessage(), maxStringLength, filter.getDigit(),
-								metrics);
+						// the metrics are updated below, if the value fits
+						removed = ByteArrayWhitespaceFilter.addMaxLength(chars, offset, stream, flushOffset, endQuoteIndex, filter.getTruncateMessage(), maxStringLength, filter.getDigit(), null);
+						maxSizeLimit += removed;
 					}
 					
 					if(endQuoteIndex >= maxSizeLimit) {
@@ -691,6 +700,10 @@ public class PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends PathMa
 						break loop;
 					}
 					
+					if(metrics != null && removed > 0) {
+						metrics.onMaxStringLength(1);
+					}
+
 					// the whitespace after the value is not written
 					maxSizeLimit += whitespace;
 					

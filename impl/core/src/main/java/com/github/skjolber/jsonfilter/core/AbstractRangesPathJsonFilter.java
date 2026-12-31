@@ -128,6 +128,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 			return false;
 		}
 		
+		buffer.ensureCapacity(buffer.size() + copy.getOutputLength(length));
 		copy.filter(chars, offset, length, buffer);
 		
 		return true;
@@ -141,6 +142,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 			return false;
 		}
 		
+		buffer.ensureCapacity(buffer.size() + copy.getOutputLength(length));
 		copy.filter(chars, offset, length, buffer, metrics);
 		
 		return true;

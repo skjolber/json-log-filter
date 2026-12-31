@@ -21,7 +21,13 @@ public class JacksonBenchmarkRunner extends BenchmarkRunner<JacksonJsonFilter> {
 		super(file, recursive, prettyPrint);
 	}
 
-	public long benchmarkBytes() {
+	/**
+	 * Bytes to characters, which only the Jackson filters support. Not comparable to {@linkplain #benchmarkBytes()}, 
+	 * which writes bytes: this skips encoding of the output, and max size is in characters rather than bytes.
+	 *
+	 * @return number of characters written
+	 */
+	public long benchmarkBytesToChars() {
 
 		// warmup
 		long sizeSum = 0;

@@ -120,7 +120,7 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 				buffer.append(chars, offset, filter[i] - offset);
 				
 				if(metrics != null) {
-					metrics.onMaxSize(length - filter[i]);
+					metrics.onMaxSize(filter[i + 1] - filter[i]);
 				}
 			} else {
 				buffer.append(chars, offset, filter[i] - offset);

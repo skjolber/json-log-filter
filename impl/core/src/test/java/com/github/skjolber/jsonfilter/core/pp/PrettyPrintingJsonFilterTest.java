@@ -244,5 +244,38 @@ public class PrettyPrintingJsonFilterTest extends DefaultJsonFilterTest {
 		assertEquals("{\n  \"key\": \"caf\u00e9\"\n}", byteOutput.toString(StandardCharsets.UTF_8));
 	}
 
+	@Test
+	public void outputSizeIsLimitedForManyLevels() {
+		int levels = 20_000;
+		String json = "[".repeat(levels) + "]".repeat(levels);
 
+		PrettyPrintingJsonFilter filter = new PrettyPrintingJsonFilter(Indent.newBuilder().build());
+
+		String chars = filter.process(json);
+		String bytes = new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8);
+
+		// line break, indent and bracket
+		assertTrue(chars.length() <= json.length() * (1 + 2 * (Indent.DEFAULT_MAX_LEVELS - 1) + 1));
+		assertEquals(json, chars.replaceAll("\\s", ""));
+		assertEquals(chars, bytes);
+	}
+
+	@Test
+	public void outputSizeIsLimitedByMaxLevels() {
+		int levels = 20_000;
+		int maxLevels = 4;
+		String json = "[".repeat(levels) + "]".repeat(levels);
+
+		PrettyPrintingJsonFilter filter = new PrettyPrintingJsonFilter(Indent.newBuilder().withMaxLevels(maxLevels).build());
+
+		String chars = filter.process(json);
+		String bytes = new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8);
+
+		// line break, indent and bracket
+		assertTrue(chars.length() <= json.length() * (1 + 2 * (maxLevels - 1) + 1));
+		assertTrue(chars.contains("\n" + "  ".repeat(maxLevels - 1) + "["));
+		assertFalse(chars.contains("  ".repeat(maxLevels)));
+		assertEquals(json, chars.replaceAll("\\s", ""));
+		assertEquals(chars, bytes);
+	}
 }

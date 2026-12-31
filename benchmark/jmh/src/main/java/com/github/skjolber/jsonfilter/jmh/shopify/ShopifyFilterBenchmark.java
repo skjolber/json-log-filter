@@ -84,9 +84,9 @@ public class ShopifyFilterBenchmark {
 		removeWhitespaceJsonFilter = new BenchmarkRunner<>(file, true,
 			new RemoveWhitespaceJsonFilter(), prettyPrinted);
 		anyPathJsonFilter = new BenchmarkRunner<>(file, true,
-			new AnyPathJsonFilter(size, anyPathFields, null), prettyPrinted);
+			new AnyPathJsonFilter(-1, anyPathFields, null), prettyPrinted);
 		fullPathJsonFilter = new BenchmarkRunner<>(file, true,
-			new FullPathJsonFilter(size, anon, null), prettyPrinted);
+			new FullPathJsonFilter(-1, anon, null), prettyPrinted);
 		allPathJsonFilter = new BenchmarkRunner<>(file, true,
 			new DefaultJsonLogFilterBuilder()
 				.withMaxStringLength(maxStringLength)

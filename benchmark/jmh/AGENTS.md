@@ -33,7 +33,7 @@ Compared implementations include:
 | `cve.CveMixedPathFilterBenchmark` | Path filters with 1, 5 and 20 keys on documents of all sizes in one JVM, as a service runs them; the other benchmarks run one filter on one size per JVM |
 | `path.OverlappingPathBenchmark` | Path matching with wildcards at different depths, by the limit for merging them into one tree |
 | `path.OverlappingPathFilterBenchmark` | The path filter with such wildcards on varied documents, with warm CPU caches, and with caches flushed before each document |
-| `BenchmarkRunner` / `JacksonBenchmarkRunner` | Main entry points for ad-hoc runs |
+| `BenchmarkRunner` / `JacksonBenchmarkRunner` | Main entry points for ad-hoc runs. `benchmarkBytes()` is bytes to bytes for both; `benchmarkBytesToChars()` is Jackson only and not comparable |
 
 Payload directories: `entur/`, `fda/`, `shopify/`, `usgs/`, `cve/`
 
