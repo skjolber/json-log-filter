@@ -81,7 +81,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 							squareBrackets = filter.grow(squareBrackets);
 						}
 						
-						if(anyPathFilters == null && level > pathItem.getLevel()) {
+						if(anyPathFilters == null && level + 1 > pathItem.getLevel()) {
 							
 							filter.setLevel(bracketLevel);
 							filter.setMark(offset);
@@ -92,6 +92,13 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 							mark = filter.getMark();
 							bracketLevel = filter.getLevel();
 							maxSizeLimit = filter.getMaxSizeLimit();
+							
+							if(maxSizeLimit >= maxReadLimit) {
+								// no need to filter for max size
+								filter.setLevel(0);
+								
+								return rangesMultiPathMaxStringLength(chars, offset, maxReadLimit, maxStringLength, pathMatches, level, pathItem, filter);
+							}
 							
 							continue;
 						}
@@ -424,7 +431,7 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 							squareBrackets = filter.grow(squareBrackets);
 						}
 						
-						if(anyPathFilters == null && level > pathItem.getLevel()) {
+						if(anyPathFilters == null && level + 1 > pathItem.getLevel()) {
 							
 							filter.setLevel(bracketLevel);
 							filter.setMark(offset);
@@ -435,6 +442,13 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 							mark = filter.getMark();
 							bracketLevel = filter.getLevel();
 							maxSizeLimit = filter.getMaxSizeLimit();
+							
+							if(maxSizeLimit >= maxReadLimit) {
+								// no need to filter for max size
+								filter.setLevel(0);
+								
+								return rangesMultiPathMaxStringLength(chars, offset, maxReadLimit, maxStringLength, pathMatches, level, pathItem, filter);
+							}
 							
 							continue;
 						}

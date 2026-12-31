@@ -16,6 +16,7 @@ import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
 import com.github.skjolber.jsonfilter.test.DefaultJsonFilterTest;
 import com.github.skjolber.jsonfilter.test.Generator;
 import com.github.skjolber.jsonfilter.test.cache.MaxSizeJsonFilterPair.MaxSizeJsonFilterFunction;
+import com.github.skjolber.jsonfilter.test.truth.JsonFilterSubject;
 
 public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterTest {
 
@@ -716,5 +717,42 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 		assertEquals("{\"key\":{}}", new String(byteResult, StandardCharsets.UTF_8));
 	}
 
+	@Test
+	public void keepsContentAfterTruncatedStringInSkippedObject() {
+		// the document is one character over max size. No path matches within /x, so that object is skipped,
+		// and truncating the string in it makes room for the rest of the document.
+		String document = """
+			{"x":{"s":"abcdefghijklmnopqrstuvwxyz"},"k":1}""";
+		String expected = """
+			{"x":{"s":"abcde... + 21"},"k":"[removed]"}""";
+
+		JsonFilter filter = new PathMaxSizeMaxStringLengthJsonFilter(5, document.length() - 1, -1, null, new String[] {"/k"});
+
+		JsonFilterSubject.assertThat(filter).filters(document, expected);
+	}
+
+	@Test
+	public void refusesRootObjectNotClosedAfterSkippedObject() {
+		// the root object is not closed. No path matches within /x, so that object is skipped,
+		// and truncating the string in it makes room for the rest of the document.
+		String document = """
+			{"x":{"s":"abcdefghijklmnopqrstuvwxyz"},"c":[1]""";
+
+		JsonFilter filter = new PathMaxSizeMaxStringLengthJsonFilter(5, document.length() - 1, -1, new String[] {"/zz"}, null);
+
+		// the array can hold more than the document
+		for(String afterDocument : new String[] {"", "}", "]", " "}) {
+			String array = document + afterDocument;
+
+			StringBuilder characters = new StringBuilder("existing");
+			assertFalse(filter.process(array.toCharArray(), 0, document.length(), characters));
+			assertEquals("existing", characters.toString());
+
+			ResizableByteArrayOutputStream bytes = new ResizableByteArrayOutputStream(16);
+			bytes.write('y');
+			assertFalse(filter.process(array.getBytes(StandardCharsets.UTF_8), 0, document.length(), bytes));
+			assertEquals(1, bytes.size());
+		}
+	}
 
 }

@@ -98,7 +98,7 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 				
 				switch(c) {
 				case '{' :
-					if(anyPathFilters == null && level > pathItem.getLevel()) {
+					if(anyPathFilters == null && level + 1 > pathItem.getLevel()) {
 						filter.setFlushOffset(flushOffset);
 						
 						offset = filter.skipObjectMaxStringLength(chars, offset + 1, maxStringLength, buffer, metrics);
@@ -300,7 +300,7 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilter  extends AbstractMult
 				
 				switch(c) {
 				case '{' :
-					if(anyPathFilters == null && level > pathItem.getLevel()) {
+					if(anyPathFilters == null && level + 1 > pathItem.getLevel()) {
 						filter.setFlushOffset(flushOffset);
 						
 						offset = filter.skipObjectMaxStringLength(chars, offset + 1, maxStringLength, output, metrics);
