@@ -731,4 +731,28 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 		JsonFilterSubject.assertThat(filter).filters(document, expected);
 	}
 
+	@Test
+	public void refusesRootObjectNotClosedAfterSkippedObject() {
+		// the root object is not closed. No path matches within /x, so that object is skipped,
+		// and truncating the string in it makes room for the rest of the document.
+		String document = """
+			{"x":{"s":"abcdefghijklmnopqrstuvwxyz"},"c":[1]""";
+
+		JsonFilter filter = new PathMaxSizeMaxStringLengthJsonFilter(5, document.length() - 1, -1, new String[] {"/zz"}, null);
+
+		// the array can hold more than the document
+		for(String afterDocument : new String[] {"", "}", "]", " "}) {
+			String array = document + afterDocument;
+
+			StringBuilder characters = new StringBuilder("existing");
+			assertFalse(filter.process(array.toCharArray(), 0, document.length(), characters));
+			assertEquals("existing", characters.toString());
+
+			ResizableByteArrayOutputStream bytes = new ResizableByteArrayOutputStream(16);
+			bytes.write('y');
+			assertFalse(filter.process(array.getBytes(StandardCharsets.UTF_8), 0, document.length(), bytes));
+			assertEquals(1, bytes.size());
+		}
+	}
+
 }
