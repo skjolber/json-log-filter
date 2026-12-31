@@ -306,6 +306,20 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 		return offset < limit && chars[offset] != '{' && chars[offset] != '[' && isScalarStart(chars[offset]);
 	}
 
+	/**
+	 * String variant of {@link #isNonStructural(char[], int, int)}.
+	 *
+	 * @param jsonString input
+	 * @return true if the first non-whitespace character starts a string, number, true, false or null
+	 */
+	protected static boolean isNonStructural(String jsonString) {
+		int offset = 0;
+		while(offset < jsonString.length() && jsonString.charAt(offset) <= 0x20) {
+			offset++;
+		}
+		return offset < jsonString.length() && isScalarStart(jsonString.charAt(offset));
+	}
+
 	private static boolean isScalarStart(int c) {
 		return c == '"' || c == '-' || (c >= '0' && c <= '9') || c == 't' || c == 'f' || c == 'n';
 	}

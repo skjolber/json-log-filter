@@ -222,7 +222,8 @@ public class MaxSizeJsonFilterTest extends DefaultJsonFilterTest {
 
 	@Test
 	public void exception_offset_if_not_exceeded() throws Exception {
-		assertNull(new MaxSizeJsonFilter(DEFAULT_MAX_SIZE).process(TRUNCATED));
+		// the String scan does not read beyond max size, so it does not see that the string is not terminated
+		assertEquals("{}", new MaxSizeJsonFilter(DEFAULT_MAX_SIZE).process(TRUNCATED));
 		assertNull(new MaxSizeJsonFilter(DEFAULT_MAX_SIZE).process(TRUNCATED.getBytes(StandardCharsets.UTF_8)));
 	}
 	

@@ -40,24 +40,174 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public String process(String jsonString) {
-		if(!mustConstrainMaxSize(jsonString.length())) {
-			// the document fits, so the output is the input
-			return jsonString;
-		}
-		return super.process(jsonString);
+		return process(jsonString, (JsonFilterMetrics)null);
 	}
 
 	@Override
 	public String process(String jsonString, JsonFilterMetrics metrics) {
-		if(!mustConstrainMaxSize(jsonString.length())) {
-			// the document fits, so the output is the input
-			if(metrics != null) {
-				metrics.onInput(jsonString.length());
-				metrics.onOutput(jsonString.length());
-			}
+		if(!mustConstrainMaxSize(jsonString.length()) || isNonStructural(jsonString)) {
+			// the document fits, or there is no smaller valid document, so the output is the input
+			addMetrics(metrics, jsonString.length(), jsonString.length());
 			return jsonString;
 		}
-		return super.process(jsonString, metrics);
+		if(jsonString.length() <= maxSize) {
+			// a subclass constrains a document which fits
+			return super.process(jsonString, metrics);
+		}
+
+		try {
+			StringBuilder brackets = new StringBuilder();
+			int end = scan(jsonString, maxSize, brackets);
+			String result = jsonString.substring(0, end).concat(brackets.toString());
+
+			addMetrics(metrics, jsonString.length(), result.length());
+			return result;
+		} catch(Exception e) {
+			return null;
+		}
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output) {
+		return process(jsonString, output, null);
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
+		if(!mustConstrainMaxSize(jsonString.length()) || isNonStructural(jsonString)) {
+			// the document fits, or there is no smaller valid document, so the output is the input
+			output.append(jsonString);
+			addMetrics(metrics, jsonString.length(), jsonString.length());
+			return true;
+		}
+		if(jsonString.length() <= maxSize) {
+			// a subclass constrains a document which fits
+			return super.process(jsonString, output, metrics);
+		}
+
+		int bufferLength = output.length();
+
+		try {
+			StringBuilder brackets = new StringBuilder();
+			int end = scan(jsonString, maxSize, brackets);
+			output.append(jsonString, 0, end).append(brackets);
+
+			addMetrics(metrics, jsonString.length(), output.length() - bufferLength);
+			return true;
+		} catch(Exception e) {
+			// do not leave partial output in the buffer
+			output.setLength(bufferLength);
+			return false;
+		}
+	}
+
+	static void addMetrics(JsonFilterMetrics metrics, int read, int written) {
+		if(metrics != null) {
+			metrics.onInput(read);
+			if(written < read) {
+				metrics.onMaxSize(read - written);
+			}
+			metrics.onOutput(written);
+		}
+	}
+
+	/**
+	 * Forward scan directly on the {@code String}, so that it is not copied to an array first. This is the same scan as in
+	 * {@link #processMaxSize(char[], int, int, int, StringBuilder)}.
+	 *
+	 * @param brackets gets the closing brackets to write after the content to keep
+	 * @return end of the content to keep
+	 */
+
+	private static int scan(String jsonString, int maxSize, StringBuilder brackets) {
+		int offset = 0;
+		int limit = maxSize; // less one for each open bracket
+
+		int bracketLevel = 0;
+		boolean[] squareBrackets = new boolean[32];
+
+		int mark = 0;
+
+		loop:
+		while(offset < limit) {
+			char c = jsonString.charAt(offset);
+			switch(c) {
+				case '{':
+				case '[':
+					limit--;
+					if(offset >= limit) {
+						break loop;
+					}
+					if(bracketLevel >= squareBrackets.length) {
+						squareBrackets = Arrays.copyOf(squareBrackets, squareBrackets.length * 2);
+					}
+					squareBrackets[bracketLevel] = c == '[';
+					bracketLevel++;
+
+					mark = offset + 1;
+					break;
+				case '}':
+				case ']':
+					bracketLevel--;
+					limit++;
+
+					mark = offset + 1;
+					break;
+				case ',':
+					mark = offset;
+					break;
+				case '"':
+					offset = findNextQuote(jsonString, offset, limit);
+					break;
+				default:
+			}
+			offset++;
+		}
+
+		if(bracketLevel > 0) {
+			closeStructure(bracketLevel, squareBrackets, brackets);
+			return findEnd(jsonString, offset, limit, mark);
+		}
+		if(offset > maxSize) {
+			// more content after the end of the root object or array, and beyond max size
+			throw new IllegalArgumentException("Expected end of document");
+		}
+		return offset;
+	}
+
+	/** Find the end of a string, or the limit if it does not end before it. */
+	private static int findNextQuote(String jsonString, int offset, int limit) {
+		do {
+			offset++;
+		} while(offset < limit && (jsonString.charAt(offset) != '"' || isEscaped(jsonString, offset)));
+		return offset;
+	}
+
+	/** Find the end of the content to keep: after the last value if it is complete and fits, otherwise the mark. */
+	private static int findEnd(String jsonString, int offset, int limit, int mark) {
+		if(offset > limit) {
+			// the last string does not fit
+			return mark;
+		}
+		int end = offset;
+		while(end > mark && jsonString.charAt(end - 1) <= 0x20) {
+			end--;
+		}
+		if(end == mark || (end == mark + 1 && jsonString.charAt(mark) == ',')) {
+			return mark;
+		}
+
+		// a value is followed by a comma or closing bracket, as opposed to a field name
+		while(offset < jsonString.length() && jsonString.charAt(offset) <= 0x20) {
+			offset++;
+		}
+		if(offset < jsonString.length()) {
+			char c = jsonString.charAt(offset);
+			if(c == ',' || c == ']' || c == '}') {
+				return end;
+			}
+		}
+		return mark;
 	}
 
 	@Override
@@ -181,6 +331,10 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 				
 				closeStructure(bracketLevel, squareBrackets, buffer);
 			} else {
+				if(offset > maxSizeLimit + bracketLevel) {
+					// more content after the end of the root object or array, and beyond the original limit
+					throw new IllegalArgumentException("Expected end of document");
+				}
 				buffer.append(chars, flushOffset, offset - flushOffset);				
 			}
 	}
@@ -377,6 +531,10 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 			
 			closeStructure(bracketLevel, squareBrackets, output);
 		} else {
+			if(offset > maxSizeLimit + bracketLevel) {
+				// more content after the end of the root object or array, and beyond the original limit
+				throw new IllegalArgumentException("Expected end of document");
+			}
 			output.write(chars, flushOffset, offset - flushOffset);
 		}
 	}
@@ -437,6 +595,15 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 			previousOffset--;
 		}
 		return -1;
+	}
+
+	/** Whether there is an odd number of backslashes before the quote. */
+	static boolean isEscaped(String jsonString, int quote) {
+		int offset = quote - 1;
+		while(offset >= 0 && jsonString.charAt(offset) == '\\') {
+			offset--;
+		}
+		return (quote - offset) % 2 == 0;
 	}
 
 	public static void closeStructure(int level, boolean[] squareBrackets, final StringBuilder buffer) {
