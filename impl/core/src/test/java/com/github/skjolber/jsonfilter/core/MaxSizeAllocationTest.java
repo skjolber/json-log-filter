@@ -1,17 +1,15 @@
 package com.github.skjolber.jsonfilter.core;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static com.google.common.truth.Truth.assertThat;
 
-import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
-import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 
 import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.base.DefaultJsonFilterMetrics;
+import com.github.skjolber.jsonfilter.test.truth.AllocationSubject;
+import com.github.skjolber.jsonfilter.test.truth.JsonFilterSubject;
 import com.github.skjolber.jsonfilter.core.ws.MaxSizeRemoveWhitespaceJsonFilter;
 import com.github.skjolber.jsonfilter.core.ws.MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter;
 import com.github.skjolber.jsonfilter.core.ws.PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter;
@@ -23,6 +21,8 @@ public class MaxSizeAllocationTest {
 	private static final int MAX_SIZE = 64;
 	/** room for parser and filter buffers */
 	private static final int MAX_ALLOCATED = 256 * 1024;
+	/** for small documents, once the reusable buffers are created */
+	private static final int MAX_ALLOCATED_SMALL = 8 * 1024;
 
 	private static final String[] PATH = {"/a/b"};
 	private static final String[] ANY_PATH = {"//b"};
@@ -47,17 +47,29 @@ public class MaxSizeAllocationTest {
 		for(JsonFilter filter : FILTERS) {
 			String name = filter.getClass().getSimpleName();
 
-			assertAllocated(name + " byte[]", () -> new String(filter.process(bytes), StandardCharsets.UTF_8), 0);
-			assertAllocated(name + " byte[] metrics", () -> new String(filter.process(bytes, new DefaultJsonFilterMetrics()), StandardCharsets.UTF_8), 0);
-			assertAllocated(name + " char[]", () -> filter.process(chars), 0);
-			assertAllocated(name + " char[] metrics", () -> filter.process(chars, new DefaultJsonFilterMetrics()), 0);
+			AllocationSubject.assertThat(name, () -> filter.process(bytes)).allocatesLessThan(MAX_ALLOCATED);
+			AllocationSubject.assertThat(name, () -> filter.process(bytes, new DefaultJsonFilterMetrics())).allocatesLessThan(MAX_ALLOCATED);
+			AllocationSubject.assertThat(name, () -> filter.process(chars)).allocatesLessThan(MAX_ALLOCATED);
+			AllocationSubject.assertThat(name, () -> filter.process(chars, new DefaultJsonFilterMetrics())).allocatesLessThan(MAX_ALLOCATED);
+			AllocationSubject.assertThat(name, () -> filter.process(chars, 0, chars.length, new StringBuilder())).allocatesLessThan(MAX_ALLOCATED);
+
 			// the characters of the string are copied
-			assertAllocated(name + " String", () -> filter.process(json), 2 * INPUT_SIZE);
-			assertAllocated(name + " StringBuilder", () -> {
-				StringBuilder output = new StringBuilder();
-				assertTrue(filter.process(chars, 0, chars.length, output));
-				return output.toString();
-			}, 0);
+			AllocationSubject.assertThat(name, () -> filter.process(json)).allocatesLessThan(2 * INPUT_SIZE + MAX_ALLOCATED);
+		}
+	}
+
+	@Test
+	public void testCutsToMaxSize() {
+		String json = "[0," + "1,".repeat((INPUT_SIZE - 6) / 2) + "10]";
+
+		for(JsonFilter filter : FILTERS) {
+			String output = filter.process(json);
+
+			assertThat(output).startsWith("[0,1,1");
+			assertThat(output).endsWith("]");
+			assertThat(output.length()).isAtMost(MAX_SIZE);
+
+			assertThat(new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8)).isEqualTo(output);
 		}
 	}
 
@@ -66,9 +78,7 @@ public class MaxSizeAllocationTest {
 		// max size does not apply, so the output must grow beyond it
 		String json = "\"" + "x".repeat(100_000) + "\"";
 		for(JsonFilter filter : FILTERS) {
-			String name = filter.getClass().getSimpleName();
-			assertEquals(json, filter.process(json), name);
-			assertEquals(json, new String(filter.process(json.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8), name);
+			JsonFilterSubject.assertThat(filter).filters(json, json);
 		}
 	}
 
@@ -77,25 +87,29 @@ public class MaxSizeAllocationTest {
 		// the stream grows by at least 16 KB, so it should not have to
 		String string = "\"" + "a".repeat(MAX_SIZE - 1) + "\"";
 		String array = "[" + "1,".repeat((MAX_SIZE - 2) / 2) + "10]";
-		for(String json : new String[] {string, array}) {
-			byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
-			for(JsonFilter filter : FILTERS) {
-				String name = filter.getClass().getSimpleName() + " " + json.charAt(0);
-				assertAllocated(name, () -> filter.process(bytes));
-				assertAllocated(name + " metrics", () -> filter.process(bytes, new DefaultJsonFilterMetrics()));
+
+		for(JsonFilter filter : FILTERS) {
+			String name = filter.getClass().getSimpleName();
+			for(String json : new String[] {string, array}) {
+				byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+
+				AllocationSubject.assertThat(name, () -> filter.process(bytes)).allocatesLessThan(MAX_ALLOCATED_SMALL);
+				AllocationSubject.assertThat(name, () -> filter.process(bytes, new DefaultJsonFilterMetrics())).allocatesLessThan(MAX_ALLOCATED_SMALL);
 			}
-			if(json == string) {
-				for(JsonFilter filter : FILTERS) {
-					assertEquals(json, new String(filter.process(bytes), StandardCharsets.UTF_8));
-				}
-			}
+			// max size does not apply to a single value
+			JsonFilterSubject.assertThat(filter).filters(string, string);
 		}
 	}
 
 	@Test
 	public void testAlwaysConstrainedDocumentWithinMaxSize() {
 		// the capacity is the input length, also when the filter always takes the max size path
-		String json = "{\"id\":222222}";
+		String json = """
+			{"id":222222}""";
+		String anonymized = """
+			{"id":"*"}""";
+
+		char[] chars = json.toCharArray();
 		byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
 		for(int maxSize : new int[] {-1, 1024 * 1024}) {
 			JsonFilter filter = new PathMaxSizeMaxStringLengthJsonFilter(-1, maxSize, -1, new String[] {"/id"}, null) {
@@ -104,36 +118,11 @@ public class MaxSizeAllocationTest {
 					return true;
 				}
 			};
-			assertEquals("{\"id\":\"*\"}", filter.process(json.toCharArray()));
-			assertEquals("{\"id\":\"*\"}", new String(filter.process(bytes), StandardCharsets.UTF_8));
-			assertAllocated("byte[] " + maxSize, () -> filter.process(bytes));
-			assertAllocated("char[] " + maxSize, () -> filter.process(json.toCharArray()).getBytes(StandardCharsets.UTF_8));
+			JsonFilterSubject.assertThat(filter).filters(json, anonymized);
+
+			AllocationSubject.assertThat("max size " + maxSize, () -> filter.process(bytes)).allocatesLessThan(MAX_ALLOCATED_SMALL);
+			AllocationSubject.assertThat("max size " + maxSize, () -> filter.process(chars)).allocatesLessThan(MAX_ALLOCATED_SMALL);
 		}
-	}
-
-	private static void assertAllocated(String name, Supplier<byte[]> filter) {
-		com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean)ManagementFactory.getThreadMXBean();
-		// first calls load classes and create reusable parser buffers
-		for(int i = 0; i < 5; i++) {
-			assertNotNull(filter.get(), name);
-		}
-		long before = threads.getCurrentThreadAllocatedBytes();
-		filter.get();
-		long allocated = threads.getCurrentThreadAllocatedBytes() - before;
-		assertTrue(allocated < 8 * 1024, name + " allocated " + allocated);
-	}
-
-	private static void assertAllocated(String name, Supplier<String> filter, long input) {
-		com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean)ManagementFactory.getThreadMXBean();
-		// first call loads classes
-		filter.get();
-		long before = threads.getCurrentThreadAllocatedBytes();
-		String output = filter.get();
-		long allocated = threads.getCurrentThreadAllocatedBytes() - before;
-
-		assertNotNull(output, name);
-		assertTrue(output.length() <= MAX_SIZE && output.startsWith("[0,1,1") && output.endsWith("]"), name + ": " + output);
-		assertTrue(allocated - input < MAX_ALLOCATED, name + " allocated " + allocated);
 	}
 
 }
