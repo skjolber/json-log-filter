@@ -119,6 +119,67 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter {
 		this.squareBrackets = squareBrackets;
 	}
 
+	/**
+	 * Skip to the end of the given number of levels, and limit the length of the string values.
+	 *
+	 * @param limit end of the document
+	 * @param level number of objects and / or arrays to see the end of
+	 * @return offset after the end of the last level
+	 * @throws IllegalArgumentException if the levels do not end within the document
+	 */
+
+	private int skipLevelsMaxStringLength(byte[] chars, int offset, int limit, int level, int maxStringLength) {
+		while(offset < limit) {
+			switch(chars[offset]) {
+				case '{' :
+				case '[' :
+					level++;
+					break;
+				case ']' :
+				case '}' :
+					level--;
+					if(level == 0) {
+						return offset + 1;
+					}
+					break;
+				case '"' : {
+					int nextOffset = scanBeyondQuotedValue(chars, offset);
+
+					if(nextOffset - offset <= maxStringLength) {
+						offset = nextOffset;
+
+						continue;
+					}
+					// is this a field name or a value? A field name must be followed by a colon
+					if(chars[nextOffset] == ':') {
+						offset = nextOffset + 1;
+
+						continue;
+					}
+
+					int end = nextOffset - 1;
+					if(chars[nextOffset] <= 0x20) {
+						nextOffset = ByteArrayWhitespaceFilter.skipWhitespace(chars, nextOffset);
+						if(chars[nextOffset] == ':') {
+							// was a key
+							offset = nextOffset + 1;
+
+							continue;
+						}
+					}
+					addMaxLength(chars, offset + maxStringLength - 1, end, -(offset + maxStringLength - end - 1));
+
+					offset = nextOffset;
+
+					continue;
+				}
+				default : // do nothing
+			}
+			offset++;
+		}
+		throw new IllegalArgumentException("Expected end of object or array");
+	}
+
 	public int skipObjectOrArrayMaxSizeMaxStringLength(byte[] chars, int offset, int maxSizeLimit, int maxReadLimit, int maxStringLength) {
 		int level = getLevel();
 		int levelLimit = level - 1;
@@ -216,7 +277,16 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter {
 							maxSizeLimit += getRemovedLength() - removedLength;
 	
 							if(maxSizeLimit > maxReadLimit) {
+								// the rest of the document fits within max size, so the rest of the levels are
+								// skipped without a size limit. Without this, a level which is not closed within
+								// the document would look like a cut.
+								offset = skipLevelsMaxStringLength(chars, nextOffset, maxReadLimit, level - levelLimit, maxStringLength);
+
+								level = levelLimit;
+								mark = offset;
 								maxSizeLimit = maxReadLimit;
+
+								break loop;
 							}
 							
 							if(nextOffset > maxSizeLimit) {

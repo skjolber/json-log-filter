@@ -1,13 +1,16 @@
 package com.github.skjolber.jsonfilter.core;
 
-import static org.junit.Assert.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.apache.commons.io.IOUtils;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
@@ -753,6 +756,55 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 			assertFalse(filter.process(array.getBytes(StandardCharsets.UTF_8), 0, document.length(), bytes));
 			assertEquals(1, bytes.size());
 		}
+	}
+
+	private static Stream<String> skippedObjectsNotClosed() {
+		// no path matches within /x, so the object there is skipped
+		return Stream.of(
+			"""
+			{"x":{"s":"abcdefghijklmnopqrstuvwxyz","c":[1]""",
+			"""
+			{"x":{"y":{"s":"abcdefghijklmnopqrstuvwxyz","c":[1]""",
+			"""
+			{"x":{"s":"abcdefghijklmnopqrstuvwxyz","c":[1,{"d":[2""",
+			"""
+			{"x":{"s":"abcdefghijklmnopqrstuvwxyz","c":{"""
+		);
+	}
+
+	@ParameterizedTest
+	@MethodSource("skippedObjectsNotClosed")
+	public void refusesSkippedObjectNotClosedWithinDocument(String document) {
+		// truncating the string makes room for the rest of the document, so the document is not cut,
+		// and brackets must not be added for the levels which are not closed
+		JsonFilter filter = new PathMaxSizeMaxStringLengthJsonFilter(5, document.length() - 1, -1, new String[] {"/zz"}, null);
+
+		// the array can hold more than the document
+		for(String afterDocument : new String[] {"", "}", "]", " ", "}}}}"}) {
+			String array = document + afterDocument;
+
+			StringBuilder characters = new StringBuilder("existing");
+			assertFalse(filter.process(array.toCharArray(), 0, document.length(), characters), afterDocument);
+			assertEquals("existing", characters.toString());
+
+			ResizableByteArrayOutputStream bytes = new ResizableByteArrayOutputStream(16);
+			bytes.write('y');
+			assertFalse(filter.process(array.getBytes(StandardCharsets.UTF_8), 0, document.length(), bytes), afterDocument);
+			assertEquals(1, bytes.size());
+		}
+	}
+
+	@Test
+	public void keepsLevelsAfterTruncatedStringInSkippedObject() {
+		// the document is one character over max size, and fits once the string is truncated
+		String document = """
+			{"x":{"s":"abcdefghijklmnopqrstuvwxyz","c":[1,{"d":[2,"abcdefghijklmnopqrstuvwxyz"]}],"e" : "abcdefghijklmnopqrstuvwxyz"},"k":1}""";
+		String expected = """
+			{"x":{"s":"abcde... + 21","c":[1,{"d":[2,"abcde... + 21"]}],"e" : "abcde... + 21"},"k":"[removed]"}""";
+
+		JsonFilter filter = new PathMaxSizeMaxStringLengthJsonFilter(5, document.length() - 1, -1, null, new String[] {"/k"});
+
+		JsonFilterSubject.assertThat(filter).filters(document, expected);
 	}
 
 }
