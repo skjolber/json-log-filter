@@ -16,6 +16,7 @@ import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
 import com.github.skjolber.jsonfilter.test.DefaultJsonFilterTest;
 import com.github.skjolber.jsonfilter.test.Generator;
 import com.github.skjolber.jsonfilter.test.cache.MaxSizeJsonFilterPair.MaxSizeJsonFilterFunction;
+import com.github.skjolber.jsonfilter.test.truth.JsonFilterSubject;
 
 public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterTest {
 
@@ -716,5 +717,18 @@ public class PathMaxSizeMaxStringLengthJsonFilterTest extends DefaultJsonFilterT
 		assertEquals("{\"key\":{}}", new String(byteResult, StandardCharsets.UTF_8));
 	}
 
+	@Test
+	public void keepsContentAfterTruncatedStringInSkippedObject() {
+		// the document is one character over max size. No path matches within /x, so that object is skipped,
+		// and truncating the string in it makes room for the rest of the document.
+		String document = """
+			{"x":{"s":"abcdefghijklmnopqrstuvwxyz"},"k":1}""";
+		String expected = """
+			{"x":{"s":"abcde... + 21"},"k":"[removed]"}""";
+
+		JsonFilter filter = new PathMaxSizeMaxStringLengthJsonFilter(5, document.length() - 1, -1, null, new String[] {"/k"});
+
+		JsonFilterSubject.assertThat(filter).filters(document, expected);
+	}
 
 }

@@ -150,9 +150,10 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilterTest extends DefaultJs
 
 	@Test
 	public void skippedObjectNotClosedWithinDocument() {
-		// the document ends within the object at /a, which no path matches. The closing brackets are in the buffer, after the document.
+		// the document ends within the object at /a, which no path matches, so the object is skipped from its start.
+		// The closing brackets are in the buffer, after the document.
 		String document = """
-			{"a":{"b":{"c":1""";
+			{"a":{"c":1""";
 		String buffer = document + "}}}";
 
 		PathMaxStringLengthRemoveWhitespaceJsonFilter filter = new PathMaxStringLengthRemoveWhitespaceJsonFilter(5, -1, new String[] {"/x"}, null);
