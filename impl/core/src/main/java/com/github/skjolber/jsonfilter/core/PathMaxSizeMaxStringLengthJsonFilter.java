@@ -172,7 +172,9 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 							if(quoteEndIndex - offset >= maxStringLength) {
 								// text length too long
 								
-								if(offset + maxStringLength > maxSizeLimit) {
+								if(offset + maxStringLength > maxSizeLimit
+										&& CharArrayRangesFilter.getStringAlignment(chars, offset + maxStringLength - 1) >= maxSizeLimit) {
+									// the cut is beyond the limit, also when moved back to not split an escape or a surrogate pair
 									// done filtering
 									break loop;
 								}
@@ -186,7 +188,11 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 								if(nextOffset <= maxSizeLimit) {
 									mark = nextOffset;
 								} else {
-									if(truncated) {
+									if(quoteEndIndex < maxSizeLimit) {
+										// the string fits, but not the whitespace after it:
+										// keep the string, and cut the document after it
+										mark = quoteEndIndex + 1;
+									} else if(truncated) {
 										filter.removeLastFilter();
 									}
 									filter.setLevel(bracketLevel);
@@ -510,7 +516,9 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 							if(quoteEndIndex - offset >= maxStringLength) {
 								// text length too long
 								
-								if(offset + maxStringLength > maxSizeLimit) {
+								if(offset + maxStringLength > maxSizeLimit
+										&& ByteArrayRangesFilter.getStringAlignment(chars, offset + maxStringLength - 1) >= maxSizeLimit) {
+									// the cut is beyond the limit, also when moved back to not split an escape or a surrogate pair
 									// done filtering
 									break loop;
 								}
@@ -524,7 +532,11 @@ public class PathMaxSizeMaxStringLengthJsonFilter extends PathMaxStringLengthJso
 								if(nextOffset <= maxSizeLimit) {
 									mark = nextOffset;
 								} else {
-									if(truncated) {
+									if(quoteEndIndex < maxSizeLimit) {
+										// the string fits, but not the whitespace after it:
+										// keep the string, and cut the document after it
+										mark = quoteEndIndex + 1;
+									} else if(truncated) {
 										filter.removeLastFilter();
 									}
 									filter.setLevel(bracketLevel);
