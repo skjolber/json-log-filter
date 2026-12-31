@@ -55,6 +55,16 @@ public class PathExpressionValidationTest {
 	}
 
 	@Test
+	public void pipeIsRejected() {
+		assertRejected("$.a|b");
+		assertRejected("/a|b");
+		assertRejected("/a/b|c/d");
+		assertRejected("$.*.a|b");
+		assertRejected("$..a|b");
+		assertRejected("//a|b");
+	}
+
+	@Test
 	public void supportedExpressionsAreAccepted() {
 		assertAccepted("$.a.b");
 		assertAccepted("/a/b");
@@ -65,5 +75,23 @@ public class PathExpressionValidationTest {
 		// whitespace within a segment is part of the key
 		assertAccepted("$.first name");
 		assertAccepted("/first name/x");
+	}
+
+	@Test
+	public void bothSeparatorsIsRejected() {
+		// not clear whether these are one field name or two
+		assertRejected("/user.email");
+		assertRejected("/a/b.c");
+		assertRejected("/a.b/c");
+		assertRejected("/*/b.c");
+		assertRejected("$.a/b");
+		assertRejected("$.a.b/c");
+		assertRejected("$.*.b/c");
+	}
+
+	@Test
+	public void otherSeparatorInNameForAnyDepthIsAccepted() {
+		assertAccepted("//user.email");
+		assertAccepted("$..a/b");
 	}
 }

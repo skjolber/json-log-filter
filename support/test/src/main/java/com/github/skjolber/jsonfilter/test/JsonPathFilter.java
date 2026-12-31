@@ -146,7 +146,7 @@ public class JsonPathFilter implements JsonFilter {
 				if(value.length() > maxStringLength) {
 					// A high surrogate precedes a low surrogate. Together they make up a codepoint.
 					int aligned = this.maxStringLength;
-					if(Character.isLowSurrogate(value.charAt(maxStringLength))) {
+					if(maxStringLength > 0 && Character.isLowSurrogate(value.charAt(maxStringLength)) && Character.isHighSurrogate(value.charAt(maxStringLength - 1))) {
 						aligned--;
 					}
 					int removeLength = value.length() - aligned;

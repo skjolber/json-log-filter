@@ -24,6 +24,7 @@ import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.DefaultJsonFilterMetrics;
+import com.github.skjolber.jsonfilter.test.truth.JsonFilterSubject;
 
 public class JacksonMaxStringLengthJsonFilterTest extends AbstractDefaultJacksonJsonFilterTest {
 
@@ -118,6 +119,27 @@ public class JacksonMaxStringLengthJsonFilterTest extends AbstractDefaultJackson
 		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(256);
 		assertTrue(filter.process(bytes, 0, bytes.length, output, null));
 		assertEquals("{\"key\":\"ABCDE... + 18\"}", new String(output.toByteArray(), StandardCharsets.UTF_8));
+	}
+
+	@Test
+	public void testUnpairedLowSurrogateAtTruncationBoundary() {
+		// without and with max size
+		for(int maxSize : new int[] {-1, 16}) {
+			JacksonJsonLogFilterBuilder builder = JacksonJsonLogFilterBuilder.newBuilder().withMaxSize(maxSize);
+
+			// first in the value
+			JsonFilterSubject.assertThat(builder.withMaxStringLength(0).build())
+				.filters("[\"\\uDC00abcdefghijklmnopqrstuvwx\"]", "[\"... + 25\"]");
+
+			// after a character which is not a high surrogate, and so must be kept
+			JsonFilterSubject.assertThat(builder.withMaxStringLength(1).build())
+				.filters("[\"A\\uDC00abcdefghijklmnopqrstuvwx\"]", "[\"A... + 25\"]")
+				// a pair is not split
+				.filters("[\"\\uD83D\\uDE00abcdefghijklmnopqrstuvwx\"]", "[\"... + 26\"]");
+
+			JsonFilterSubject.assertThat(builder.withMaxStringLength(2).build())
+				.filters("[\"A\\uD83D\\uDE00abcdefghijklmnopqrstuvwx\"]", "[\"A... + 26\"]");
+		}
 	}
 
 	@Test

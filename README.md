@@ -231,6 +231,9 @@ There are two ways to target fields:
 
 `withAnonymizeKeys("password")` is equivalent to `withAnonymizePaths("$..password")`.
 
+A path can also be written with slashes, `/user/password`, but not with both separators: paths like `/user.email` and `$.a/b` are
+rejected. If a field name contains one of the separators, use the other syntax for any depth, `//user.email` or `$..a/b`.
+
 ## Adding multiple path filters
 
 Multiple paths can be provided in one call, across several calls, or from a collection:
@@ -447,6 +450,30 @@ JsonFilter filter = JacksonJsonLogFilterBuilder.newBuilder()
     .build();
 ```
 
+The filters also use the default limits of Jackson for untrusted input (`StreamReadConstraints`). For documents beyond these, the
+filters return `null`, the same as for invalid JSON:
+
+| Limit | Default |
+|---|---:|
+| Levels of objects and arrays | 500 |
+| Digits in a number | 1 000 |
+| Length of a field name | 50 000 |
+
+The length of a field name is in UTF-8 bytes for `byte[]` input, and in `char`s for `String` and `char[]` input. So a name with
+other characters than ASCII can be accepted as a `String`, but not as bytes.
+
+If you need other limits, create the filter using its constructor, with your own `JsonFactory`.
+The number of levels is limited for the output too:
+
+```java
+JsonFactory factory = JsonFactory.builder()
+    .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(1000).build())
+    .streamWriteConstraints(StreamWriteConstraints.builder().maxNestingDepth(1000).build()) // levels only
+    .build();
+
+JsonFilter filter = new JacksonAnyPathMaxStringLengthJsonFilter(-1, new String[] {"//password"}, null, factory);
+```
+
 Typical dual-filter setup in a webserver:
 - Locally produced JSON → `DefaultJsonLogFilterBuilder` (fast, no validation)
 - Externally received JSON → `JacksonJsonLogFilterBuilder` (validates structure)
@@ -462,8 +489,10 @@ about the same for documents from 2 KB to 200 KB.
 | Anonymize one path, prune two, truncate long strings | 108,893 | 27,860 | | 3.9x |
 | Truncate long strings | 155,150 | 18,692 | | 8.3x |
 | Max document size | 142,567 | 19,780 | | 7.2x |
-| Anonymize a field name at any depth | 119,695 | | 63,288 | 1.9x |
-| Anonymize a full path | 117,319 | | 66,677 | 1.8x |
+| Anonymize a field name at any depth ¹ | 116,377 | | 58,776 | 2.0x |
+| Anonymize a full path ¹ | 136,559 | | 55,489 | 2.5x |
+
+¹ Version 7.1.1-SNAPSHOT, as the comparisons with json-masker have been corrected since: both now return a new array, and mask the same values.
 
 Most filters are faster in 7.0.0 and later, see the [changelog](CHANGELOG.md). json-masker has a slightly different use-case.
 

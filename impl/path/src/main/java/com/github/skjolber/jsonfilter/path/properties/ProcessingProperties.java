@@ -23,6 +23,15 @@ public class ProcessingProperties {
 		this.whitespaceStrategy = strategy;
 	}
 	
+	/**
+	 * Whether documents should be validated. This is only a setting for the caller to read: it is not applied by
+	 * {@link com.github.skjolber.jsonfilter.path.RequestResponseJsonFilterFactory}. Pass it to
+	 * {@link com.github.skjolber.jsonfilter.path.RequestResponseJsonFilter#getRequestFilter(String, boolean, int)} or
+	 * {@link com.github.skjolber.jsonfilter.path.RequestResponseJsonFilter#getResponseFilter(String, boolean, int)}.
+	 *
+	 * @param validate true if documents should be validated
+	 */
+
 	public void setValidate(boolean validate) {
 		this.validate = validate;
 	}

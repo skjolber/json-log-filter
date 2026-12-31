@@ -67,8 +67,8 @@ public class UsgsFilterBenchmark {
 		maxStringLengthMaxSizeJsonFilter = new BenchmarkRunner<>(file, true, new MaxStringLengthMaxSizeJsonFilter(maxStringLength, size), prettyPrinted);
 		maxSizeJsonFilter = new BenchmarkRunner<>(file, true, new MaxSizeJsonFilter(size), prettyPrinted);
 		removeWhitespaceJsonFilter = new BenchmarkRunner<>(file, true, new RemoveWhitespaceJsonFilter(), prettyPrinted);
-		anyPathJsonFilter = new BenchmarkRunner<>(file, true, new AnyPathJsonFilter(size, anyPathFields, null), prettyPrinted);
-		fullPathJsonFilter = new BenchmarkRunner<>(file, true, new FullPathJsonFilter(size, anon, null), prettyPrinted);
+		anyPathJsonFilter = new BenchmarkRunner<>(file, true, new AnyPathJsonFilter(-1, anyPathFields, null), prettyPrinted);
+		fullPathJsonFilter = new BenchmarkRunner<>(file, true, new FullPathJsonFilter(-1, anon, null), prettyPrinted);
 		allPathJsonFilter = new BenchmarkRunner<>(file, true,
 			new DefaultJsonLogFilterBuilder()
 				.withMaxStringLength(maxStringLength)

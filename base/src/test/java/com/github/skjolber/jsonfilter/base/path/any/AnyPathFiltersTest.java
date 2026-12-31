@@ -76,6 +76,35 @@ public class AnyPathFiltersTest {
 		assertNull(anyPathFilters.matchPath(dxy.getBytes(StandardCharsets.UTF_8), 0, 3));
 	}
 
+	@Test
+	public void testMultipleEscapes() {
+		AnyPathFilters anyPathFilters = AnyPathFilters.create(
+			AnyPathFilter.create("a", FilterType.PRUNE),
+			AnyPathFilter.create("abcd", FilterType.ANON),
+			AnyPathFilter.create("abcdef", FilterType.PRUNE)
+		);
+
+		assertEncoded(FilterType.ANON, anyPathFilters, "\\u0061\\u0062\\u0063\\u0064");
+		assertEncoded(FilterType.ANON, anyPathFilters, "a\\u0062c\\u0064");
+		assertEncoded(FilterType.PRUNE, anyPathFilters, "abc\\u0064e\\u0066");
+		assertEncoded(FilterType.PRUNE, anyPathFilters, "\\u0061");
+
+		// last character differs
+		assertEncoded(null, anyPathFilters, "\\u0061\\u0062\\u0063e");
+		assertEncoded(null, anyPathFilters, "\\u0061\\u0062\\u0063\\u0065");
+		assertEncoded(null, anyPathFilters, "ab\\u0063d\\u0065g");
+		// too short and too long
+		assertEncoded(null, anyPathFilters, "\\u0061\\u0062");
+		assertEncoded(null, anyPathFilters, "\\u0061bcde\\u0066g");
+	}
+
+	private static void assertEncoded(FilterType expected, AnyPathFilters anyPathFilters, String key) {
+		char[] chars = key.toCharArray();
+		assertEquals(expected, anyPathFilters.matchPath(chars, 0, chars.length), key);
+		byte[] bytes = key.getBytes(StandardCharsets.UTF_8);
+		assertEquals(expected, anyPathFilters.matchPath(bytes, 0, bytes.length), key);
+	}
+
 	// note: does not have to be a smiley, all chars can be encoded using \\u
 	@Test
 	public void testMatchEscaped() {

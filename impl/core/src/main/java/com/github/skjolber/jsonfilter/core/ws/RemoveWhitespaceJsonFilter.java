@@ -42,7 +42,7 @@ public class RemoveWhitespaceJsonFilter extends AbstractJsonFilter {
 		int bufferLength = buffer.length();
 		
 		try {
-			int maxReadLimit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int maxReadLimit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			
 			CharArrayWhitespaceFilter.process(chars, offset, maxReadLimit, buffer);
 			
@@ -63,7 +63,7 @@ public class RemoveWhitespaceJsonFilter extends AbstractJsonFilter {
 		int bufferLength = output.size();
 		
 		try {
-			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 
 			ByteArrayWhitespaceFilter.process(chars, offset, maxReadLimit, output);
 			
@@ -129,7 +129,7 @@ public class RemoveWhitespaceJsonFilter extends AbstractJsonFilter {
 			return super.process(chars, offset, length, metrics);
 		}
 		try {
-			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			int whitespace = ByteArrayWhitespaceFilter.findWhitespace(chars, offset, maxReadLimit);
 			if(whitespace == offset + length) {
 				// no whitespace to remove: the output is a copy of the input, without the output stream's copy
