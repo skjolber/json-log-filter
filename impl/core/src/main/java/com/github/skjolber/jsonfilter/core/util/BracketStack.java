@@ -4,31 +4,33 @@ import java.util.Arrays;
 
 /**
  * The open objects and arrays, so that a document which is cut can be closed: true for an array.
- * The stack does not grow beyond {@link #MAX_LEVELS} levels.
+ * The stack does not grow beyond {@link #MAX_SIZE}.
  */
 
 public final class BracketStack {
 
-	/** Max levels of objects and arrays, the same as the default max levels in Jackson. */
-	public static final int MAX_LEVELS = 500;
+	/**
+	 * Max size of the stack. A stack is full when the number of levels is its size, so this is for documents with
+	 * less than 512 levels of objects and arrays.
+	 */
+	public static final int MAX_SIZE = 512;
 
 	private BracketStack() {
 	}
 
 	/**
 	 * Get a larger stack, with the same content. The size is doubled, so that the total amount of copying is
-	 * proportional to the number of levels, up to {@link #MAX_LEVELS} levels.
+	 * proportional to the number of levels.
 	 *
 	 * @param squareBrackets full stack
 	 * @return larger stack
-	 * @throws IllegalArgumentException if the stack already has room for {@link #MAX_LEVELS} levels
+	 * @throws IllegalArgumentException if the stack already has the max size
 	 */
 
 	public static boolean[] grow(boolean[] squareBrackets) {
-		// the stack is full when the level is its length, so one more than the max levels
-		if(squareBrackets.length > MAX_LEVELS) {
-			throw new IllegalArgumentException("Document has more than " + MAX_LEVELS + " levels");
+		if(squareBrackets.length >= MAX_SIZE) {
+			throw new IllegalArgumentException("Document has " + MAX_SIZE + " levels or more");
 		}
-		return Arrays.copyOf(squareBrackets, Math.min(squareBrackets.length * 2, MAX_LEVELS + 1));
+		return Arrays.copyOf(squareBrackets, squareBrackets.length * 2);
 	}
 }

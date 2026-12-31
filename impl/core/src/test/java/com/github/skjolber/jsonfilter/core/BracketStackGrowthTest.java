@@ -18,7 +18,8 @@ import com.github.skjolber.jsonfilter.core.ws.PathMaxStringLengthMaxSizeRemoveWh
 import com.github.skjolber.jsonfilter.test.Generator;
 
 /**
- * The bracket stacks of the max size filters start at 32 levels, and double, up to 500 levels. They do not grow further.
+ * The bracket stacks of the max size filters start at 32 levels, and double, up to 512 levels. They do not grow further,
+ * so documents with 511 levels are accepted, and those with more are refused.
  * Pretty-printing only keeps the level.<br><br>
  *
  * The documents are from {@link Generator}, with the levels as the first parameter. Their form is noted in each test.
@@ -34,7 +35,7 @@ public class BracketStackGrowthTest {
 	private static final int HALF_TEXT = TEXT.length() / 2;
 
 	@ParameterizedTest
-	@ValueSource(ints = {31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 499})
+	@ValueSource(ints = {31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 511})
 	public void closesObjectsAndArraysAroundEachGrowth(int levels) throws IOException {
 		// [{"f1":[{"f3":[ ... ]}]}], so a wrong level gives the wrong closing bracket
 		String json = toString(Generator.generateDeepMixedStructure(levels, false));
@@ -49,8 +50,8 @@ public class BracketStackGrowthTest {
 
 	@Test
 	public void acceptsMaxLevels() throws IOException {
-		// {"f0":{"f1":{ ... {"deep":"xxxx"} ... }}} with 500 objects
-		String json = toString(Generator.generateDeepObjectStructure(500, TEXT, false));
+		// {"f0":{"f1":{ ... {"deep":"xxxx"} ... }}} with 511 objects
+		String json = toString(Generator.generateDeepObjectStructure(511, TEXT, false));
 
 		// the cut is in the text, so all the levels are read in both directions
 		int maxSize = json.length() - HALF_TEXT;
@@ -61,7 +62,7 @@ public class BracketStackGrowthTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(ints = {501, 502, 1000, 5000})
+	@ValueSource(ints = {512, 513, 1000, 5000})
 	public void refusesMoreThanMaxLevels(int levels) throws IOException {
 		// {"f0":{"f1":{ ... {"deep":"xxxx"} ... }}}
 		String json = toString(Generator.generateDeepObjectStructure(levels, TEXT, false));
@@ -77,9 +78,9 @@ public class BracketStackGrowthTest {
 	/** Levels which are completed before the cut are counted by the scan from the start, which reads them. */
 	@Test
 	public void levelsBeforeTheCut() throws IOException {
-		// {"deep":[[[ ... 1 ... ]]],"text":"xxxx"} with 499 and 500 arrays, so 500 and 501 levels
-		String maxLevels = toString(Generator.generateObjectWithDeepArrayValue(499, "deep", "text", TEXT, false));
-		String tooManyLevels = toString(Generator.generateObjectWithDeepArrayValue(500, "deep", "text", TEXT, false));
+		// {"deep":[[[ ... 1 ... ]]],"text":"xxxx"} with 510 and 511 arrays, so 511 and 512 levels
+		String maxLevels = toString(Generator.generateObjectWithDeepArrayValue(510, "deep", "text", TEXT, false));
+		String tooManyLevels = toString(Generator.generateObjectWithDeepArrayValue(511, "deep", "text", TEXT, false));
 
 		// the cut is in the text
 		int maxSize = maxLevels.length() - HALF_TEXT;
@@ -96,9 +97,9 @@ public class BracketStackGrowthTest {
 	/** Levels after the cut are counted by the scan from the end, which reads them. */
 	@Test
 	public void levelsAfterTheCut() throws IOException {
-		// {"text":"xxxx","deep":{"f0":{"f1":{ ... {"leaf":"value"} ... }}}} with 499 and 500 objects below the first, so 500 and 501 levels
-		String maxLevels = toString(Generator.generateObjectWithShallowKeyAndDeepValue(499, "text", TEXT, "deep", false));
-		String tooManyLevels = toString(Generator.generateObjectWithShallowKeyAndDeepValue(500, "text", TEXT, "deep", false));
+		// {"text":"xxxx","deep":{"f0":{"f1":{ ... {"leaf":"value"} ... }}}} with 510 and 511 objects below the first, so 511 and 512 levels
+		String maxLevels = toString(Generator.generateObjectWithShallowKeyAndDeepValue(510, "text", TEXT, "deep", false));
+		String tooManyLevels = toString(Generator.generateObjectWithShallowKeyAndDeepValue(511, "text", TEXT, "deep", false));
 
 		// the cut is in the text
 		int maxSize = HALF_TEXT;
@@ -114,9 +115,9 @@ public class BracketStackGrowthTest {
 
 	@Test
 	public void removesWhitespaceForDocumentWithinMaxSize() throws IOException {
-		// ["a0",["a1",[ ... ]]] with 501 arrays
-		String compact = toString(Generator.generateDeepArrayStructure(501, false));
-		String prettyPrinted = toString(Generator.generateDeepArrayStructure(501, true));
+		// ["a0",["a1",[ ... ]]] with 512 arrays
+		String compact = toString(Generator.generateDeepArrayStructure(512, false));
+		String prettyPrinted = toString(Generator.generateDeepArrayStructure(512, true));
 		String compactWithLinebreak = compact + "\n";
 
 		int maxSize = compact.length();
@@ -141,7 +142,7 @@ public class BracketStackGrowthTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(ints = {31, 32, 33, 499, 500, 501, 1000})
+	@ValueSource(ints = {31, 32, 33, 511, 512, 513, 1000})
 	public void prettyPrintsAnyLevels(int levels) throws IOException {
 		// [{"f1":[{"f3":[ ... ]}]}]
 		String json = toString(Generator.generateDeepMixedStructure(levels, false));
