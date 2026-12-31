@@ -21,6 +21,7 @@ import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.AbstractJsonFilter;
 import com.github.skjolber.jsonfilter.core.util.ByteArrayRangesFilter;
 import com.github.skjolber.jsonfilter.core.util.CharArrayRangesFilter;
+import com.github.skjolber.jsonfilter.core.util.CharArrayWhitespaceFilter;
 
 public class PrettyPrintingJsonFilter extends AbstractJsonFilter {
 	
@@ -135,6 +136,7 @@ public class PrettyPrintingJsonFilter extends AbstractJsonFilter {
 				offset++;
 			}
 		
+			CharArrayWhitespaceFilter.checkWithinDocument(offset, length);
 			return true;
 		} catch(Exception e) {
 			return false;
@@ -217,6 +219,7 @@ public class PrettyPrintingJsonFilter extends AbstractJsonFilter {
 				offset++;
 			}
 			
+			CharArrayWhitespaceFilter.checkWithinDocument(offset, length);
 			return true;
 		} catch(Exception e) {
 			return false;
