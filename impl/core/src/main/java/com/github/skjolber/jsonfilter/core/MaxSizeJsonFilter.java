@@ -138,11 +138,11 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 					if(offset >= limit) {
 						break loop;
 					}
-					if(bracketLevel >= squareBrackets.length) {
-						squareBrackets = Arrays.copyOf(squareBrackets, squareBrackets.length * 2);
-					}
 					squareBrackets[bracketLevel] = c == '[';
 					bracketLevel++;
+					if(bracketLevel >= squareBrackets.length) {
+						squareBrackets = BracketStack.grow(squareBrackets);
+					}
 
 					mark = offset + 1;
 					break;

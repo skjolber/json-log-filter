@@ -147,10 +147,10 @@ public class MaxSizeFromEndJsonFilter extends AbstractJsonFilter {
 			switch(c) {
 				case '}':
 				case ']': {
-					if(bracketLevel >= squareBrackets.length) {
-						squareBrackets = Arrays.copyOf(squareBrackets, squareBrackets.length * 2);
-					}
 					squareBrackets[bracketLevel] = c == ']';
+					if(bracketLevel + 1 >= squareBrackets.length) {
+						squareBrackets = BracketStack.grow(squareBrackets);
+					}
 					if(pos + 1 + bracketLevel < maxSize) {
 						mark = pos + 1;
 						markBracketLevel = bracketLevel;
