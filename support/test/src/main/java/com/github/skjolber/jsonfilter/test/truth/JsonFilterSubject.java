@@ -11,6 +11,7 @@ import java.util.List;
 import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
+import com.github.skjolber.jsonfilter.test.DefaultJsonFilterMetrics;
 import com.github.skjolber.jsonfilter.test.JsonFilterDirectoryUnitTestCollection;
 import com.github.skjolber.jsonfilter.test.cache.JsonFile;
 import com.github.skjolber.jsonfilter.test.cache.MaxSizeJsonFilterPair;
@@ -230,6 +231,143 @@ public class JsonFilterSubject extends Subject {
 		for(JsonFile input : inputs) {
 			JsonFilterAssertion.newBuilder().withFilters(actual).withInputFile(input).withMetrics(metrics).isEqualTo(jsonOutput, comparison);
 		}
+	}
+
+	/**
+	 * Check that content after a document which is cut off is never written, whether the filter accepts the
+	 * document or not.<br><br>
+	 *
+	 * The document is cut off at each length, in an array which already has other content, as when an array is reused:
+	 * the start of the document replaces as much of the start of that content. The document is filtered as characters
+	 * and as bytes, with and without metrics.
+	 *
+	 * @param document JSON document
+	 * @param previousContent the previous content of the array, which must be longer than the document
+	 * @param marker text which is in all values of the previous content, and not in the document
+	 * @return this
+	 */
+
+	public JsonFilterSubject doesNotWriteContentAfterCutOffDocument(String document, String previousContent, String marker) {
+		for(int length = 1; length < document.length(); length++) {
+			String array = getReusedArray(document, length, previousContent);
+
+			char[] chars = array.toCharArray();
+			StringBuilder builder = new StringBuilder();
+			actual.getCharacters().process(chars, REUSED_ARRAY_OFFSET, length, builder);
+			checkNoContentAfterDocument("characters", actual.getCharacters(), array, length, builder.toString(), marker);
+
+			builder = new StringBuilder();
+			actual.getCharacters().process(chars, REUSED_ARRAY_OFFSET, length, builder, new DefaultJsonFilterMetrics());
+			checkNoContentAfterDocument("characters with metrics", actual.getCharacters(), array, length, builder.toString(), marker);
+
+			byte[] bytes = array.getBytes(StandardCharsets.UTF_8);
+			int byteLength = document.substring(0, length).getBytes(StandardCharsets.UTF_8).length;
+			ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(128);
+			actual.getBytes().process(bytes, REUSED_ARRAY_OFFSET, byteLength, stream);
+			checkNoContentAfterDocument("bytes", actual.getBytes(), array, length, new String(stream.toByteArray(), StandardCharsets.UTF_8), marker);
+
+			stream = new ResizableByteArrayOutputStream(128);
+			actual.getBytes().process(bytes, REUSED_ARRAY_OFFSET, byteLength, stream, new DefaultJsonFilterMetrics());
+			checkNoContentAfterDocument("bytes with metrics", actual.getBytes(), array, length, new String(stream.toByteArray(), StandardCharsets.UTF_8), marker);
+
+			byte[] result = actual.getBytes().process(bytes, REUSED_ARRAY_OFFSET, byteLength);
+			if(result != null) {
+				checkNoContentAfterDocument("bytes as array", actual.getBytes(), array, length, new String(result, StandardCharsets.UTF_8), marker);
+			}
+		}
+		return this;
+	}
+
+	/**
+	 * Check that a complete document is filtered to the same output when it is in an array with other content after it,
+	 * as when it is alone.
+	 *
+	 * @param document JSON document
+	 * @param previousContent the previous content of the array, which must be longer than the document
+	 * @return this
+	 */
+
+	public JsonFilterSubject filtersDocumentInReusedArray(String document, String previousContent) {
+		String array = getReusedArray(document, document.length(), previousContent);
+
+		String expected = actual.getCharacters().process(document);
+		StringBuilder builder = new StringBuilder();
+		boolean success = actual.getCharacters().process(array.toCharArray(), REUSED_ARRAY_OFFSET, document.length(), builder);
+		if(!success || !builder.toString().equals(expected)) {
+			failFilters("characters", actual.getCharacters(), array, expected, success ? builder.toString() : null);
+		}
+
+		byte[] expectedBytes = actual.getBytes().process(document.getBytes(StandardCharsets.UTF_8));
+		ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(128);
+		success = actual.getBytes().process(array.getBytes(StandardCharsets.UTF_8), REUSED_ARRAY_OFFSET, document.getBytes(StandardCharsets.UTF_8).length, stream);
+		if(!success || !java.util.Arrays.equals(stream.toByteArray(), expectedBytes)) {
+			failFilters("bytes", actual.getBytes(), array, expectedBytes != null ? new String(expectedBytes, StandardCharsets.UTF_8) : null, success ? new String(stream.toByteArray(), StandardCharsets.UTF_8) : null);
+		}
+		return this;
+	}
+
+	/**
+	 * Check that a part of an array which is empty or only whitespace is accepted, with no other output than
+	 * whitespace, as characters and as bytes.
+	 *
+	 * @param array content of the array
+	 * @param offset start of the document
+	 * @param length length of the document
+	 * @return this
+	 */
+
+	public JsonFilterSubject acceptsEmptyDocument(String array, int offset, int length) {
+		StringBuilder builder = new StringBuilder();
+		boolean success = actual.getCharacters().process(array.toCharArray(), offset, length, builder);
+		if(!success || !builder.toString().isBlank()) {
+			failEmptyDocument("characters", actual.getCharacters(), array, offset, length, success ? builder.toString() : null);
+		}
+
+		ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(128);
+		success = actual.getBytes().process(array.getBytes(StandardCharsets.UTF_8), offset, length, stream);
+		String output = new String(stream.toByteArray(), StandardCharsets.UTF_8);
+		if(!success || !output.isBlank()) {
+			failEmptyDocument("bytes", actual.getBytes(), array, offset, length, success ? output : null);
+		}
+		return this;
+	}
+
+	/** The array starts with a space, so that the document has an offset. */
+	private static final int REUSED_ARRAY_OFFSET = 1;
+
+	private static String getReusedArray(String document, int length, String previousContent) {
+		if(previousContent.length() <= document.length()) {
+			throw new IllegalArgumentException("Expected previous content longer than the document");
+		}
+		StringBuilder array = new StringBuilder(previousContent);
+		array.replace(0, length, document.substring(0, length));
+		array.insert(0, ' ');
+		return array.toString();
+	}
+
+	private void checkNoContentAfterDocument(String type, JsonFilter filter, String array, int length, String output, String marker) {
+		if(output.contains(marker)) {
+			failWithoutActual(
+					simpleFact("expected no content from after the document"),
+					fact("but was", output),
+					fact("for array", array),
+					fact("with document length", length),
+					fact("as", type),
+					fact("filter", filter)
+					);
+		}
+	}
+
+	private void failEmptyDocument(String type, JsonFilter filter, String array, int offset, int length, String output) {
+		failWithoutActual(
+				simpleFact("expected empty document to be accepted, with no output"),
+				fact("but was", output),
+				fact("for array", array),
+				fact("with document offset", offset),
+				fact("with document length", length),
+				fact("as", type),
+				fact("filter", filter)
+				);
 	}
 
 }

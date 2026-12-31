@@ -18,7 +18,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 	public boolean process(final char[] chars, int offset, int length, final StringBuilder buffer) {
 		// a document which is not an object or array is rare, and handled separately
 		CharArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return false;
 		}
 		
@@ -46,7 +46,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 			return jsonString;
 		}
 
-		StringBuilder output = new StringBuilder(chars.length);
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		output.ensureCapacity(copy.getMaxOutputLength());
 
 		copy.filter(chars, 0, chars.length, output);
@@ -58,7 +58,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 	public byte[] process(byte[] chars, int offset, int length) {
 		// a document which is not an object or array is rare, and handled separately
 		ByteArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return null;
 		}
 
@@ -93,7 +93,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 			return jsonString;
 		}
 
-		StringBuilder output = new StringBuilder(chars.length);
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		output.ensureCapacity(copy.getMaxOutputLength());
 
 		copy.filter(chars, 0, chars.length, output, metrics);
@@ -105,7 +105,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 	public byte[] process(byte[] chars, int offset, int length, JsonFilterMetrics metrics) {
 		// a document which is not an object or array is rare, and handled separately
 		ByteArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return null;
 		}
 
@@ -124,7 +124,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 	public boolean process(final byte[] chars, int offset, int length, final ResizableByteArrayOutputStream buffer) {
 		// a document which is not an object or array is rare, and handled separately
 		ByteArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return false;
 		}
 		
@@ -138,7 +138,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 	public boolean process(final byte[] chars, int offset, int length, final ResizableByteArrayOutputStream buffer, JsonFilterMetrics metrics) {
 		// a document which is not an object or array is rare, and handled separately
 		ByteArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return false;
 		}
 		
@@ -151,7 +151,7 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 	public boolean process(final char[] chars, int offset, int length, final StringBuilder buffer, JsonFilterMetrics metrics) {
 		// a document which is not an object or array is rare, and handled separately
 		CharArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return false;
 		}
 		
@@ -178,6 +178,9 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 	 */
 
 	CharArrayRangesFilter rangesMaxSizeFromEnd(final char[] chars, int offset, int length, CharArrayRangesFilter filter, MaxSizeFromEndJsonFilter maxSizeFromEndJsonFilter) {
+		if(filter.isBeyond(offset + length)) {
+			return null;
+		}
 		StringBuilder buffer = new StringBuilder(filter.getMaxOutputLength());
 		filter.filter(chars, offset, length, buffer);
 		char[] filtered = new char[buffer.length()];
@@ -210,6 +213,9 @@ public abstract class AbstractRangesPathJsonFilter extends AbstractMultiPathJson
 	 */
 
 	ByteArrayRangesFilter rangesMaxSizeFromEnd(final byte[] chars, int offset, int length, ByteArrayRangesFilter filter, MaxSizeFromEndJsonFilter maxSizeFromEndJsonFilter) {
+		if(filter.isBeyond(offset + length)) {
+			return null;
+		}
 		ResizableByteArrayOutputStream buffer = new ResizableByteArrayOutputStream(filter.getOutputLength(length));
 		filter.filter(chars, offset, length, buffer);
 		byte[] filtered = buffer.toByteArray();

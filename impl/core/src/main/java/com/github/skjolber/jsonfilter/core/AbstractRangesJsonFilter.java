@@ -17,7 +17,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 	public boolean process(final char[] chars, int offset, int length, final StringBuilder buffer, JsonFilterMetrics metrics) {
 		// a document which is not an object or array is rare, and handled separately
 		CharArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return false;
 		}
 		
@@ -31,7 +31,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 	public boolean process(final char[] chars, int offset, int length, final StringBuilder buffer) {
 		// a document which is not an object or array is rare, and handled separately
 		CharArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return false;
 		}
 		
@@ -59,7 +59,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 			return jsonString;
 		}
 
-		StringBuilder output = new StringBuilder(chars.length);
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		output.ensureCapacity(copy.getMaxOutputLength());
 
 		copy.filter(chars, 0, chars.length, output);
@@ -71,7 +71,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 	public byte[] process(byte[] chars, int offset, int length) {
 		// a document which is not an object or array is rare, and handled separately
 		ByteArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return null;
 		}
 
@@ -106,7 +106,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 			return jsonString;
 		}
 
-		StringBuilder output = new StringBuilder(chars.length);
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		output.ensureCapacity(copy.getMaxOutputLength());
 
 		copy.filter(chars, 0, chars.length, output, metrics);
@@ -118,7 +118,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 	public byte[] process(byte[] chars, int offset, int length, JsonFilterMetrics metrics) {
 		// a document which is not an object or array is rare, and handled separately
 		ByteArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return null;
 		}
 
@@ -137,7 +137,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 	public boolean process(final byte[] chars, int offset, int length, final ResizableByteArrayOutputStream buffer) {
 		// a document which is not an object or array is rare, and handled separately
 		ByteArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return false;
 		}
 		
@@ -150,7 +150,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 	public boolean process(final byte[] chars, int offset, int length, final ResizableByteArrayOutputStream buffer, JsonFilterMetrics metrics) {
 		// a document which is not an object or array is rare, and handled separately
 		ByteArrayRangesFilter copy = isNonStructural(chars, offset, length) ? nonStructuralRanges(chars, offset, length) : ranges(chars, offset, length);
-		if(copy == null) {
+		if(copy == null || copy.isBeyond(offset + length)) {
 			return false;
 		}
 		

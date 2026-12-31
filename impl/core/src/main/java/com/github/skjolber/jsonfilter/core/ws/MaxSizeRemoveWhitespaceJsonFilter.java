@@ -156,6 +156,8 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 			offset++;
 		}				
 
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, maxReadLimit);
+
 		int kept = mark;
 		if(bracketLevel > 0) {
 			markLimit:
@@ -297,6 +299,8 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 			}
 			offset++;
 		}
+
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, maxReadLimit);
 
 		int kept = mark;
 		if(bracketLevel > 0) {

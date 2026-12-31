@@ -504,6 +504,9 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
@@ -538,6 +541,9 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
@@ -699,6 +705,10 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 					offset += 4;
 					continue;
 				}					
+				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 		}
 	}
@@ -876,6 +886,9 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 					continue;
 				}					
 				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
 			}
 			offset++;
 		}
@@ -974,6 +987,9 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 			boolean removeWhitespace, byte[] pruneMessage, byte[] anonymizeMessage, byte[] truncateMessage) {
 		ByteArrayRangesFilter filter = addNonStructural(chars, offset, length, maxStringLength, removeWhitespace, new ByteArrayRangesFilter(-1, length, pruneMessage, anonymizeMessage,
 				truncateMessage));
+		if(filter.isBeyond(offset + length)) {
+			throw new IllegalArgumentException("Unexpected end of document");
+		}
 		filter.filter(chars, offset, length, buffer, metrics);
 	}
 

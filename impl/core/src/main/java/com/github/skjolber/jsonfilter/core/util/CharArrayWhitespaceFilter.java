@@ -25,6 +25,33 @@ public class CharArrayWhitespaceFilter {
 	public int getFlushOffset() {
 		return flushOffset;
 	}
+	
+	/**
+	 * Skip a run of whitespace.
+	 *
+	 * @param chars input
+	 * @param offset index of a whitespace character
+	 * @return index of the first character after offset which is not whitespace
+	 */
+
+	public static int skipWhitespace(final char[] chars, int offset) {
+		// unrolled: one loop test and safepoint poll per four characters, as there is no limit to count to
+		while(true) {
+			if(chars[offset + 1] > 0x20) {
+				return offset + 1;
+			}
+			if(chars[offset + 2] > 0x20) {
+				return offset + 2;
+			}
+			if(chars[offset + 3] > 0x20) {
+				return offset + 3;
+			}
+			if(chars[offset + 4] > 0x20) {
+				return offset + 4;
+			}
+			offset += 4;
+		}
+	}
 
 	public int anonymizeObjectOrArray(char[] chars, int offset, int limit, StringBuilder buffer, JsonFilterMetrics metrics) {
 		int level = 1;
@@ -163,6 +190,7 @@ public class CharArrayWhitespaceFilter {
 			}
 			offset++;
 		}
+		checkWithinDocument(offset, limit);
 		output.append(chars, start, offset - start);
 		
 		return offset;
@@ -188,6 +216,7 @@ public class CharArrayWhitespaceFilter {
 				offset++;
 			}
 		}
+		checkWithinDocument(offset, limit);
 		return limit;
 	}
 	
@@ -201,16 +230,16 @@ public class CharArrayWhitespaceFilter {
 	 */
 
 	public static int skipWhitespaceFromEnd(char[] chars, int offset, int limit) {
-		return Math.max(offset, skipWhitespaceFromEnd(chars, limit));
+		// skip backwards so that we can jump over whitespace without checking limit
+		while(limit > offset && chars[limit - 1] <= 0x20) {
+			limit--;
+		}
+
+		return limit;
 	}
 
 	public static int skipWhitespaceFromEnd(char[] chars, int limit) {
-		// skip backwards so that we can jump over whitespace without checking limit
-		while(limit != 0 && chars[limit - 1] <= 0x20) { // zero if there is only whitespace, or nothing
-			limit--;
-		}
-		
-		return limit;
+		return skipWhitespaceFromEnd(chars, 0, limit);
 	}
 	
 	public int skipObjectMaxStringLength(final char[] chars, int offset, int maxStringLength, final StringBuilder buffer, JsonFilterMetrics metrics) {
@@ -380,6 +409,22 @@ public class CharArrayWhitespaceFilter {
 			buffer.append(chars, flushOffset, endQuoteIndex - flushOffset + 1);
 			
 			return 0;
+		}
+	}
+
+	/**
+	 * Check that filtering stopped within the document. The scans for strings and brackets have no limit, so if the
+	 * document is not complete, and the array continues after it, they continue there too. That content must not be
+	 * written.
+	 *
+	 * @param offset where filtering stopped
+	 * @param limit end of the document
+	 * @throws IllegalArgumentException if beyond the end of the document
+	 */
+
+	public static void checkWithinDocument(int offset, int limit) {
+		if(offset > limit) {
+			throw new IllegalArgumentException("Unexpected end of document");
 		}
 	}
 

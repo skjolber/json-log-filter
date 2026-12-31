@@ -94,4 +94,38 @@ public class JsonFilterSubjectTest {
 		AssertionError error = assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).refuses("[1,2,3]"));
 		assertThat(error).hasMessageThat().contains("expected input to be refused");
 	}
+
+	@Test
+	public void testReusedArray() {
+		String document = """
+			{"key":"abc","list":[1,2]}""";
+		String previousContent = """
+			{"ZZZ":"ZZZ","ZZZZ":["ZZ","ZZ"],"ZZ":"ZZZZ"}""";
+
+		// the filter copies the document, so it does not read what follows it
+		JsonFilterSubject.assertThat(filter)
+			.doesNotWriteContentAfterCutOffDocument(document, previousContent, "Z")
+			.filtersDocumentInReusedArray(document, previousContent);
+
+		// a filter which does not stop at the end of the document
+		JsonFilter leaking = new JsonPathFilter(-1, null, null) {
+			@Override
+			public boolean process(char[] chars, int offset, int length, StringBuilder output) {
+				output.append(chars, offset, chars.length - offset);
+				return true;
+			}
+		};
+		AssertionError error = assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(leaking).doesNotWriteContentAfterCutOffDocument(document, previousContent, "Z"));
+		assertThat(error).hasMessageThat().contains("expected no content from after the document");
+		assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(leaking).filtersDocumentInReusedArray(document, previousContent));
+
+		assertThrows(IllegalArgumentException.class, () -> JsonFilterSubject.assertThat(filter).filtersDocumentInReusedArray(document, "[]"));
+	}
+
+	@Test
+	public void testAcceptsEmptyDocument() {
+		// not JSON, so not accepted
+		AssertionError error = assertThrows(AssertionError.class, () -> JsonFilterSubject.assertThat(filter).acceptsEmptyDocument("[1]", 0, 2));
+		assertThat(error).hasMessageThat().contains("expected empty document to be accepted");
+	}
 }
