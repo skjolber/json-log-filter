@@ -141,6 +141,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 			return false;
 		}
 		
+		buffer.ensureCapacity(buffer.size() + copy.getOutputLength(length));
 		copy.filter(chars, offset, length, buffer);
 		
 		return true;
@@ -153,6 +154,7 @@ public abstract class AbstractRangesJsonFilter extends AbstractJsonFilter {
 			return false;
 		}
 		
+		buffer.ensureCapacity(buffer.size() + copy.getOutputLength(length));
 		copy.filter(chars, offset, length, buffer, metrics);
 		
 		return true;
