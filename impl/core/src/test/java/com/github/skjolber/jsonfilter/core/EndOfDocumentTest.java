@@ -1,65 +1,70 @@
 package com.github.skjolber.jsonfilter.core;
 
-import static com.google.common.truth.Truth.assertWithMessage;
+import static com.github.skjolber.jsonfilter.test.truth.JsonFilterSubject.assertThat;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import com.github.skjolber.jsonfilter.JsonFilter;
-import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
-import com.github.skjolber.jsonfilter.base.DefaultJsonFilterMetrics;
 import com.github.skjolber.jsonfilter.core.pp.Indent;
 import com.github.skjolber.jsonfilter.core.pp.PrettyPrintingJsonFilter;
 import com.github.skjolber.jsonfilter.core.ws.RemoveWhitespaceNewlineStringJsonFilter;
 
 /**
- * A document which is cut off, in an array with other content after it: that content must never be written.
+ * A document which is cut off, in an array with other content after it, as when an array is reused: that content must
+ * never be written.
  */
 
 public class EndOfDocumentTest {
 
-	private static final String DOCUMENT = "{\"a\":{\"b\":\"first value\",\"c\" : [1, true, \"x\\\"y\"]}, \"d\":\"second longer value\",\n\"e\":[{\"b\":null},{\"f\":\"g\"}], \"h\":{\"i\":123}}";
+	private static final String DOCUMENT = """
+		{"a":{"b":"first value","c" : [1, true, "x\\"y"]}, "d":"second longer value",
+		"e":[{"b":null},{"f":"g"}], "h":{"i":123}}""";
 
 	/** Not an object or array. */
-	private static final String STRING_DOCUMENT = "\"some long value \\\" which is cut off\"";
+	private static final String STRING_DOCUMENT = """
+		"some long value \\" which is cut off\"""";
 
-	private static final String[] FOLLOWING = {
-			"ZZZ\",\"ZZ\":\"ZZZZZZZZ\",\"Z\":{\"ZZ\":[\"Z\",{}]},\"ZZ\":\"ZZZ\"}]}]}",
-			"\"ZZ\",\"ZZ\" : \"ZZ\"}}}}ZZ\"]}",
-			"ZZZ\"}Z]Z}Z",
-			" ZZ, \"ZZ\" }]}]}"
+	/** All the values are Z, so that they are recognized in the output. Each is longer than the documents. */
+	private static final String[] PREVIOUS_CONTENT = {
+		// mostly strings
+		"""
+		{"ZZ":"ZZZZZZZZZZZZZZZZZZZZZZ","ZZZ":"ZZZZZZZZZZ","Z":{"ZZ":["Z",{"ZZZ":"ZZZZZZZZZZZZ"}],"ZZZZ":"ZZZZZZ"},"ZZ":["ZZZZ","ZZZZZZZZ",{"Z":"ZZ"}],"ZZZZZ":"ZZZZZZZZZZZZZZZZ","Z":"ZZZ"}""",
+		// mostly brackets
+		"""
+		[[{"Z":[{"Z":[[{"Z":"Z"}]]}]}],[{"Z":{"Z":{"Z":["Z"]}}}],[[[{"Z":[]}]]],{"Z":[{"Z":{"Z":[[["Z"]]]}}]},[[{"Z":{"Z":[{"Z":[{}]}]}}]],{"Z":{"Z":[[{"Z":["Z",{"Z":[]}]}]]}}]""",
+		// with whitespace
+		"""
+		{ "ZZ" : [ "ZZZZ" , { "Z" : "ZZ ZZ" } ] ,
+		  "ZZZ" : { "ZZ" : "ZZZZZZ ZZZZ" , "Z" : [ ] } ,
+		  "Z" : "ZZZ" , "ZZZZ" : [ { "ZZ" : "Z" } , "ZZ" ] ,
+		  "ZZ" : "ZZZZZZZZ" }""",
+		// no structure
+		"""
+		ZZZ"ZZZZZZZZ"Z]ZZZZZ}ZZZZZZZZZ"ZZ,ZZZZZZ:ZZZZZ]ZZZZZZZZ"ZZZZZZ}ZZZZ,ZZZZZZZ"ZZZZZZZZZZ]ZZZZ}ZZZZZZZ"ZZZZZZ:ZZZZZZZZ"ZZZZ]ZZZZZZ}ZZZZZZZZZ"ZZZZZZ"""
 	};
 
+	private static final String[][] PATHS = {{"/a/b"}, {"/d"}, {"/a", "/x/y"}, {"/a/*", "/e/f"}, {"//b"}, {"//d", "//e"}, {"//b", "/h/i"}};
+
+	private static final int NONE = -1;
+
+	/** All combinations of whitespace removal, max string length and max size, without paths and with each of the paths. */
 	private static List<JsonFilter> filters() {
 		List<JsonFilter> filters = new ArrayList<>();
-		String[][] paths = {null, {"/a/b"}, {"/d"}, {"/a", "/x/y"}, {"/a/*", "/e/f"}, {"//b"}, {"//d", "//e"}, {"//b", "/h/i"}};
-		for(String[] path : paths) {
-			for(int i = 0; i < 48; i++) {
-				if(path == null && i >= 12) {
-					break;
-				}
-				DefaultJsonLogFilterBuilder builder = DefaultJsonLogFilterBuilder.newBuilder().withPruneMessage("p").withTruncateMessage("~");
-				if(path != null) {
-					if((i / 12 & 1) == 0) {
-						builder.withAnonymizePaths(path);
-					} else {
-						builder.withPrunePaths(path);
-					}
-					if(i >= 24) {
-						builder.withMaxPathMatches(1);
+		for(boolean removeWhitespace : new boolean[] {false, true}) {
+			for(int maxStringLength : new int[] {NONE, 3}) {
+				for(int maxSize : new int[] {NONE, 20, 50}) {
+					filters.add(newBuilder(removeWhitespace, maxStringLength, maxSize).build());
+
+					for(String[] paths : PATHS) {
+						for(int maxPathMatches : new int[] {NONE, 1}) {
+							filters.add(newBuilder(removeWhitespace, maxStringLength, maxSize).withMaxPathMatches(maxPathMatches).withAnonymizePaths(paths).build());
+							filters.add(newBuilder(removeWhitespace, maxStringLength, maxSize).withMaxPathMatches(maxPathMatches).withPrunePaths(paths).build());
+						}
 					}
 				}
-				builder.withRemoveWhitespace((i & 1) != 0);
-				if((i & 2) != 0) {
-					builder.withMaxStringLength(3);
-				}
-				if(i % 12 / 4 > 0) {
-					builder.withMaxSize(i % 12 / 4 == 1 ? 20 : 50);
-				}
-				filters.add(builder.build());
 			}
 		}
 		filters.add(new RemoveWhitespaceNewlineStringJsonFilter());
@@ -67,37 +72,21 @@ public class EndOfDocumentTest {
 		return filters;
 	}
 
-	@Test
-	public void contentAfterDocumentIsNotWritten() {
-		assertContentAfterDocumentIsNotWritten(DOCUMENT);
-		assertContentAfterDocumentIsNotWritten(STRING_DOCUMENT);
+	private static DefaultJsonLogFilterBuilder newBuilder(boolean removeWhitespace, int maxStringLength, int maxSize) {
+		return DefaultJsonLogFilterBuilder.newBuilder()
+				.withPruneMessage("p")
+				.withTruncateMessage("~")
+				.withRemoveWhitespace(removeWhitespace)
+				.withMaxStringLength(maxStringLength)
+				.withMaxSize(maxSize);
 	}
 
-	private static void assertContentAfterDocumentIsNotWritten(String document) {
+	@Test
+	public void contentAfterCutOffDocumentIsNotWritten() {
 		for(JsonFilter filter : filters()) {
-			for(String following : FOLLOWING) {
-				for(int length = 1; length < document.length(); length++) {
-					String array = " " + document.substring(0, length) + following;
-					String message = filter + " for " + array;
-
-					StringBuilder output = new StringBuilder();
-					filter.process(array.toCharArray(), 1, length, output);
-					assertWithMessage(message).that(output.toString()).doesNotContain("Z");
-
-					output = new StringBuilder();
-					filter.process(array.toCharArray(), 1, length, output, new DefaultJsonFilterMetrics());
-					assertWithMessage(message).that(output.toString()).doesNotContain("Z");
-
-					byte[] bytes = array.getBytes(StandardCharsets.UTF_8);
-					ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(128);
-					filter.process(bytes, 1, length, stream);
-					assertWithMessage(message).that(new String(stream.toByteArray(), StandardCharsets.UTF_8)).doesNotContain("Z");
-
-					byte[] result = filter.process(bytes, 1, length);
-					if(result != null) {
-						assertWithMessage(message).that(new String(result, StandardCharsets.UTF_8)).doesNotContain("Z");
-					}
-				}
+			for(String previousContent : PREVIOUS_CONTENT) {
+				assertThat(filter).doesNotWriteContentAfterCutOffDocument(DOCUMENT, previousContent, "Z");
+				assertThat(filter).doesNotWriteContentAfterCutOffDocument(STRING_DOCUMENT, previousContent, "Z");
 			}
 		}
 	}
@@ -105,12 +94,8 @@ public class EndOfDocumentTest {
 	@Test
 	public void completeDocumentIsNotAffected() {
 		for(JsonFilter filter : filters()) {
-			String expected = filter.process(DOCUMENT);
-			for(String following : FOLLOWING) {
-				StringBuilder output = new StringBuilder();
-				boolean success = filter.process((" " + DOCUMENT + following).toCharArray(), 1, DOCUMENT.length(), output);
-				assertWithMessage(filter.toString()).that(success).isTrue();
-				assertWithMessage(filter.toString()).that(output.toString()).isEqualTo(expected);
+			for(String previousContent : PREVIOUS_CONTENT) {
+				assertThat(filter).filtersDocumentInReusedArray(DOCUMENT, previousContent);
 			}
 		}
 	}
@@ -118,22 +103,18 @@ public class EndOfDocumentTest {
 	@Test
 	public void emptyDocumentIsAccepted() {
 		// whitespace is skipped from the end of the document, but not to before it
-		for(String array : new String[] {"{ \n \"ZZ\"}", "  \n \"ZZ\"}", "   \n"}) {
-			assertEmptyDocumentIsAccepted(array, 1);
-			assertEmptyDocumentIsAccepted(array, 2);
-		}
-	}
-
-	private static void assertEmptyDocumentIsAccepted(String array, int offset) {
+		String[] arrays = {
+			"{ \n \"ZZ\"}",
+			"  \n \"ZZ\"}",
+			"   \n"
+		};
 		for(JsonFilter filter : filters()) {
-			for(int length = 0; length <= 2; length++) {
-				StringBuilder output = new StringBuilder();
-				assertWithMessage(filter.toString()).that(filter.process(array.toCharArray(), offset, length, output)).isTrue();
-				assertWithMessage(filter.toString()).that(output.toString().trim()).isEmpty();
-
-				ResizableByteArrayOutputStream stream = new ResizableByteArrayOutputStream(128);
-				assertWithMessage(filter.toString()).that(filter.process(array.getBytes(StandardCharsets.UTF_8), offset, length, stream)).isTrue();
-				assertWithMessage(filter.toString()).that(new String(stream.toByteArray(), StandardCharsets.UTF_8).trim()).isEmpty();
+			for(String array : arrays) {
+				for(int offset = 1; offset <= 2; offset++) {
+					for(int length = 0; length <= 2; length++) {
+						assertThat(filter).acceptsEmptyDocument(array, offset, length);
+					}
+				}
 			}
 		}
 	}

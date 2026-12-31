@@ -227,7 +227,7 @@ public class JsonPathFilter implements JsonFilter {
 
 	@Override
 	public byte[] process(byte[] chars, int offset, int length) {
-		String process = process(new String(chars, StandardCharsets.UTF_8));
+		String process = process(new String(chars, offset, length, StandardCharsets.UTF_8));
 		if(process != null) {
 			return process.getBytes(StandardCharsets.UTF_8);
 		}
