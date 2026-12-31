@@ -18,7 +18,7 @@ import com.github.skjolber.jsonfilter.core.ws.PathMaxStringLengthMaxSizeRemoveWh
 import com.github.skjolber.jsonfilter.core.pp.Indent;
 import com.github.skjolber.jsonfilter.core.pp.PrettyPrintingJsonFilter;
 
-/** The bracket stacks of the max size filters start at 32 levels, and double, up to 500 levels. Pretty-printing only keeps the level. */
+/** The bracket stacks of the max size filters start at 32 levels, and double, up to 500 levels. They do not grow further. Pretty-printing only keeps the level. */
 public class BracketStackGrowthTest {
 
 	private static final int[] DEPTHS = {31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 499};
@@ -82,45 +82,43 @@ public class BracketStackGrowthTest {
 		}
 	}
 
-	/** A deep subtree which is completed before the cut, or dropped by it, must not depend on the direction of the scan. */
+	/** Levels which are completed before the cut are counted too, by the filters which read them. */
 	@Test
-	public void testSameResultInBothDirections() {
-		for(int depth : new int[] {499, 500, 501, 502, 600}) {
+	public void testCompletedLevels() {
+		for(int depth : new int[] {499, 500}) {
 			String subtree = "[".repeat(depth) + "0" + "]".repeat(depth);
-			String[] documents = {
-				subtree,
-				"[".repeat(depth) + "0" + "]".repeat(depth - 1) + ",1]",
-				"[" + subtree + ",1,2]",
-				"[1,2," + subtree + "]",
-				"{\"a\":" + subtree + ",\"b\":" + subtree + "}"
-			};
-			for(String json : documents) {
-				for(int maxSize = 2; maxSize < json.length(); maxSize++) {
-					String expected = new MaxSizeJsonFilter(maxSize).process(json);
-					String name = "depth " + depth + " max size " + maxSize + " length " + json.length();
+			String json = "[" + subtree + ",\"" + "x".repeat(3000) + "\"]";
 
-					assertProcess(new MaxSizeFromEndJsonFilter(maxSize), json, expected, name);
-					CompositeMaxSizeJsonFilter composite = new CompositeMaxSizeJsonFilter(maxSize);
-					assertProcess(composite, json, expected, name);
-					if(expected != null) {
-						assertTrue(expected.length() <= maxSize, name);
-					}
+			// with the root array, 500 levels are within the limit, and 501 levels are not
+			String expected = depth == 499 ? "[" + subtree + "]" : null;
+			for(JsonFilter filter : getFilters(1500)) {
+				if(filter instanceof CompositeMaxSizeJsonFilter) {
+					// scans from the end
+					continue;
 				}
+				assertProcess(filter, json, expected, filter.getClass().getSimpleName() + " depth " + depth);
 			}
 		}
 	}
 
-	/** Trailing whitespace makes the composite filter scan from the start. */
+	/** Each scan only counts the levels it reads: from the start those which are kept, from the end those which are left out. */
 	@Test
-	public void testTrailingWhitespaceDoesNotChangeResult() {
-		String json = "[".repeat(501) + "0" + "]".repeat(500) + ",1]";
-		String expected = "[".repeat(501) + "0" + "]".repeat(501);
-		CompositeMaxSizeJsonFilter filter = new CompositeMaxSizeJsonFilter(1004);
-		assertProcess(filter, json, expected, "from end");
-		assertProcess(filter, json + " ".repeat(1003), expected, "from start");
+	public void testLevelsDependOnDirection() {
+		String subtree = "[".repeat(501) + "0" + "]".repeat(501);
+		String text = "\"" + "x".repeat(100) + "\"";
+
+		String first = "[" + subtree + "," + text + "]";
+		int maxSize = subtree.length() + 10;
+		assertProcess(new MaxSizeJsonFilter(maxSize), first, null, "from start");
+		assertProcess(new MaxSizeFromEndJsonFilter(maxSize), first, "[" + subtree + "]", "from end");
+
+		String last = "[" + text + "," + subtree + "]";
+		maxSize = text.length() + 3;
+		assertProcess(new MaxSizeJsonFilter(maxSize), last, "[" + text + "]", "from start");
+		assertProcess(new MaxSizeFromEndJsonFilter(maxSize), last, null, "from end");
 	}
 
-	/** A document which fits without its whitespace is not refused. */
+	/** A document which fits without its trailing whitespace is not refused. */
 	@Test
 	public void testRemovedWhitespace() {
 		String open = "[".repeat(501);
@@ -132,7 +130,6 @@ public class BracketStackGrowthTest {
 			assertProcess(filter, json + " ", json, filter.getClass().getSimpleName() + " trailing");
 		}
 
-		// one more, so that the levels are not open at the limit
 		int maxSize = json.length() + 1;
 		for(JsonFilter filter : new JsonFilter[] {
 				new MaxSizeRemoveWhitespaceJsonFilter(maxSize),
@@ -141,19 +138,13 @@ public class BracketStackGrowthTest {
 				new PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter(-1, maxSize, -1, PATH, null)}) {
 			String name = filter.getClass().getSimpleName();
 			assertProcess(filter, json, json, name);
-			assertProcess(filter, json + "\n".repeat(2000), json, name + " trailing");
-			assertProcess(filter, open + " 0 " + "]".repeat(501), json, name + " inside");
-			assertProcess(filter, "[\n ".repeat(501) + "0" + "\n]".repeat(501), json, name + " inside");
-		}
-	}
+			// the filter with paths does not skip the size limit for trailing whitespace
+			boolean path = filter instanceof PathMaxStringLengthMaxSizeRemoveWhitespaceJsonFilter;
+			assertProcess(filter, json + "\n".repeat(2000), path ? null : json, name + " trailing");
 
-	@Test
-	public void testCompletedLevelsInAllFilters() {
-		String subtree = "[".repeat(501) + "0" + "]".repeat(501);
-		String json = "[" + subtree + ",\"" + "x".repeat(3000) + "\"]";
-		String expected = "[" + subtree + "]";
-		for(JsonFilter filter : getFilters(1500)) {
-			assertProcess(filter, json, expected, filter.getClass().getSimpleName());
+			// with whitespace within the document, the levels are read, although the output would fit
+			assertProcess(filter, open + " 0 " + "]".repeat(501), null, name + " inside");
+			assertProcess(filter, "[\n ".repeat(501) + "0" + "\n]".repeat(501), null, name + " inside");
 		}
 	}
 

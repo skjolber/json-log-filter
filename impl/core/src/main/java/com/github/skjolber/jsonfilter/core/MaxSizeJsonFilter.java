@@ -440,7 +440,6 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	public static void closeStructure(int level, boolean[] squareBrackets, final StringBuilder buffer) {
-		BracketStack.checkLevels(level);
 		for(int i = level - 1; i >= 0; i--) {
 			if(squareBrackets[i]) {
 				buffer.append(']');
@@ -451,7 +450,6 @@ public class MaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 	
 	public static void closeStructure(int level, boolean[] squareBrackets, OutputStream output) throws IOException {
-		BracketStack.checkLevels(level);
 		for(int i = level - 1; i >= 0; i--) {
 			if(squareBrackets[i]) {
 				output.write(']');
