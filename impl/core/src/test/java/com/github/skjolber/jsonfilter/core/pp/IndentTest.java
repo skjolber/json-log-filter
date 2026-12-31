@@ -81,6 +81,49 @@ public class IndentTest {
 		}
 	}
 
+	@Test
+	public void indentStartsOverAtConfiguredMaxLevels() {
+		for(int preparedLevels : new int[] {1, 2, 3, 4, 32}) {
+			Indent indent = Indent.newBuilder().withPreparedLevels(preparedLevels).withMaxLevels(3).build();
+			assertIndent(indent, 0, 0);
+			assertIndent(indent, 1, 1);
+			assertIndent(indent, 2, 2);
+			assertIndent(indent, 3, 0);
+			assertIndent(indent, 4, 1);
+			assertIndent(indent, 64, 1);
+
+			indent = Indent.newBuilder().withPreparedLevels(preparedLevels).withMaxLevels(100).build();
+			assertIndent(indent, 64, 64);
+			assertIndent(indent, 99, 99);
+			assertIndent(indent, 100, 0);
+			assertIndent(indent, 101, 1);
+
+			// a single level is never indented
+			indent = Indent.newBuilder().withPreparedLevels(preparedLevels).withMaxLevels(1).build();
+			assertIndent(indent, 0, 0);
+			assertIndent(indent, 1, 0);
+			assertIndent(indent, 64, 0);
+
+			// no limit
+			indent = Indent.newBuilder().withPreparedLevels(preparedLevels).withMaxLevels(Integer.MAX_VALUE).build();
+			assertIndent(indent, 64, 64);
+			assertIndent(indent, 1000, 1000);
+		}
+	}
+
+	@Test
+	public void maxLevelsConstructor() {
+		assertIndent(new Indent(' ', 2, 32, LinebreakType.LineFeed), Indent.DEFAULT_MAX_LEVELS + 1, 1);
+		assertIndent(new Indent(' ', 2, 32, 5, LinebreakType.LineFeed), 6, 1);
+	}
+
+	@Test
+	public void rejectsMaxLevelsLessThanOne() {
+		Assertions.assertThrows(IllegalArgumentException.class, () -> Indent.newBuilder().withMaxLevels(0));
+		Assertions.assertThrows(IllegalArgumentException.class, () -> Indent.newBuilder().withMaxLevels(-1));
+		Assertions.assertThrows(IllegalArgumentException.class, () -> new Indent(' ', 2, 32, 0, LinebreakType.LineFeed));
+	}
+
 	private static void assertIndent(Indent indent, int level, int expectedLevels) {
 		String expected = "\n" + "  ".repeat(expectedLevels);
 
