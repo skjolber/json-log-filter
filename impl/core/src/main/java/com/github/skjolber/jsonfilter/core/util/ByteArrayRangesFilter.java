@@ -231,7 +231,7 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 			} else if(filter[i+2] == FILTER_DELETE) {
 				buffer.write(chars, offset, filter[i] - offset);
 				if(metrics != null) {
-					metrics.onMaxSize(length - filter[i]);
+					metrics.onMaxSize(filter[i + 1] - filter[i]);
 				}
 			} else {
 				buffer.write(chars, offset, filter[i] - offset);

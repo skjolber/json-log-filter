@@ -64,7 +64,7 @@ public class MaxStringLengthRemoveWhitespaceJsonFilter extends AbstractJsonFilte
 		int bufferLength = buffer.length();
 		
 		try {
-			int limit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int limit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 
 			processMaxStringLength(chars, offset, limit, offset, buffer, metrics, maxStringLength, truncateStringValue);
 			
@@ -195,7 +195,7 @@ public class MaxStringLengthRemoveWhitespaceJsonFilter extends AbstractJsonFilte
 		byte[] digit = new byte[11];
 
 		try {
-			int limit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int limit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			
 			processMaxStringLength(chars, offset, limit, offset, output, digit, metrics, maxStringLength, truncateStringValueAsBytes);
 			

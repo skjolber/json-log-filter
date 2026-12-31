@@ -65,7 +65,7 @@ public class CveFilterBenchmark {
 	private BenchmarkRunner<JsonFilter> pathMaxSizeMaxStringLengthJsonFilter;
 
 	private BenchmarkRunner<JsonFilter> pathMaxStringLengthJsonFilter;
-	private BenchmarkRunner<JacksonJsonFilter> pathMaxStringLengthJacksonJsonFilter;
+	private JacksonBenchmarkRunner pathMaxStringLengthJacksonJsonFilter;
 
 	private BenchmarkRunner<JsonFilter> anyPathJsonFilter; 
 	private BenchmarkRunner<JsonFilter> fullPathJsonFilter; 
@@ -121,13 +121,14 @@ public class CveFilterBenchmark {
 		
 		removeWhitespaceJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new RemoveWhitespaceJsonFilter(), prettyPrinted);
 		
-		anyPathJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new AnyPathJsonFilter(size, new String[] {"//version"}, null), prettyPrinted);
-		fullPathJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new FullPathJsonFilter(size, anon, null), prettyPrinted);
+		anyPathJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new AnyPathJsonFilter(-1, new String[] {"//version"}, null), prettyPrinted);
+		fullPathJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new FullPathJsonFilter(-1, anon, null), prettyPrinted);
 		
 		// other filters
+		// json-masker does not look through arrays, unlike the core filters
 		var singlePathJsonMasker = JsonMasker.getMasker(
 			JsonMaskingConfig.builder()
-					.maskJsonPaths(Set.of("$.CVE_Items.cve.affects.vendor.vendor_data.vendor_name"))
+					.maskJsonPaths(Set.of("$.CVE_Items[*].cve.affects.vendor.vendor_data[*].vendor_name"))
 					.build()
 		);
 		
@@ -148,6 +149,11 @@ public class CveFilterBenchmark {
 	@Benchmark
 	public long all_jackson() throws IOException {
 		return pathMaxStringLengthJacksonJsonFilter.benchmarkBytes();
+	}
+
+	@Benchmark
+	public long all_jackson_bytes_to_chars() throws IOException {
+		return pathMaxStringLengthJacksonJsonFilter.benchmarkBytesToChars();
 	}
 	
 	@Benchmark
@@ -186,7 +192,7 @@ public class CveFilterBenchmark {
 	}
 
 	@Benchmark
-	public long maxSizeJackson() {
+	public long maxSizeJackson() throws IOException {
 		return maxSizeJacksonJsonFilter.benchmarkBytes();
 	}
 
@@ -207,7 +213,7 @@ public class CveFilterBenchmark {
 
 	@Benchmark
 	public long anon_any_core() throws IOException {
-		return anyPathJsonFilter.benchmarkBytes();
+		return anyPathJsonFilter.benchmarkBytesAsArray(); // as for json-masker
 	}
 
 	@Benchmark
@@ -222,7 +228,7 @@ public class CveFilterBenchmark {
 	
 	@Benchmark
 	public long anon_full_core() throws IOException {
-		return fullPathJsonFilter.benchmarkBytesAsArray();
+		return fullPathJsonFilter.benchmarkBytesAsArray(); // as for json-masker
 	}
 
 	public static void main(String[] args) throws RunnerException {

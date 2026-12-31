@@ -198,6 +198,9 @@ public class AnyPathFilters {
 						return filter.getFilterType();
 					}
 				}
+				// the filters above are all which can match, and were compared to the whole key,
+				// so there is no need to check any further backslashes
+				return null;
 			}
 		}
 		
@@ -238,6 +241,9 @@ public class AnyPathFilters {
 						return filter.getFilterType();
 					}
 				}
+				// the filters above are all which can match, and were compared to the whole key,
+				// so there is no need to check any further backslashes
+				return null;
 			}
 		}
 		
