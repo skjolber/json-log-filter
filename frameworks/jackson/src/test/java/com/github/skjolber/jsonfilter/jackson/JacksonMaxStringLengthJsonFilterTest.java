@@ -24,6 +24,7 @@ import com.github.skjolber.jsonfilter.JsonFilter;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.base.DefaultJsonFilterMetrics;
+import com.github.skjolber.jsonfilter.test.truth.JsonFilterSubject;
 
 public class JacksonMaxStringLengthJsonFilterTest extends AbstractDefaultJacksonJsonFilterTest {
 
@@ -122,23 +123,22 @@ public class JacksonMaxStringLengthJsonFilterTest extends AbstractDefaultJackson
 
 	@Test
 	public void testUnpairedLowSurrogateAtTruncationBoundary() {
-		// first in the value
-		assertTruncated(0, "[\"\\uDC00abcdefghijklmnopqrstuvwx\"]", "[\"... + 25\"]");
-		// after a character which is not a high surrogate, and so must be kept
-		assertTruncated(1, "[\"A\\uDC00abcdefghijklmnopqrstuvwx\"]", "[\"A... + 25\"]");
-		// a pair is not split
-		assertTruncated(1, "[\"\\uD83D\\uDE00abcdefghijklmnopqrstuvwx\"]", "[\"... + 26\"]");
-		assertTruncated(2, "[\"A\\uD83D\\uDE00abcdefghijklmnopqrstuvwx\"]", "[\"A... + 26\"]");
-	}
+		// without and with max size
+		for(int maxSize : new int[] {-1, 16}) {
+			JacksonJsonLogFilterBuilder builder = JacksonJsonLogFilterBuilder.newBuilder().withMaxSize(maxSize);
 
-	private static void assertTruncated(int maxStringLength, String input, String expected) {
-		byte[] bytes = input.getBytes(StandardCharsets.UTF_8);
-		for(JsonFilter filter : new JsonFilter[] {
-				JacksonJsonLogFilterBuilder.newBuilder().withMaxStringLength(maxStringLength).build(),
-				JacksonJsonLogFilterBuilder.newBuilder().withMaxStringLength(maxStringLength).withMaxSize(16).build()
-			}) {
-			assertEquals(expected, filter.process(input), filter.getClass().getSimpleName());
-			assertEquals(expected, new String(filter.process(bytes), StandardCharsets.UTF_8), filter.getClass().getSimpleName());
+			// first in the value
+			JsonFilterSubject.assertThat(builder.withMaxStringLength(0).build())
+				.filters("[\"\\uDC00abcdefghijklmnopqrstuvwx\"]", "[\"... + 25\"]");
+
+			// after a character which is not a high surrogate, and so must be kept
+			JsonFilterSubject.assertThat(builder.withMaxStringLength(1).build())
+				.filters("[\"A\\uDC00abcdefghijklmnopqrstuvwx\"]", "[\"A... + 25\"]")
+				// a pair is not split
+				.filters("[\"\\uD83D\\uDE00abcdefghijklmnopqrstuvwx\"]", "[\"... + 26\"]");
+
+			JsonFilterSubject.assertThat(builder.withMaxStringLength(2).build())
+				.filters("[\"A\\uD83D\\uDE00abcdefghijklmnopqrstuvwx\"]", "[\"A... + 26\"]");
 		}
 	}
 
