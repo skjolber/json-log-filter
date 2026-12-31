@@ -162,7 +162,9 @@ public class ByteArrayWhitespaceSizeFilter extends ByteArrayWhitespaceFilter {
 					}
 
 					// was a value
-					maxSizeLimit += ByteArrayWhitespaceFilter.addMaxLength(chars, offset, buffer, flushOffset, endQuoteIndex, truncateMessage, maxStringLength, digit, metrics);
+					// the metrics are updated below, if the value fits
+					int removed = ByteArrayWhitespaceFilter.addMaxLength(chars, offset, buffer, flushOffset, endQuoteIndex, truncateMessage, maxStringLength, digit, null);
+					maxSizeLimit += removed;
 					if(endQuoteIndex >= maxSizeLimit) {
 						// the value does not fit: remove it, and cut the document at the mark
 						buffer.setSize(streamMark);
@@ -170,6 +172,10 @@ public class ByteArrayWhitespaceSizeFilter extends ByteArrayWhitespaceFilter {
 						offset = mark;
 						maxSizeLimit = mark;
 						break loop;
+					}
+
+					if(metrics != null && removed > 0) {
+						metrics.onMaxStringLength(1);
 					}
 
 					// the whitespace after the value is not written
@@ -299,7 +305,7 @@ public class ByteArrayWhitespaceSizeFilter extends ByteArrayWhitespaceFilter {
 				}
 
 				if(chars[nextOffset] == ':') {
-					if(nextOffset >= maxSizeLimit ) {
+					if(endQuoteIndex + 1 >= maxSizeLimit) { // whitespace before the colon is not written
 						offset = nextOffset;
 						break loop;
 					}

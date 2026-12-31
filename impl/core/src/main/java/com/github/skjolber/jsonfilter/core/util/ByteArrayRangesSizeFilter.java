@@ -203,7 +203,8 @@ public class ByteArrayRangesSizeFilter extends ByteArrayRangesFilter {
 							}
 						}
 						
-						if(offset + maxStringLength > maxSizeLimit) {
+						if(offset + maxStringLength > maxSizeLimit && getStringAlignment(chars, offset + maxStringLength - 1) >= maxSizeLimit) {
+							// the cut is beyond the limit, also when moved back to not split an escape or a surrogate pair
 							offset = nextOffset;
 							
 							break loop;

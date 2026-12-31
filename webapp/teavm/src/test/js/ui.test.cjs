@@ -46,6 +46,7 @@ test('any-depth actions use only the field name, including inside arrays', () =>
 	assert.equal(target.path, null);
 	assert.equal(target.key, 'email');
 	assert.equal(jsonPathAtOffset('{"a|b":42}', 7).key, null);
+	assert.equal(jsonPathAtOffset('{"a|b":42}', 7).path, null);
 	assert.equal(jsonPathAtOffset('42', 0).key, null);
 });
 
@@ -108,4 +109,64 @@ test('punctuation, whitespace, errors and invalid output do not offer path actio
 	}
 	assert.equal(jsonPathAtOffset('42', 0).path, null);
 	assert.equal(jsonPathAtOffset('[true]', 1).path, null);
+});
+
+test('hidden highlight overlays are only rendered for the right-click menu', () => {
+	const token = { getAttribute: () => null, getClientRects: () => [{ left: 0, right: 10, top: 0, bottom: 10 }] };
+	const editor = value => ({
+		value, scrollTop: 0, scrollLeft: 0, clientWidth: 100, clientHeight: 100,
+		classList: { contains: () => false }, getBoundingClientRect: () => ({ left: 0, top: 0 })
+	});
+	const overlay = () => {
+		let html = '';
+		return {
+			renders: 0, style: {}, classList: { toggle() {} },
+			set innerHTML(value) { html = value; this.renders++; },
+			get innerHTML() { return html; },
+			set textContent(value) { html = value; },
+			// the last value of the document
+			querySelectorAll() {
+				const offsets = [...html.matchAll(/data-json-offset="(\d+)"/g)].map(m => m[1]);
+				return offsets.slice(-1).map(offset => ({ ...token, getAttribute: () => offset }));
+			}
+		};
+	};
+	const elements = {
+		syntaxHighlight: { checked: false },
+		inputJson: editor('{"old":1}'), inputHighlight: overlay(),
+		outputJson: editor('{"old":1}'), outputHighlight: overlay()
+	};
+	const start = source.indexOf('var staleHighlight');
+	const ui = vm.createContext({ document: { getElementById: id => elements[id] } });
+	vm.runInContext(source.slice(start, source.indexOf('/* ── Filter implementation name', start)), ui);
+	for (const name of ['highlightJSON', 'jsonPathAtOffset', 'isSupportedPathKey', 'jsonTokenAtPoint']) {
+		const at = source.indexOf('function ' + name + '(');
+		vm.runInContext(source.slice(at, source.indexOf('\n}', at) + 2), ui);
+	}
+	const update = { input: () => ui.updateInputHighlight(), output: () => ui.updateOutputHighlight(elements.outputJson.value, false) };
+
+	for (const name of ['input', 'output']) {
+		const pre = elements[name + 'Highlight'];
+		update[name]();
+		elements[name + 'Json'].value = '{"latest":2}';
+		update[name]();
+		assert.equal(pre.renders, 0, name);
+		assert.equal(pre.innerHTML, '', name);
+
+		// rendered once, for the latest text
+		assert.equal(ui.jsonTokenAtPoint(name, 5, 5).path, '$.latest');
+		assert.equal(ui.jsonTokenAtPoint(name, 5, 5).path, '$.latest');
+		assert.equal(pre.renders, 1, name);
+
+		elements[name + 'Json'].value = '{"edited":3}';
+		update[name]();
+		assert.equal(ui.jsonTokenAtPoint(name, 5, 5).path, '$.edited');
+		assert.equal(pre.renders, 2, name);
+	}
+
+	elements.syntaxHighlight.checked = true;
+	for (const name of ['input', 'output']) {
+		update[name]();
+		assert.equal(elements[name + 'Highlight'].renders, 3, name);
+	}
 });

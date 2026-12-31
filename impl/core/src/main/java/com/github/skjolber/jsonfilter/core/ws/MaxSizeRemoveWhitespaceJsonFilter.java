@@ -51,7 +51,7 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 		int maxSizeLimit = offset + maxSize;
 
 		try {
-			int maxReadLimit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int maxReadLimit = CharArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			if(isNonStructural(chars, offset, length)) {
 				// there is no smaller valid document
 				return super.process(chars, offset, length, buffer, metrics);
@@ -195,7 +195,7 @@ public class MaxSizeRemoveWhitespaceJsonFilter extends RemoveWhitespaceJsonFilte
 		int maxSizeLimit = offset + maxSize;
 
 		try {
-			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, length + offset);
+			int maxReadLimit = ByteArrayWhitespaceFilter.skipWhitespaceFromEnd(chars, offset, length + offset);
 			if(isNonStructural(chars, offset, length)) {
 				// there is no smaller valid document
 				return super.process(chars, offset, length, output, metrics);

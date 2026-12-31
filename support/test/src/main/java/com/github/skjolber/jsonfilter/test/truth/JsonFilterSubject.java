@@ -1,8 +1,10 @@
 package com.github.skjolber.jsonfilter.test.truth;
 
+import static com.google.common.truth.Fact.fact;
 import static com.google.common.truth.Fact.simpleFact;
 import static com.google.common.truth.Truth.assertAbout;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -77,6 +79,38 @@ public class JsonFilterSubject extends Subject {
 		MaxSizeJsonFilterPair pair = new MaxSizeJsonFilterPair(actual, delegate);
 		
 		return MaxSizeJsonFilterSubject.assertThatJson(pair).withInputFiles(inputs).withMetrics(metrics);
+	}
+
+	/**
+	 * Check that the input is filtered to exactly the expected output, as characters and as bytes.
+	 *
+	 * @param input JSON input
+	 * @param expectedOutput expected output, or null if the filter is expected to reject the input
+	 * @return this
+	 */
+
+	public JsonFilterSubject filters(String input, String expectedOutput) {
+		String characters = actual.getCharacters().process(input);
+		if(!Objects.equal(characters, expectedOutput)) {
+			failFilters("characters", actual.getCharacters(), input, expectedOutput, characters);
+		}
+
+		byte[] bytes = actual.getBytes().process(input.getBytes(StandardCharsets.UTF_8));
+		String bytesAsString = bytes != null ? new String(bytes, StandardCharsets.UTF_8) : null;
+		if(!Objects.equal(bytesAsString, expectedOutput)) {
+			failFilters("bytes", actual.getBytes(), input, expectedOutput, bytesAsString);
+		}
+		return this;
+	}
+
+	private void failFilters(String type, JsonFilter filter, String input, String expectedOutput, String output) {
+		failWithoutActual(
+				fact("expected", expectedOutput),
+				fact("but was", output),
+				fact("for input", input),
+				fact("as", type),
+				fact("filter", filter.getClass().getSimpleName())
+				);
 	}
 
 	public void filtersTo(JsonFile jsonOutput, JsonComparisonType comparison) {

@@ -55,6 +55,12 @@ public class AllFilterBenchmark {
 	public static final String DEFAULT_XPATH = "/address";
 	public static final String DEFAULT_ANY_XPATH = "//address";
 
+	/**
+	 * Smaller than the output of the other filters (about 295 bytes), so that max size takes effect, but large enough
+	 * to get past the address and into the arrays after it.
+	 */
+	private static final int MAX_SIZE = 256;
+
 	private JacksonBenchmarkRunner pathMaxSizeMaxStringLengthJacksonJsonFilter;
 	private BenchmarkRunner<JsonFilter> anyPathJsonMaskerJsonFilter;
 	private BenchmarkRunner<JsonFilter> fullPathJsonMaskerJsonFilter;
@@ -92,16 +98,16 @@ public class AllFilterBenchmark {
 
 		// generic filters
 		// jackson
-		pathMaxSizeMaxStringLengthJacksonJsonFilter = new JacksonBenchmarkRunner(file, true, new JacksonPathMaxSizeMaxStringLengthJsonFilter(20, -1, new String[] {xpath}, null), prettyPrinted);
+		pathMaxSizeMaxStringLengthJacksonJsonFilter = new JacksonBenchmarkRunner(file, true, new JacksonPathMaxSizeMaxStringLengthJsonFilter(20, MAX_SIZE, new String[] {xpath}, null), prettyPrinted);
 		pathAnonymizeMaxStringLengthJacksonJsonFilter = new JacksonBenchmarkRunner(file, true, new JacksonPathMaxStringLengthJsonFilter(20, new String[] {xpath}, null), prettyPrinted);
 		anyPathAnonymizeMaxStringLengthJacksonJsonFilter = new JacksonBenchmarkRunner(file, true, new JacksonAnyPathMaxStringLengthJsonFilter(20, new String[] {DEFAULT_ANY_XPATH}, null),
 				prettyPrinted);
 		maxStringLengthJacksonJsonFilter = new JacksonBenchmarkRunner(file, true, new JacksonMaxStringLengthJsonFilter(20), prettyPrinted);
-		maxSizeJacksonJsonFilter = new JacksonBenchmarkRunner(file, true, new JacksonMaxSizeJsonFilter(128), prettyPrinted);
+		maxSizeJacksonJsonFilter = new JacksonBenchmarkRunner(file, true, new JacksonMaxSizeJsonFilter(MAX_SIZE), prettyPrinted);
 		
 		// json-log-filter
 		maxStringLengthJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new MaxStringLengthJsonFilter(20), prettyPrinted);
-		maxSizeJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new MaxSizeJsonFilter(128), prettyPrinted);
+		maxSizeJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new MaxSizeJsonFilter(MAX_SIZE), prettyPrinted);
 
 		anyPathAnonymizeJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new AnyPathJsonFilter(-1, new String[]{DEFAULT_ANY_XPATH}, null), prettyPrinted);
 		
@@ -111,7 +117,7 @@ public class AllFilterBenchmark {
 		fullPathAnonymizeJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new FullPathJsonFilter(-1, new String[]{xpath}, null), prettyPrinted);
 
 		// max size
-		pathAnonymizeMaxSizeMaxStringLengthJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new PathMaxSizeMaxStringLengthJsonFilter(20, -1, -1, new String[]{xpath}, null), prettyPrinted);
+		pathAnonymizeMaxSizeMaxStringLengthJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, new PathMaxSizeMaxStringLengthJsonFilter(20, MAX_SIZE, -1, new String[]{xpath}, null), prettyPrinted);
 
 		// other filters
 		var singlePathJsonMasker = JsonMasker.getMasker(
@@ -125,6 +131,15 @@ public class AllFilterBenchmark {
 
 		anyPathLogbookJsonFilter = new BenchmarkRunner<JsonFilter>(file, true, PrimitiveJsonPropertyBodyFilter.replaceString((a) -> a.equals("address"), "*"), prettyPrinted);
 
+		assertMaxSize(pathMaxSizeMaxStringLengthJacksonJsonFilter, pathAnonymizeMaxStringLengthJacksonJsonFilter);
+		assertMaxSize(pathAnonymizeMaxSizeMaxStringLengthJsonFilter, pathAnonymizeMaxStringLengthJsonFilter);
+	}
+
+	/** Verify that max size takes effect, as the filter otherwise delegates to the filter without max size */
+	private static void assertMaxSize(BenchmarkRunner<?> maxSize, BenchmarkRunner<?> unlimited) throws IOException {
+		if(maxSize.benchmarkBytes() >= unlimited.benchmarkBytes()) {
+			throw new IllegalStateException("Max size has no effect for " + maxSize.getJsonFilter());
+		}
 	}
 
 	@Benchmark
