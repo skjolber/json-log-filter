@@ -176,6 +176,7 @@ public class MaxStringLengthRemoveWhitespaceJsonFilter extends AbstractJsonFilte
 			}
 			offset++;
 		}
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, limit);
 		buffer.append(chars, flushOffset, offset - flushOffset);
 	}
 
@@ -297,6 +298,7 @@ public class MaxStringLengthRemoveWhitespaceJsonFilter extends AbstractJsonFilte
 			}
 			offset++;
 		}
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, limit);
 		output.write(chars, flushOffset, offset - flushOffset);
 	}
 

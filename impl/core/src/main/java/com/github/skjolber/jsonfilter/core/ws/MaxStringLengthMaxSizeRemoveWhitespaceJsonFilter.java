@@ -18,6 +18,7 @@ package com.github.skjolber.jsonfilter.core.ws;
 
 import java.io.IOException;
 
+import com.github.skjolber.jsonfilter.core.util.BracketStack;
 import com.github.skjolber.jsonfilter.JsonFilterMetrics;
 import com.github.skjolber.jsonfilter.ResizableByteArrayOutputStream;
 import com.github.skjolber.jsonfilter.core.MaxSizeJsonFilter;
@@ -136,9 +137,7 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 				bracketLevel++;
 				
 				if(bracketLevel >= squareBrackets.length) {
-					boolean[] next = new boolean[squareBrackets.length + 32];
-					System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
-					squareBrackets = next;
+					squareBrackets = BracketStack.grow(squareBrackets);
 				}
 				
 				offset++;
@@ -273,6 +272,8 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 			offset++;
 		}
 
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, maxReadLimit);
+
 		int kept = mark;
 		if(bracketLevel > 0) {
 			markLimit:
@@ -402,9 +403,7 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 				bracketLevel++;
 				
 				if(bracketLevel >= squareBrackets.length) {
-					boolean[] next = new boolean[squareBrackets.length + 32];
-					System.arraycopy(squareBrackets, 0, next, 0, squareBrackets.length);
-					squareBrackets = next;
+					squareBrackets = BracketStack.grow(squareBrackets);
 				}
 				
 				offset++;
@@ -535,6 +534,8 @@ public class MaxStringLengthMaxSizeRemoveWhitespaceJsonFilter extends MaxStringL
 			offset++;
 		}
 		
+		CharArrayWhitespaceFilter.checkWithinDocument(offset, maxReadLimit);
+
 		int kept = mark;
 		if(bracketLevel > 0) {
 			markLimit:
