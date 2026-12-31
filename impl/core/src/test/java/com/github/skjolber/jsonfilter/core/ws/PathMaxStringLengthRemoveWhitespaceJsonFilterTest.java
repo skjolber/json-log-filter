@@ -167,4 +167,40 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilterTest extends DefaultJs
 		assertFalse(filter.process(buffer.getBytes(StandardCharsets.UTF_8), 0, document.length(), bytes));
 		assertEquals(1, bytes.size());
 	}
+
+	@Test
+	public void compactAndPrettyPrintedDocumentsGiveSameOutput() {
+		String compact = """
+			{"a":{"b":{"c":"abcdefghijklmnopqrstuvwxyz","d":[1,"x",{}]},"s":"secret"},"e":[{"f":"g"},"h"],"s":"i"}""";
+
+		// whitespace before and after each comma and colon, and within each object
+		String prettyPrinted = """
+			{
+			  "a" : {
+			    "b" : {
+			      "c" :\t"abcdefghijklmnopqrstuvwxyz" ,
+			      "d" : [ 1 , "x" , { } ]\r
+			    } ,
+			    "s" : "secret"
+			  } ,
+			  "e" : [
+			    { "f" : "g" } ,
+			    "h"
+			  ] ,
+			  "s" : "i"
+			}
+			""";
+
+		// max string length 5, and anonymize /a/s
+		String expected = """
+			{"a":{"b":{"c":"abcde... + 21","d":[1,"x",{}]},"s":"*"},"e":[{"f":"g"},"h"],"s":"i"}""";
+
+		PathMaxStringLengthRemoveWhitespaceJsonFilter filter = new PathMaxStringLengthRemoveWhitespaceJsonFilter(5, -1, new String[] {"/a/s"}, null);
+
+		assertEquals(expected, filter.process(compact));
+		assertEquals(expected, filter.process(prettyPrinted));
+
+		assertEquals(expected, new String(filter.process(compact.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+		assertEquals(expected, new String(filter.process(prettyPrinted.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+	}
 }

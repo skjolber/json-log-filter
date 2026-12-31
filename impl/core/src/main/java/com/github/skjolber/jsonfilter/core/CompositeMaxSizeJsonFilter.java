@@ -38,6 +38,9 @@ import com.github.skjolber.jsonfilter.base.AbstractJsonFilter;
  * <p>The cheaper scan is chosen: forward when {@code maxSize <= length - maxSize}
  * (i.e. the document is at least twice the limit), backward otherwise.
  * Both scans produce identical output for the same input.
+ *
+ * <p>The {@code String} methods do not always call the character methods, so a subclass
+ * which overrides the character methods must override the {@code String} methods too.
  */
 public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
@@ -56,11 +59,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 
 	@Override
 	public String process(String jsonString) {
-		if(!mustConstrainMaxSize(jsonString.length())) {
-			// the document fits, so the output is the input
-			return jsonString;
-		}
-		return super.process(jsonString);
+		return process(jsonString, (JsonFilterMetrics)null);
 	}
 
 	@Override
@@ -73,7 +72,44 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 			}
 			return jsonString;
 		}
-		return super.process(jsonString, metrics);
+		if(isForward(jsonString)) {
+			return forwardFilter.process(jsonString, metrics);
+		}
+		return backwardFilter.process(jsonString, metrics);
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output) {
+		return process(jsonString, output, null);
+	}
+
+	@Override
+	public boolean process(String jsonString, StringBuilder output, JsonFilterMetrics metrics) {
+		if(isForward(jsonString)) {
+			return forwardFilter.process(jsonString, output, metrics);
+		}
+		return backwardFilter.process(jsonString, output, metrics);
+	}
+
+	private boolean isForward(String jsonString) {
+		if(jsonString.length() <= maxSize || isScanFromStart(jsonString.length())) {
+			return true;
+		}
+		// leading whitespace counts towards max size, and there must be room for the brackets after it
+		int offset = 0;
+		while(offset + 2 <= maxSize && jsonString.charAt(offset) <= 0x20) {
+			offset++;
+		}
+		return offset + 2 > maxSize || !isObjectOrArray(jsonString.charAt(offset));
+	}
+
+	/** Whether the scan from the start reads the least, i.e. the document is at least twice the max size. */
+	private boolean isScanFromStart(int length) {
+		return maxSize <= length - maxSize;
+	}
+
+	private static boolean isObjectOrArray(int c) {
+		return c == '{' || c == '[';
 	}
 
 	@Override
@@ -99,7 +135,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	public boolean process(final char[] chars, int offset, int length, final StringBuilder buffer, JsonFilterMetrics metrics) {
-		if (!mustConstrainMaxSize(length) || maxSize <= length - maxSize || (chars[offset] != '{' && chars[offset] != '[')) {
+		if (!mustConstrainMaxSize(length) || isScanFromStart(length) || !isObjectOrArray(chars[offset])) {
 			return forwardFilter.process(chars, offset, length, buffer, metrics);
 		} else {
 			return backwardFilter.process(chars, offset, length, buffer, metrics);
@@ -111,7 +147,7 @@ public class CompositeMaxSizeJsonFilter extends AbstractJsonFilter {
 	}
 
 	public boolean process(byte[] chars, int offset, int length, ResizableByteArrayOutputStream output, JsonFilterMetrics metrics) {
-		if (!mustConstrainMaxSize(length) || maxSize <= length - maxSize || (chars[offset] != '{' && chars[offset] != '[')) {
+		if (!mustConstrainMaxSize(length) || isScanFromStart(length) || !isObjectOrArray(chars[offset])) {
 			return forwardFilter.process(chars, offset, length, output, metrics);
 		} else {
 			return backwardFilter.process(chars, offset, length, output, metrics);

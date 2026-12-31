@@ -59,6 +59,33 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	protected boolean mustConstrainMaxSize(int length) {
 		return length > maxSize;
 	}
+
+	/**
+	 * Initial capacity for the output. An object or array is cut at max size, so do not make room for all of the input.
+	 * Max size does not apply to other documents, see {@link #isNonStructural(char[], int, int)}, so these need the room.
+	 *
+	 * @param chars input
+	 * @param offset document offset
+	 * @param length document length
+	 * @return capacity for the output of this filter, which can still grow
+	 */
+	protected int getInitialCapacity(char[] chars, int offset, int length) {
+		// not mustConstrainMaxSize(..), as subclasses can override it
+		return length > maxSize && !isNonStructural(chars, offset, length) ? maxSize : length;
+	}
+
+	/**
+	 * Byte variant of {@link #getInitialCapacity(char[], int, int)}.
+	 *
+	 * @param chars input
+	 * @param offset document offset
+	 * @param length document length
+	 * @return capacity for the output of this filter, which can still grow
+	 */
+	protected int getInitialCapacity(byte[] chars, int offset, int length) {
+		// not mustConstrainMaxSize(..), as subclasses can override it
+		return length > maxSize && !isNonStructural(chars, offset, length) ? maxSize : length;
+	}
 	
 	public boolean process(String jsonString, StringBuilder output) {
 		char[] chars = jsonString.toCharArray();
@@ -67,7 +94,7 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	}
 	
 	public String process(char[] chars) {
-		StringBuilder output = new StringBuilder(chars.length);
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		
 		if(process(chars, 0, chars.length, output)) {
 			return output.toString();
@@ -82,7 +109,7 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	
 	@Override
 	public byte[] process(byte[] chars, int offset, int length) {
-		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(length);
+		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(getInitialCapacity(chars, offset, length));
 		
 		if(process(chars, offset, length, output)) {
 			return output.toByteArray();
@@ -101,7 +128,7 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	}
 	
 	public String process(char[] chars, JsonFilterMetrics metrics) {
-		StringBuilder output = new StringBuilder(chars.length);
+		StringBuilder output = new StringBuilder(getInitialCapacity(chars, 0, chars.length));
 		
 		if(process(chars, 0, chars.length, output, metrics)) {
 			return output.toString();
@@ -116,7 +143,7 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 	
 	@Override
 	public byte[] process(byte[] chars, int offset, int length, JsonFilterMetrics metrics) {
-		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(length);
+		ResizableByteArrayOutputStream output = new ResizableByteArrayOutputStream(getInitialCapacity(chars, offset, length));
 		
 		if(process(chars, offset, length, output, metrics)) {
 			return output.toByteArray();
@@ -304,6 +331,20 @@ public abstract class AbstractJsonFilter implements JsonFilter {
 		}
 		// an object or array is the common case, so check for it first
 		return offset < limit && chars[offset] != '{' && chars[offset] != '[' && isScalarStart(chars[offset]);
+	}
+
+	/**
+	 * String variant of {@link #isNonStructural(char[], int, int)}.
+	 *
+	 * @param jsonString input
+	 * @return true if the first non-whitespace character starts a string, number, true, false or null
+	 */
+	protected static boolean isNonStructural(String jsonString) {
+		int offset = 0;
+		while(offset < jsonString.length() && jsonString.charAt(offset) <= 0x20) {
+			offset++;
+		}
+		return offset < jsonString.length() && isScalarStart(jsonString.charAt(offset));
 	}
 
 	private static boolean isScalarStart(int c) {
