@@ -24,7 +24,7 @@ import com.github.skjolber.jsonfilter.core.util.CharArrayWhitespaceFilter;
 
 /**
  * 
- * A special filter which also removes newlines in string values.
+ * A special filter which also replaces line breaks (line feeds and carriage returns) in string values, with a space for each.
  * 
  */
 
@@ -58,9 +58,9 @@ public class RemoveWhitespaceNewlineStringJsonFilter extends AbstractJsonFilter 
 								offset++;
 							} while(chars[offset] > '"');
 							
-							if(chars[offset] == '\n') {
-								buffer.append(chars, flushOffset, offset - flushOffset); // not including last char (newline)
-								buffer.append(' '); // convert newline to space
+							if(chars[offset] == '\n' || chars[offset] == '\r') {
+								buffer.append(chars, flushOffset, offset - flushOffset); // not including last char (line break)
+								buffer.append(' '); // convert line break to space
 								flushOffset = offset + 1;
 								continue;
 							}
@@ -134,9 +134,9 @@ public class RemoveWhitespaceNewlineStringJsonFilter extends AbstractJsonFilter 
 								offset++;
 							} while(chars[offset] > '"');
 							
-							if(chars[offset] == '\n') {
-								output.write(chars, flushOffset, offset - flushOffset); // not including last char (newline)
-								output.write(' '); // convert newline to space
+							if(chars[offset] == '\n' || chars[offset] == '\r') {
+								output.write(chars, flushOffset, offset - flushOffset); // not including last char (line break)
+								output.write(' '); // convert line break to space
 								flushOffset = offset + 1;
 								continue;
 							}
@@ -200,6 +200,11 @@ public class RemoveWhitespaceNewlineStringJsonFilter extends AbstractJsonFilter 
 	
 	@Override
 	public boolean isRemovingWhitespace() {
+		return true;
+	}
+
+	@Override
+	public boolean isRemovingLinebreaksInStrings() {
 		return true;
 	}
 

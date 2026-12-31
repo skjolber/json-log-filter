@@ -1,5 +1,6 @@
 package com.github.skjolber.jsonfilter.core.ws;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -127,5 +128,14 @@ public class RemoveWhitespaceNewlineStringJsonFilterTest extends DefaultJsonFilt
 		assertNotNull(filter.process(json2Bytes));
 	}
 
+	@Test
+	public void testLineBreaksInString() throws Exception {
+		RemoveWhitespaceNewlineStringJsonFilter filter = new RemoveWhitespaceNewlineStringJsonFilter();
+		assertTrue(filter.isRemovingLinebreaksInStrings());
 
+		String input = "{\r\n\"a\" : \"line1\nline2\r\nline3\rline4\"\r\n}";
+		String expected = "{\"a\":\"line1 line2  line3 line4\"}";
+		assertEquals(expected, filter.process(input));
+		assertEquals(expected, new String(filter.process(input.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
+	}
 }
