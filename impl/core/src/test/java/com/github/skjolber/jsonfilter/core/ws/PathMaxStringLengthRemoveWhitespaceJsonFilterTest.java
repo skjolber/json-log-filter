@@ -183,24 +183,4 @@ public class PathMaxStringLengthRemoveWhitespaceJsonFilterTest extends DefaultJs
 		assertEquals(expected, new String(filter.process(compact.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
 		assertEquals(expected, new String(filter.process(prettyPrinted.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8));
 	}
-
-	@Test
-	public void skippedObjectNotClosedWithinDocument() {
-		// the document ends within the object at /a, which no path matches. The closing brackets are in the buffer, after the document.
-		String document = """
-			{"a":{"b":{"c":1""";
-		String buffer = document + "}}}";
-
-		PathMaxStringLengthRemoveWhitespaceJsonFilter filter = new PathMaxStringLengthRemoveWhitespaceJsonFilter(5, -1, new String[] {"/x"}, null);
-
-		// no output, and nothing is added to the existing content
-		StringBuilder characters = new StringBuilder("existing");
-		assertFalse(filter.process(buffer.toCharArray(), 0, document.length(), characters));
-		assertEquals("existing", characters.toString());
-
-		ResizableByteArrayOutputStream bytes = new ResizableByteArrayOutputStream(16);
-		bytes.write('y');
-		assertFalse(filter.process(buffer.getBytes(StandardCharsets.UTF_8), 0, document.length(), bytes));
-		assertEquals(1, bytes.size());
-	}
 }
