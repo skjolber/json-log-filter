@@ -477,20 +477,66 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 	/**
 	 * Skip an object.
 	 *
-	 * <p>The {@code switch} is repeated three times for a reason: the method is then above the size HotSpot inlines
-	 * for a hot call site ({@code FreqInlineSize}, 325 bytes of bytecode), so it is compiled on its own. Inlined
-	 * into the main loop of a path filter, this loop ran 20 to 30 % slower for {@code byte[]}. See
-	 * {@code CveSkippedSubtreeBenchmark} before changing its size.
+	 * <p>The loop body holds the same {@code switch} three times. This is deliberate, and it is about the JIT
+	 * compiler, not about the JSON:
+	 * <ul>
+	 * <li>HotSpot copies (inlines) a frequently called method into its caller only if the method is at most
+	 * {@code FreqInlineSize} = 325 bytes of bytecode. With one {@code switch} this method is smaller than that, so
+	 * it is inlined into the main loop of the path filters.</li>
+	 * <li>Inlined, this loop is compiled as a part of that much larger loop, and the result is slower: 20 to 30 %
+	 * for {@code byte[]} input in {@code FullPathJsonFilter}.</li>
+	 * <li>With three copies the method is 362 bytes, so it is compiled on its own as a small, tight loop.</li>
+	 * </ul>
+	 * The copies do the same thing, so the result is the same as with a single {@code switch}.
+	 *
+	 * <p>Before changing this method, check its size with {@code javap -c -p} and measure with
+	 * {@code CveSkippedSubtreeBenchmark}. Running with
+	 * {@code -XX:CompileCommand=dontinline,*ArrayRangesFilter::skipObject} shows the speed without inlining.
 	 *
 	 * @param chars  input
 	 * @param offset index of the start of the object
 	 * @return index after the end of the object
 	 */
-
 	public static int skipObject(byte[] chars, int offset) {
 		int level = 1;
 
 		while(true) {
+			// First of three identical copies of the switch; see the javadoc for why.
+			// Every case but the default ends in continue, which starts the loop over at this copy.
+			// Only a character which needs no handling (comma, colon, digit, square bracket, whitespace)
+			// falls out of the default case and continues to the next copy.
+			switch(chars[++offset]) {
+				case '{' : {
+					level++;
+					continue;
+				}
+				case '}' : {
+					level--;
+					
+					if(level == 0) {
+						return offset + 1;
+					}
+					continue;
+				}
+				case '"' :
+					offset = scanQuotedValue(chars, offset);
+					continue;
+				case 't': 
+				case 'n': {
+					offset += 3;
+					continue;
+				}
+				case 'f': {
+					offset += 4;
+					continue;
+				}					
+				default :
+					// a line feed is followed by indentation when pretty-printed: skip all of it in one step
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
+			}
+			// Second copy: the previous character needed no handling.
 			switch(chars[++offset]) {
 				case '{' : {
 					level++;
@@ -521,36 +567,7 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
 					}
 			}
-			switch(chars[++offset]) {
-				case '{' : {
-					level++;
-					continue;
-				}
-				case '}' : {
-					level--;
-					
-					if(level == 0) {
-						return offset + 1;
-					}
-					continue;
-				}
-				case '"' :
-					offset = scanQuotedValue(chars, offset);
-					continue;
-				case 't': 
-				case 'n': {
-					offset += 3;
-					continue;
-				}
-				case 'f': {
-					offset += 4;
-					continue;
-				}					
-				default :
-					if(chars[offset] == '\n') {
-						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
-					}
-			}
+			// Third copy. After this one the loop starts over at the first copy, whichever case was taken.
 			switch(chars[++offset]) {
 				case '{' : {
 					level++;
