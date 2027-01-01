@@ -183,7 +183,7 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 	 * it is inlined into the main loop of the path filters.</li>
 	 * <li>Inlined, this loop is compiled as a part of that much larger loop, and the result is slower: 20 to 30 %
 	 * for {@code byte[]} input in {@code FullPathJsonFilter}.</li>
-	 * <li>With three copies the method is 362 bytes, so it is compiled on its own as a small, tight loop.</li>
+	 * <li>With three copies the method is 365 bytes, so it is compiled on its own as a small, tight loop.</li>
 	 * </ul>
 	 * The copies do the same thing, so the result is the same as with a single {@code switch}.
 	 *
