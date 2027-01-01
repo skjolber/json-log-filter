@@ -28,7 +28,6 @@ import com.github.skjolber.jsonfilter.jmh.BenchmarkRunner;
  * skip an object or array see each character between the strings, so what they do for whitespace is paid for by compact
  * documents too.
  */
-
 @State(Scope.Thread)
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
