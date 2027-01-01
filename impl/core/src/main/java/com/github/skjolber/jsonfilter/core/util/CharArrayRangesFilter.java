@@ -175,17 +175,20 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 	/**
 	 * Skip an object.
 	 *
-	 * <p>The loop body holds the same {@code switch} three times. This is deliberate, and it is about the JIT
-	 * compiler, not about the JSON:
+	 * <p>The cases for comma, colon, square brackets, minus and digits go to the same place as {@code default}, so
+	 * they look redundant. They are there for the JIT compiler, not for the JSON:
 	 * <ul>
 	 * <li>HotSpot copies (inlines) a frequently called method into its caller only if the method is at most
-	 * {@code FreqInlineSize} = 325 bytes of bytecode. With one {@code switch} this method is smaller than that, so
+	 * {@code FreqInlineSize} = 325 bytes of bytecode. Without the extra cases this method is about 125 bytes, so
 	 * it is inlined into the main loop of the path filters.</li>
-	 * <li>Inlined, this loop is compiled as a part of that much larger loop, and the result is slower: 20 to 30 %
+	 * <li>Inlined, this loop is compiled as a part of that much larger loop, and the result is slower: 20 to 40 %
 	 * for {@code byte[]} input in {@code FullPathJsonFilter}.</li>
-	 * <li>With three copies the method is 365 bytes, so it is compiled on its own as a small, tight loop.</li>
+	 * <li>With the extra cases there are 21 of them, which is where {@code javac} starts to write the
+	 * {@code switch} as a table with one entry for each character from {@code "} to <code>}</code>. The table
+	 * makes the method 449 bytes, so it is compiled on its own as a small, tight loop. With one case less the
+	 * {@code switch} is written as a short list again, and the method is below the limit.</li>
+	 * <li>The compiled loop is not affected by the extra cases, since they share the code of {@code default}.</li>
 	 * </ul>
-	 * The copies do the same thing, so the result is the same as with a single {@code switch}.
 	 *
 	 * <p>Before changing this method, check its size with {@code javap -c -p} and measure with
 	 * {@code CveSkippedSubtreeBenchmark}. Running with
@@ -199,102 +202,36 @@ public class CharArrayRangesFilter extends AbstractRangesFilter {
 		int level = 1;
 
 		while(true) {
-			// First of three identical copies of the switch; see the javadoc for why.
-			// Every case but the default ends in continue, which starts the loop over at this copy.
-			// Only a character which needs no handling (comma, colon, digit, square bracket, whitespace)
-			// falls out of the default case and continues to the next copy.
 			switch(chars[++offset]) {
-				case '{' : {
+				case '{' :
 					level++;
 					continue;
-				}
-				case '}' : {
+				case '}' :
 					level--;
-					
+
 					if(level == 0) {
 						return offset + 1;
 					}
 					continue;
-				}
-				case '"' : {
+				case '"' :
 					offset = scanQuotedValue(chars, offset);
 					continue;
-				}
-				case 't': 
-				case 'n': {
+				case 't' :
+				case 'n' :
 					offset += 3;
 					continue;
-				}
-				case 'f': {
+				case 'f' :
 					offset += 4;
 					continue;
-				}					
+				// The cases below do the same as default. They keep this method from being inlined; see the javadoc.
+				case ',' :
+				case ':' :
+				case '[' :
+				case ']' :
+				case '-' :
+				case '0' : case '1' : case '2' : case '3' : case '4' : case '5' : case '6' : case '7' : case '8' : case '9' :
 				default :
 					// a line feed is followed by indentation when pretty-printed: skip all of it in one step
-					if(chars[offset] == '\n') {
-						offset = CharArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
-					}
-			}
-			// Second copy: the previous character needed no handling.
-			switch(chars[++offset]) {
-				case '{' : {
-					level++;
-					continue;
-				}
-				case '}' : {
-					level--;
-					
-					if(level == 0) {
-						return offset + 1;
-					}
-					continue;
-				}
-				case '"' : {
-					offset = scanQuotedValue(chars, offset);
-					continue;
-				}
-				case 't': 
-				case 'n': {
-					offset += 3;
-					continue;
-				}
-				case 'f': {
-					offset += 4;
-					continue;
-				}					
-				default :
-					if(chars[offset] == '\n') {
-						offset = CharArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
-					}
-			}
-			// Third copy. After this one the loop starts over at the first copy, whichever case was taken.
-			switch(chars[++offset]) {
-				case '{' : {
-					level++;
-					continue;
-				}
-				case '}' : {
-					level--;
-					
-					if(level == 0) {
-						return offset + 1;
-					}
-					continue;
-				}
-				case '"' : {
-					offset = scanQuotedValue(chars, offset);
-					continue;
-				}
-				case 't': 
-				case 'n': {
-					offset += 3;
-					continue;
-				}
-				case 'f': {
-					offset += 4;
-					continue;
-				}					
-				default :
 					if(chars[offset] == '\n') {
 						offset = CharArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
 					}
