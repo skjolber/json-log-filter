@@ -474,36 +474,66 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 		out.write(digit, chars, 11 - chars);
 	}
 	
+	/**
+	 * Skip an object.
+	 *
+	 * <p>The cases for comma, colon, square brackets, minus and digits go to the same place as {@code default}, so
+	 * they look redundant. They are there for the JIT compiler, not for the JSON:
+	 * <ul>
+	 * <li>HotSpot copies (inlines) a frequently called method into its caller only if the method is at most
+	 * {@code FreqInlineSize} = 325 bytes of bytecode. Without the extra cases this method is about 125 bytes, so
+	 * it is inlined into the main loop of the path filters.</li>
+	 * <li>Inlined, this loop is compiled as a part of that much larger loop, and the result is slower: 20 to 40 %
+	 * for {@code byte[]} input in {@code FullPathJsonFilter}.</li>
+	 * <li>With the extra cases there are 21 of them, which is where {@code javac} starts to write the
+	 * {@code switch} as a table with one entry for each character from {@code "} to <code>}</code>. The table
+	 * makes the method 449 bytes, so it is compiled on its own as a small, tight loop. With one case less the
+	 * {@code switch} is written as a short list again, and the method is below the limit.</li>
+	 * <li>The compiled loop is not affected by the extra cases, since they share the code of {@code default}.</li>
+	 * </ul>
+	 *
+	 * <p>Before changing this method, check its size with {@code javap -c -p} and measure with
+	 * {@code CveSkippedSubtreeBenchmark}. Running with
+	 * {@code -XX:CompileCommand=dontinline,*ArrayRangesFilter::skipObject} shows the speed without inlining.
+	 *
+	 * @param chars  input
+	 * @param offset index of the start of the object
+	 * @return index after the end of the object
+	 */
 	public static int skipObject(byte[] chars, int offset) {
 		int level = 1;
 
 		while(true) {
 			switch(chars[++offset]) {
-				case '{' : {
+				case '{' :
 					level++;
 					continue;
-				}
-				case '}' : {
+				case '}' :
 					level--;
-					
+
 					if(level == 0) {
 						return offset + 1;
 					}
 					continue;
-				}
 				case '"' :
 					offset = scanQuotedValue(chars, offset);
 					continue;
-				case 't': 
-				case 'n': {
+				case 't' :
+				case 'n' :
 					offset += 3;
 					continue;
-				}
-				case 'f': {
+				case 'f' :
 					offset += 4;
 					continue;
-				}					
+				// The cases below do the same as default. They keep this method from being inlined; see the javadoc.
+				case ',' :
+				case ':' :
+				case '[' :
+				case ']' :
+				case '-' :
+				case '0' : case '1' : case '2' : case '3' : case '4' : case '5' : case '6' : case '7' : case '8' : case '9' :
 				default :
+					// a line feed is followed by indentation when pretty-printed: skip all of it in one step
 					if(chars[offset] == '\n') {
 						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
 					}

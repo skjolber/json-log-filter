@@ -30,6 +30,7 @@ Compared implementations include:
 | `cve.CveMetricsFilterBenchmark` | The metrics variants, `process(String, metrics)` and `process(byte[], metrics)` |
 | `cve.CvePrettyPrintedRemoveWhitespaceBenchmark` | Whitespace removal on pretty-printed documents; the other CVE benchmarks run on compact ones |
 | `cve.CvePrettyPrintedPathFilterBenchmark` | The path filters on pretty-printed documents, anonymizing a whole object |
+| `cve.CveSkippedSubtreeBenchmark` | Path filters which skip most of the document, on compact and pretty-printed documents; measures `skipObject` of the ranges filters, which is sensitive to inlining |
 | `cve.CveUnchangedOutputFilterBenchmark` | Filters with nothing to do: whitespace removal on compacted documents, max size on documents which fit |
 | `cve.CveMixedPathFilterBenchmark` | Path filters with 1, 5 and 20 keys on documents of all sizes in one JVM, as a service runs them; the other benchmarks run one filter on one size per JVM |
 | `path.OverlappingPathBenchmark` | Path matching with wildcards at different depths, by the limit for merging them into one tree |
