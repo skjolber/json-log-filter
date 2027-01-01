@@ -474,10 +474,83 @@ public class ByteArrayRangesFilter extends AbstractRangesFilter {
 		out.write(digit, chars, 11 - chars);
 	}
 	
+	/**
+	 * Skip an object.
+	 *
+	 * <p>The {@code switch} is repeated three times for a reason: the method is then above the size HotSpot inlines
+	 * for a hot call site ({@code FreqInlineSize}, 325 bytes of bytecode), so it is compiled on its own. Inlined
+	 * into the main loop of a path filter, this loop ran 20 to 30 % slower for {@code byte[]}. See
+	 * {@code CveSkippedSubtreeBenchmark} before changing its size.
+	 *
+	 * @param chars  input
+	 * @param offset index of the start of the object
+	 * @return index after the end of the object
+	 */
+
 	public static int skipObject(byte[] chars, int offset) {
 		int level = 1;
 
 		while(true) {
+			switch(chars[++offset]) {
+				case '{' : {
+					level++;
+					continue;
+				}
+				case '}' : {
+					level--;
+					
+					if(level == 0) {
+						return offset + 1;
+					}
+					continue;
+				}
+				case '"' :
+					offset = scanQuotedValue(chars, offset);
+					continue;
+				case 't': 
+				case 'n': {
+					offset += 3;
+					continue;
+				}
+				case 'f': {
+					offset += 4;
+					continue;
+				}					
+				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
+			}
+			switch(chars[++offset]) {
+				case '{' : {
+					level++;
+					continue;
+				}
+				case '}' : {
+					level--;
+					
+					if(level == 0) {
+						return offset + 1;
+					}
+					continue;
+				}
+				case '"' :
+					offset = scanQuotedValue(chars, offset);
+					continue;
+				case 't': 
+				case 'n': {
+					offset += 3;
+					continue;
+				}
+				case 'f': {
+					offset += 4;
+					continue;
+				}					
+				default :
+					if(chars[offset] == '\n') {
+						offset = ByteArrayWhitespaceFilter.skipWhitespace(chars, offset) - 1;
+					}
+			}
 			switch(chars[++offset]) {
 				case '{' : {
 					level++;
